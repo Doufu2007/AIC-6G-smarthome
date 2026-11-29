@@ -48,7 +48,7 @@ cd src/SenseHome-6G/v11
 python -X utf8 -B -m unittest discover -s tests -v
 ```
 
-本次发布通过 v11 全部单元测试及 `agentarts_assets/run_eval.py` 50 条冻结基准评测。AgentArts 工作流、标准 MCP 服务和 MaaS 接入已通过本地接口与端到端冒烟测试；华为云控制台编排与部署指引见 [AgentArts 云边协同部署手册](agentarts_assets/workflow_architecture.md)。[AgentArts 实施手册](docs/AgentArts与全屋照护实施手册.md) · [MaaS 接入记录](docs/MaaS接入记录.md) · [CSI、WM 和 RSI 离线试验](src/SenseHome-6G/v11/SENSING_TRIAL.md)
+本地 v11 单元测试为 257/257 通过。`agentarts_assets/run_eval.py` 的 50/50 结果来自本地软件模拟器功能验证，不调用 AgentArts 或 MaaS，也不连接真实设备；该报告不包含静态场景或无护栏大模型实测对照。AgentArts、MCP 和 MaaS 的本地接口测试不代表华为云实例已经部署。华为云控制台编排与部署指引见 [AgentArts 云边协同部署手册](agentarts_assets/workflow_architecture.md)。[AgentArts 实施手册](docs/AgentArts与全屋照护实施手册.md) · [MaaS 接入记录](docs/MaaS接入记录.md) · [CSI、WM 和 RSI 离线试验](src/SenseHome-6G/v11/SENSING_TRIAL.md)
 
 ## 目录
 

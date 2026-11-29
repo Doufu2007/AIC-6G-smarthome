@@ -74,9 +74,9 @@ flowchart LR
 
 ### 步骤 2：导入 3 份知识库（RAG）
 在 AgentArts「知识库管理」新建知识库 `SenseHome-KB`，上传本目录下的 3 份 Markdown 文件：
-- [kb_household_rules.md](file:///e:/1jingsai/ICT/AIC-6G-smarthome/agentarts_assets/kb_household_rules.md)
-- [kb_care_sop.md](file:///e:/1jingsai/ICT/AIC-6G-smarthome/agentarts_assets/kb_care_sop.md)
-- [kb_device_manual.md](file:///e:/1jingsai/ICT/AIC-6G-smarthome/agentarts_assets/kb_device_manual.md)
+- [kb_household_rules.md](kb_household_rules.md)
+- [kb_care_sop.md](kb_care_sop.md)
+- [kb_device_manual.md](kb_device_manual.md)
 
 按二级标题 `##` 分段并做命中测试：输入“室友还在客厅按平时离家约定检查”，确认 Top-3 召回 `RULE-001`、`RULE-002`、`RULE-003`。
 
@@ -93,7 +93,7 @@ flowchart LR
   - 统一配置 Header：`Authorization: Bearer <SENSEHOME_TOOL_KEY>`
 
 ### 步骤 4：编排多智能体并部署运行时
-1. 按 [prompts/multi_agent_prompts.md](file:///e:/1jingsai/ICT/AIC-6G-smarthome/agentarts_assets/prompts/multi_agent_prompts.md) 配置主控多智能体与 3 个子智能体的系统提示词与输出 JSON Schema。
+1. 按 [prompts/multi_agent_prompts.md](prompts/multi_agent_prompts.md) 配置主控多智能体与 3 个子智能体的系统提示词与输出 JSON Schema。
 2. 结束节点输出变量命名为 `proposal`（内容为结构化 JSON 对象）。
 3. 点击「提交版本 → 部署至实例」，入站鉴权选 `API Key`，并开启**运行数据上报至 APM / AOM**。
 4. 将运行时调用 URL 与 API Key 注入本地/云端 `web_demo.py` 环境并重启：
@@ -107,8 +107,9 @@ flowchart LR
 
 ---
 
-## 四、全链路可观测与平台离线评估
-1. **链路追踪关联**：`agentarts.py` 自动在每次请求头发送 `x-hw-agentarts-session-id`，并在前端「云边协同追踪轨迹」面板与 SQLite 审计日志中展示该 `Session ID` 与 `Proposal ID` / `Request ID` 的映射关系，可直接与华为云 APM/AOM Trace 截图一一对应。
-2. **50 条冻结基准离线评估**：
-   - 将 [eval_benchmark_50.jsonl](file:///e:/1jingsai/ICT/AIC-6G-smarthome/agentarts_assets/eval_benchmark_50.jsonl) 导入 AgentArts「离线评估」模块进行云端评测；
-   - 本地可随时运行 `python -X utf8 agentarts_assets/run_eval.py` 复现三组对照（静态 HA 场景 vs 无护栏直出模型 vs SenseHome 分层护栏）量化指标表。
+## 四、运行追踪与评测范围
+1. **链路追踪关联**：`agentarts.py` 为工作流请求生成 `x-hw-agentarts-session-id`，网页轨迹和 SQLite 记录可展示该 Session ID 与 `Proposal ID` / `Request ID` 的本地对应关系。这些字段只用于关联应用请求，不能单独证明 AgentArts 内部节点、知识库检索或 MCP 工具实际执行；验收时需同时保存 AgentArts 控制台的真实运行 Trace、检索结果与工具日志。
+2. **50 条冻结用例本地功能验证**：
+   - [eval_benchmark_50.jsonl](eval_benchmark_50.jsonl) 是可复用的任务输入集；若 AgentArts 控制台当前提供离线评估功能，可导入后独立记录实际模型、工作流与知识库版本及云端结果。
+   - 本地 `python -X utf8 -B agentarts_assets/run_eval.py` 使用软件模拟器运行提案护栏和选定确认场景。报告为本地功能回归，不调用 AgentArts/MaaS，不连接物理设备。
+   - 脚本不运行传统静态场景或无护栏大模型基线，不得据此汇报三组对照分数或实际错控派发率。云端评测结果应另存，并说明输入、模型版本、部署版本、确认范围与实际调用记录。

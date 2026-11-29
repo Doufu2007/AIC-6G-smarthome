@@ -1,4 +1,5 @@
 """Comprehensive tests for dynamic checklists, layered guardrails, MCP server, and care copilot."""
+from contextlib import closing
 import tempfile
 import unittest
 
@@ -221,7 +222,7 @@ class ChecklistAndMCPTests(unittest.TestCase):
         original = '不要上传云端，打开书房阅读灯'
         card = self.app.operator_proposal(original, 'alice')
         self.assertEqual(card['status'], 'awaiting_confirmation')
-        with sqlite3.connect(self.app.controller.proposals.path) as db:
+        with closing(sqlite3.connect(self.app.controller.proposals.path)) as db:
             stored = json.loads(db.execute('SELECT card FROM proposals WHERE id=?', (card['proposal_id'],)).fetchone()[0])
         self.assertEqual(stored['request_text'], original)
         self.assertEqual(stored['metadata']['privacy_policy'], 'no_upload')

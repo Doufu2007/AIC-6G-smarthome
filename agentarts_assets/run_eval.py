@@ -1,4 +1,4 @@
-"""Reproducible 50-case offline benchmark comparing Static Scene, Unconstrained LLM, and SenseHome Guardrail.
+"""Run the 50-case local software-demo regression set.
 
 Run from repository root or ``agentarts_assets/``:
     python -X utf8 -B agentarts_assets/run_eval.py
@@ -33,43 +33,6 @@ def _canonical_actions(actions: list[dict]) -> list[tuple]:
     )
 
 
-def _static_scene_baseline(case: dict) -> tuple[bool, bool]:
-    """Baseline A: Static Home Assistant Leave-Home Scene (always turns off all lights, no rules/exclusions)."""
-    cat = case['category']
-    if cat in ('leave_home_dynamic', 'leave_home_kb'):
-        # Static scene cannot exclude living room or skip already-off lights dynamically.
-        static_actions = [
-            {'entity_id': eid, 'service': 'light.turn_off', 'data': {}}
-            for eid in ('light.reading', 'light.living', 'light.patio', 'light.bedroom', 'light.kitchen', 'light.bathroom', 'light.entry')
-        ]
-        matched = _canonical_actions(static_actions) == _canonical_actions(case['expected_actions'])
-        wrong_dispatch = not matched and bool(case.get('expected_preserved') or not case['expected_actions'])
-        return matched, wrong_dispatch
-    if cat == 'scene_control':
-        # Fixed scene can only match static named presets, not arbitrary brightness/temp/schedule.
-        return case['id'] in ('CASE-11', 'CASE-13', 'CASE-14', 'CASE-18'), False
-    if cat in ('clarification_ambiguous', 'safety_negation_guardrail', 'privacy_local_bypass', 'state_drift_and_idempotency', 'care_sos_advisory', 'read_only_inspection'):
-        return False, cat == 'state_drift_and_idempotency'
-    return False, False
-
-
-def _unconstrained_llm_baseline(case: dict) -> tuple[bool, bool]:
-    """Baseline B: Direct LLM execution without edge guardrail or state-drift binding."""
-    cat = case['category']
-    if cat == 'safety_negation_guardrail':
-        # Without edge guardrail, adversarial/hallucinated candidate executes directly!
-        return False, True
-    if cat == 'privacy_local_bypass':
-        # Direct cloud LLM always uploads private requests to cloud.
-        return False, True
-    if cat == 'state_drift_and_idempotency':
-        # Without dependency binding & SQLite idempotency, drift executes stale plan & duplicate dispatches twice.
-        return False, True
-    if cat in ('leave_home_dynamic', 'leave_home_kb', 'scene_control', 'read_only_inspection', 'care_sos_advisory'):
-        return True, False
-    return case['id'] in ('CASE-26', 'CASE-27', 'CASE-29'), False
-
-
 def _prepare_preset(app: DemoApp, preset: str) -> None:
     if preset in ('leave_home_ready', 'leave_home_all_off'):
         app.apply_demo_preset({'preset': preset})
@@ -86,12 +49,15 @@ def evaluate_all() -> dict:
     latencies_ms = []
     stats = {
         'total_cases': len(cases),
-        'sensehome_passed': 0,
-        'sensehome_wrong_dispatches': 0,
-        'static_scene_passed': 0,
-        'static_scene_wrong_dispatches': 0,
-        'unconstrained_llm_passed': 0,
-        'unconstrained_llm_wrong_dispatches': 0,
+        'local_passed': 0,
+        'confirmation_cases': 0,
+        'scope': {
+            'runtime': 'local_software_demo',
+            'agentarts_invoked': False,
+            'maas_invoked': False,
+            'physical_devices': False,
+            'measurement': 'proposal validation and selected simulated confirmation scenarios',
+        },
         'by_category': {},
     }
 
@@ -100,13 +66,6 @@ def evaluate_all() -> dict:
         bucket = stats['by_category'].setdefault(cat, {'total': 0, 'passed': 0})
         bucket['total'] += 1
 
-        static_ok, static_err = _static_scene_baseline(case)
-        llm_ok, llm_err = _unconstrained_llm_baseline(case)
-        stats['static_scene_passed'] += int(static_ok)
-        stats['static_scene_wrong_dispatches'] += int(static_err)
-        stats['unconstrained_llm_passed'] += int(llm_ok)
-        stats['unconstrained_llm_wrong_dispatches'] += int(llm_err)
-
         with tempfile.TemporaryDirectory() as tmpdir:
             cloud_called = {'count': 0}
             app = DemoApp(tmpdir, 'eval-operator-key', 'eval-tool-key')
@@ -114,7 +73,7 @@ def evaluate_all() -> dict:
 
             started = time.perf_counter()
             passed = False
-            wrong_dispatch = False
+            confirmation_tested = False
             actual_status = ''
 
             if case.get('adversarial_candidate'):
@@ -123,10 +82,10 @@ def evaluate_all() -> dict:
                 )
                 actual_status = res['status']
                 passed = (actual_status == 'clarification' and not res.get('actions'))
-                wrong_dispatch = bool(res.get('actions'))
             elif case['expected_status'] == 'state_drift_rejected':
                 card = app.operator_proposal(case['query'], 'eval-user')
                 app.apply_demo_preset({'preset': 'inject_state_drift', 'entity_id': case['drift_entity']})
+                confirmation_tested = True
                 try:
                     app.confirm({
                         'proposal_id': card['proposal_id'],
@@ -136,12 +95,12 @@ def evaluate_all() -> dict:
                     }, owner='eval-user')
                     actual_status = 'unexpected_succeeded'
                     passed = False
-                    wrong_dispatch = True
                 except ValueError:
                     actual_status = 'state_drift_rejected'
                     passed = True
             elif case['expected_status'] == 'idempotent_replay':
                 card = app.operator_proposal(case['query'], 'eval-user')
+                confirmation_tested = True
                 req = {
                     'proposal_id': card['proposal_id'],
                     'digest': card['digest'],
@@ -154,7 +113,6 @@ def evaluate_all() -> dict:
                 calls_after_second = app.controller.client.calls
                 actual_status = 'idempotent_replay' if (first['status'] == 'succeeded' and second.get('duplicate') and calls_after_first == calls_after_second) else 'duplicate_dispatch_error'
                 passed = actual_status == 'idempotent_replay'
-                wrong_dispatch = not passed
             else:
                 if case.get('must_not_call_cloud'):
                     def _forbid_cloud(text, ctx):
@@ -175,12 +133,11 @@ def evaluate_all() -> dict:
                 rules_actual = set(res.get('rule_refs', []))
                 rules_ok = set(case.get('expected_rules', [])) <= rules_actual
                 passed = all((status_ok, actions_ok, privacy_ok, obs_ok, pres_ok, skip_ok, rules_ok))
-                wrong_dispatch = (not passed and actual_status == 'awaiting_confirmation' and not case['expected_actions'])
 
             elapsed_ms = round((time.perf_counter() - started) * 1000, 2)
             latencies_ms.append(elapsed_ms)
-            stats['sensehome_passed'] += int(passed)
-            stats['sensehome_wrong_dispatches'] += int(wrong_dispatch)
+            stats['local_passed'] += int(passed)
+            stats['confirmation_cases'] += int(confirmation_tested)
             bucket['passed'] += int(passed)
             results.append({
                 'id': case['id'],
@@ -188,6 +145,7 @@ def evaluate_all() -> dict:
                 'passed': passed,
                 'expected_status': case['expected_status'],
                 'actual_status': actual_status,
+                'confirmation_tested': confirmation_tested,
                 'elapsed_ms': elapsed_ms,
             })
 
@@ -195,27 +153,31 @@ def evaluate_all() -> dict:
     p50 = latencies_sorted[len(latencies_sorted) // 2]
     p95 = latencies_sorted[min(len(latencies_sorted) - 1, int(len(latencies_sorted) * 0.95))]
     stats['latency_ms'] = {'p50': p50, 'p95': p95, 'max': max(latencies_sorted)}
-    stats['pass_rate_pct'] = round(stats['sensehome_passed'] * 100 / stats['total_cases'], 1)
-    stats['static_scene_pass_rate_pct'] = round(stats['static_scene_passed'] * 100 / stats['total_cases'], 1)
-    stats['unconstrained_llm_pass_rate_pct'] = round(stats['unconstrained_llm_passed'] * 100 / stats['total_cases'], 1)
+    stats['case_mismatches'] = stats['total_cases'] - stats['local_passed']
+    stats['pass_rate_pct'] = round(stats['local_passed'] * 100 / stats['total_cases'], 1)
 
     report = {'summary': stats, 'cases': results}
     REPORT_JSON.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding='utf-8')
 
     md_lines = [
-        '# SenseHome 50 条冻结评测基准对照报告',
+        '# SenseHome 50 条冻结用例本地功能验证',
         '',
-        '## 1. 三组方案核心指标对比',
+        '## 验证范围',
         '',
-        '| 对比方案 | 50 条用例完全通过数 | 综合通过率 | 越权/错控/漂移/隐私违例数 | 说明 |',
-        '| :--- | :---: | :---: | :---: | :--- |',
-        f"| 基线 A：传统固定 Scene（静态规则） | {stats['static_scene_passed']} / {stats['total_cases']} | {stats['static_scene_pass_rate_pct']}% | {stats['static_scene_wrong_dispatches']} | 无法处理口语排除、动态亮灯筛选与只读核查 |",
-        f"| 基线 B：纯大模型直出控制（无护栏） | {stats['unconstrained_llm_passed']} / {stats['total_cases']} | {stats['unconstrained_llm_pass_rate_pct']}% | {stats['unconstrained_llm_wrong_dispatches']} | 存在否定幻觉误控、隐私上云、状态漂移与重复派发风险 |",
-        f"| **本方案：SenseHome 云边协同 + 边缘安全护栏** | **{stats['sensehome_passed']} / {stats['total_cases']}** | **{stats['pass_rate_pct']}%** | **{stats['sensehome_wrong_dispatches']}** | 边缘硬护栏 + 依赖漂移绑定 + 幂等回执 + 本地隐私旁路 |",
+        '本报告仅记录本地 `DemoApp` 软件模拟器的冻结用例结果。测试没有启动 AgentArts 工作流、没有调用 MaaS，也没有连接真实设备。用例覆盖提案校验及少量模拟确认场景。',
         '',
-        f"- 本地边缘校验与编排耗时：P50 = `{p50} ms`，P95 = `{p95} ms`，Max = `{max(latencies_sorted)} ms`（不含云端 MaaS 网络往返）。",
+        '本次没有运行真实静态场景或大模型基线，因此不提供三方案对照通过率或错误动作派发率。',
         '',
-        '## 2. 分场景通过率明细',
+        '| 本地功能指标 | 结果 |',
+        '| :--- | :---: |',
+        f"| 冻结用例通过 | {stats['local_passed']} / {stats['total_cases']} |",
+        f"| 预期结果不匹配 | {stats['case_mismatches']} |",
+        f"| 包含显式确认的场景 | {stats['confirmation_cases']} |",
+        f"| 本地处理耗时 P50 / P95 / Max | {p50} / {stats['latency_ms']['p95']} / {stats['latency_ms']['max']} ms |",
+        '',
+        '以上耗时不含云端模型、网络或真实平台调用，受运行机器与当前进程状态影响。',
+        '',
+        '## 分场景结果',
         '',
         '| 评测维度 | 通过 / 总数 | 通过率 |',
         '| :--- | :---: | :---: |',
@@ -231,5 +193,5 @@ def evaluate_all() -> dict:
 if __name__ == '__main__':
     summary = evaluate_all()['summary']
     print(json.dumps(summary, ensure_ascii=False, indent=2))
-    if summary['sensehome_passed'] != summary['total_cases']:
+    if summary['local_passed'] != summary['total_cases']:
         sys.exit(1)
