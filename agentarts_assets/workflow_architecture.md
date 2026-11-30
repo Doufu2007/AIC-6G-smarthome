@@ -39,6 +39,8 @@ flowchart LR
 
 > **安全红线**：公网 HTTPS 仅托管独立软件模拟实例（**切勿加 `--ha-url` 暴露家庭真实内网**）。
 
+Ubuntu 24.04 LTS 云主机可直接按 [Linux 部署包](deploy/linux/README.md) 配置 systemd、独立密钥和 Caddy。以下手动步骤仍适用于其他部署环境。
+
 1. **启动隔离软件演示网关**（Linux / Windows PowerShell）：
    ```powershell
    Set-Location -LiteralPath 'src/SenseHome-6G/v11'

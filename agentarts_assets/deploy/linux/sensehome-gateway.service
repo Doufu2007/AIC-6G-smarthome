@@ -1,0 +1,36 @@
+[Unit]
+Description=SenseHome v11 software demo and MCP gateway
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=sensehome
+Group=sensehome
+WorkingDirectory=/opt/sensehome/repo/src/SenseHome-6G/v11
+EnvironmentFile=/etc/sensehome/gateway.env
+StateDirectory=sensehome
+StateDirectoryMode=0750
+UMask=0077
+ExecStartPre=/usr/bin/python3 -c "import os,sys; operator=os.getenv('SENSEHOME_OPERATOR_KEY',''); tool=os.getenv('SENSEHOME_TOOL_KEY',''); sys.exit(0 if operator and tool and operator != tool else 'Set distinct SENSEHOME_OPERATOR_KEY and SENSEHOME_TOOL_KEY in /etc/sensehome/gateway.env')"
+ExecStart=/usr/bin/python3 -X utf8 -B /opt/sensehome/repo/src/SenseHome-6G/v11/web_demo.py --home /var/lib/sensehome/cloud_demo --bind 127.0.0.1 --port 8765
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=15
+
+NoNewPrivileges=true
+PrivateDevices=true
+PrivateTmp=true
+ProtectClock=true
+ProtectControlGroups=true
+ProtectHome=true
+ProtectKernelLogs=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+ProtectSystem=strict
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target
