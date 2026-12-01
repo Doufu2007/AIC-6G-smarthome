@@ -41,6 +41,8 @@ flowchart LR
 
 Ubuntu 24.04 LTS 云主机可直接按 [Linux 部署包](deploy/linux/README.md) 配置 systemd、独立密钥和 Caddy。以下手动步骤仍适用于其他部署环境。
 
+从账号资格、云主机购买到 AgentArts/MaaS 验收的完整步骤见[华为云主机与 AgentArts 部署教程](../docs/华为云主机与AgentArts部署教程.md)。
+
 1. **启动隔离软件演示网关**（Linux / Windows PowerShell）：
    ```powershell
    Set-Location -LiteralPath 'src/SenseHome-6G/v11'

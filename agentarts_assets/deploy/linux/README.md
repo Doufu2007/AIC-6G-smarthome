@@ -2,6 +2,8 @@
 
 此部署包用于 Ubuntu 24.04 LTS 云主机上的独立 SenseHome 软件模拟器，供华为云 AgentArts 通过 HTTPS 调用。它不连接 Home Assistant、家庭局域网或真实设备。
 
+第一次开通华为云主机、选择计费规格和配置安全组时，先看[华为云主机与 AgentArts 部署教程](../../../docs/华为云主机与AgentArts部署教程.md)。
+
 网关由 systemd 以无登录权限的 `sensehome` 用户运行，只监听 `127.0.0.1:8765`。Caddy 负责 TLS 和公网反向代理。程序数据保存在 `/var/lib/sensehome`；操作员密钥和 MCP 工具密钥保存在主机 `/etc/sensehome/gateway.env`，不放进仓库。
 
 ## 前置条件
