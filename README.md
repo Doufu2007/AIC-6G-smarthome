@@ -41,24 +41,36 @@ python -X utf8 -B cli.py --home demo confirm --proposal-id '替换为提案ID' -
 
 默认软件状态演示不会操作真实设备。接入个人 Home Assistant 前，按 v11 README 配置自己的实例与凭据。
 
-## 测试
+## 测试与一键验收
+
+```powershell
+# 一键运行全部语法检查、257 项 v11 单测、部署与评测单测、50 例回归、真实代码消融与本地取证
+python -X utf8 -B scripts/verify_all.py
+```
+
+也可单独运行 v11 单元测试：
 
 ```powershell
 cd src/SenseHome-6G/v11
 python -X utf8 -B -m unittest discover -s tests -v
 ```
 
-本地 v11 单元测试为 257/257 通过。`agentarts_assets/run_eval.py` 的 50/50 结果来自本地软件模拟器功能验证，不调用 AgentArts 或 MaaS，也不连接真实设备；该报告不包含静态场景或无护栏大模型实测对照。AgentArts、MCP 和 MaaS 的本地接口测试不代表华为云实例已经部署。华为云控制台编排与部署指引见 [AgentArts 云边协同部署手册](agentarts_assets/workflow_architecture.md)。[AgentArts 实施手册](docs/AgentArts与全屋照护实施手册.md) · [MaaS 接入记录](docs/MaaS接入记录.md) · [CSI、WM 和 RSI 离线试验](src/SenseHome-6G/v11/SENSING_TRIAL.md)
+本地 v11 单元测试为 257/257 通过，部署探针与评测资产测试 10/10 通过。`agentarts_assets/run_eval.py` 的 50/50 结果与 `agentarts_assets/run_ablation.py` 的真实代码消融对照（v11.0 严格规则 `20/50` → v11.1 检查单护栏 `50/50`，净增 `+30` 例）均来自本地软件模拟器验证，不调用 AgentArts 或 MaaS，也不连接真实设备。AgentArts、MCP 和 MaaS 的本地接口测试不代表华为云实例已经部署。
+
+- 华为云与 AgentArts 上云指引：[华为云主机与 AgentArts 部署教程](docs/华为云主机与AgentArts部署教程.md) · [AgentArts 云边协同部署手册](agentarts_assets/workflow_architecture.md) · [Linux 安全部署包](agentarts_assets/deploy/linux/README.md)
+- 参赛申报与路演材料：[作品信息与技术方案书](docs/华为ICT创新赛_作品信息与技术方案书.md) · [12 页路演 PPT 生成器](docs/build_pitch_deck.py) · [演示视频分镜脚本](docs/华为ICT演示视频分镜脚本.md) · [赛前取证检查清单](docs/赛前提交与云端取证检查清单.md)
+- 其他基线文档：[AgentArts 实施手册](docs/AgentArts与全屋照护实施手册.md) · [MaaS 接入记录](docs/MaaS接入记录.md) · [CSI、WM 和 RSI 离线试验](src/SenseHome-6G/v11/SENSING_TRIAL.md)
 
 ## 目录
 
 ```text
 src/SenseHome-6G/       当前 Python Runtime、v11 边缘护栏、动态检查单与 MCP 服务
-agentarts_assets/       华为云 AgentArts 知识库语料、多 Agent 提示词与 50 条冻结评测集
+agentarts_assets/       华为云 AgentArts 知识库、Prompt、Linux/Caddy 部署包、50 例评测与取证工具
+scripts/                一键全量验收脚本 (verify_all.py)
 src/openvela_smart_home/ openvela 家居 Agent、设备工具和许可证
-docs/                    参赛方案、接入说明和来源版本边界
+docs/                    参赛技术方案书、12 页 PPT 生成器、视频分镜、部署教程与来源清单
 rules/                   华为 ICT 官方赛制来源链接
-参赛项目初版.md           华为 ICT 创新赛方案
+参赛项目初版.md           华为 ICT 创新赛项目基线方案
 ```
 
 ## 来源与许可证

@@ -38,6 +38,9 @@ class GatewayVerifierTests(unittest.TestCase):
 
         class RedirectHandler(BaseHTTPRequestHandler):
             def do_POST(self):
+                length = int(self.headers.get('Content-Length', '0'))
+                if length > 0:
+                    self.rfile.read(length)
                 self.send_response(302)
                 self.send_header('Location', f'http://127.0.0.1:{destination.server_port}/receive')
                 self.end_headers()

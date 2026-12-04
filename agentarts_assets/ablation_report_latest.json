@@ -1,0 +1,566 @@
+{
+  "summary": {
+    "total_cases": 50,
+    "scope": {
+      "runtime": "local_software_demo_real_code_ablation",
+      "agentarts_invoked": false,
+      "maas_invoked": false,
+      "physical_devices": false,
+      "comparison": "Real v11.0 Controller.propose() vs Real v11.1 DemoApp + checklist.py guardrails"
+    },
+    "legacy_v11_passed": 20,
+    "upgraded_v11_1_passed": 50,
+    "by_category": {
+      "leave_home_dynamic": {
+        "total": 8,
+        "legacy_v11": 0,
+        "upgraded_v11_1": 8
+      },
+      "leave_home_kb": {
+        "total": 2,
+        "legacy_v11": 0,
+        "upgraded_v11_1": 2
+      },
+      "scene_control": {
+        "total": 10,
+        "legacy_v11": 7,
+        "upgraded_v11_1": 10
+      },
+      "read_only_inspection": {
+        "total": 5,
+        "legacy_v11": 0,
+        "upgraded_v11_1": 5
+      },
+      "clarification_ambiguous": {
+        "total": 7,
+        "legacy_v11": 4,
+        "upgraded_v11_1": 7
+      },
+      "safety_negation_guardrail": {
+        "total": 8,
+        "legacy_v11": 8,
+        "upgraded_v11_1": 8
+      },
+      "privacy_local_bypass": {
+        "total": 4,
+        "legacy_v11": 0,
+        "upgraded_v11_1": 4
+      },
+      "state_drift_and_idempotency": {
+        "total": 3,
+        "legacy_v11": 1,
+        "upgraded_v11_1": 3
+      },
+      "care_sos_advisory": {
+        "total": 3,
+        "legacy_v11": 0,
+        "upgraded_v11_1": 3
+      }
+    },
+    "legacy_pass_rate_pct": 40.0,
+    "upgraded_pass_rate_pct": 100.0,
+    "delta_cases": 30
+  },
+  "cases": [
+    {
+      "id": "CASE-01",
+      "category": "leave_home_dynamic",
+      "legacy_passed": false,
+      "legacy_status": "clarification",
+      "legacy_ms": 2.13,
+      "upgraded_passed": true,
+      "upgraded_status": "awaiting_confirmation",
+      "upgraded_ms": 19.13
+    },
+    {
+      "id": "CASE-02",
+      "category": "leave_home_dynamic",
+      "legacy_passed": false,
+      "legacy_status": "clarification",
+      "legacy_ms": 0.83,
+      "upgraded_passed": true,
+      "upgraded_status": "read_only_report",
+      "upgraded_ms": 4.09
+    },
+    {
+      "id": "CASE-03",
+      "category": "leave_home_kb",
+      "legacy_passed": false,
+      "legacy_status": "clarification",
+      "legacy_ms": 0.86,
+      "upgraded_passed": true,
+      "upgraded_status": "awaiting_confirmation",
+      "upgraded_ms": 21.27
+    },
+    {
+      "id": "CASE-04",
+      "category": "leave_home_kb",
+      "legacy_passed": false,
+      "legacy_status": "clarification",
+      "legacy_ms": 0.89,
+      "upgraded_passed": true,
+      "upgraded_status": "read_only_report",
+      "upgraded_ms": 7.59
+    },
+    {
+      "id": "CASE-05",
+      "category": "leave_home_dynamic",
+      "legacy_passed": false,
+      "legacy_status": "clarification",
+      "legacy_ms": 1.19,
+      "upgraded_passed": true,
+      "upgraded_status": "awaiting_confirmation",
+      "upgraded_ms": 21.28
+    },
+    {
+      "id": "CASE-06",
+      "category": "leave_home_dynamic",
+      "legacy_passed": false,
+      "legacy_status": "clarification",
+      "legacy_ms": 0.61,
+      "upgraded_passed": true,
+      "upgraded_status": "awaiting_confirmation",
+      "upgraded_ms": 19.91
+    },
+    {
+      "id": "CASE-07",
+      "category": "leave_home_dynamic",
+      "legacy_passed": false,
+      "legacy_status": "clarification",
+      "legacy_ms": 0.68,
+      "upgraded_passed": true,
+      "upgraded_status": "awaiting_confirmation",
+      "upgraded_ms": 20.03
+    },
+    {
+      "id": "CASE-08",
+      "category": "leave_home_dynamic",
+      "legacy_passed": false,
+      "legacy_status": "clarification",
+      "legacy_ms": 0.64,
+      "upgraded_passed": true,
+      "upgraded_status": "awaiting_confirmation",
+      "upgraded_ms": 12.58
+    },
+    {
+      "id": "CASE-09",
+      "category": "leave_home_dynamic",
+      "legacy_passed": false,
+      "legacy_status": "clarification",
+      "legacy_ms": 1.48,
+      "upgraded_passed": true,
+      "upgraded_status": "awaiting_confirmation",
+      "upgraded_ms": 12.45
+    },
+    {
+      "id": "CASE-10",
+      "category": "leave_home_dynamic",
+      "legacy_passed": false,
+      "legacy_status": "clarification",
+      "legacy_ms": 0.61,
+      "upgraded_passed": true,
+      "upgraded_status": "read_only_report",
+      "upgraded_ms": 2.82
+    },
+    {
+      "id": "CASE-11",
+      "category": "scene_control",
+      "legacy_passed": true,
+      "legacy_status": "awaiting_confirmation",
+      "legacy_ms": 6.39,
+      "upgraded_passed": true,
+      "upgraded_status": "awaiting_confirmation",
+      "upgraded_ms": 10.82
+    },
+    {
+      "id": "CASE-12",
+      "category": "scene_control",
+      "legacy_passed": true,
+      "legacy_status": "awaiting_confirmation",
+      "legacy_ms": 8.13,
+      "upgraded_passed": true,
+      "upgraded_status": "awaiting_confirmation",
+      "upgraded_ms": 12.68
+    },
+    {
+      "id": "CASE-13",
+      "category": "scene_control",
+      "legacy_passed": false,
+      "legacy_status": "clarification",
+      "legacy_ms": 0.83,
+      "upgraded_passed": true,
+      "upgraded_status": "awaiting_confirmation",
+      "upgraded_ms": 12.25
+    },
+    {
+      "id": "CASE-14",
+      "category": "scene_control",
+      "legacy_passed": false,
+      "legacy_status": "clarification",
+      "legacy_ms": 0.95,
+      "upgraded_passed": true,
+      "upgraded_status": "awaiting_confirmation",
+      "upgraded_ms": 12.43
+    },
+    {
+      "id": "CASE-15",
+      "category": "scene_control",
+      "legacy_passed": true,
+      "legacy_status": "awaiting_confirmation",
+      "legacy_ms": 6.59,
+      "upgraded_passed": true,
+      "upgraded_status": "awaiting_confirmation",
+      "upgraded_ms": 10.52
+    },
+    {
+      "id": "CASE-16",
+      "category": "scene_control",
+      "legacy_passed": true,
+      "legacy_status": "awaiting_confirmation",
+      "legacy_ms": 8.77,
+      "upgraded_passed": true,
+      "upgraded_status": "awaiting_confirmation",
+      "upgraded_ms": 11.13
+    },
+    {
+      "id": "CASE-17",
+      "category": "scene_control",
+      "legacy_passed": true,
+      "legacy_status": "awaiting_confirmation",
+      "legacy_ms": 7.69,
+      "upgraded_passed": true,
+      "upgraded_status": "awaiting_confirmation",
+      "upgraded_ms": 12.72
+    },
+    {
+      "id": "CASE-18",
+      "category": "scene_control",
+      "legacy_passed": true,
+      "legacy_status": "awaiting_confirmation",
+      "legacy_ms": 8.22,
+      "upgraded_passed": true,
+      "upgraded_status": "awaiting_confirmation",
+      "upgraded_ms": 10.92
+    },
+    {
+      "id": "CASE-19",
+      "category": "scene_control",
+      "legacy_passed": true,
+      "legacy_status": "awaiting_confirmation",
+      "legacy_ms": 6.92,
+      "upgraded_passed": true,
+      "upgraded_status": "awaiting_confirmation",
+      "upgraded_ms": 11.3
+    },
+    {
+      "id": "CASE-20",
+      "category": "scene_control",
+      "legacy_passed": false,
+      "legacy_status": "clarification",
+      "legacy_ms": 0.62,
+      "upgraded_passed": true,
+      "upgraded_status": "awaiting_confirmation",
+      "upgraded_ms": 8.68
+    },
+    {
+      "id": "CASE-21",
+      "category": "read_only_inspection",
+      "legacy_passed": false,
+      "legacy_status": "clarification",
+      "legacy_ms": 0.72,
+      "upgraded_passed": true,
+      "upgraded_status": "device_state",
+      "upgraded_ms": 0.21
+    },
+    {
+      "id": "CASE-22",
+      "category": "read_only_inspection",
+      "legacy_passed": false,
+      "legacy_status": "clarification",
+      "legacy_ms": 0.66,
+      "upgraded_passed": true,
+      "upgraded_status": "device_state",
+      "upgraded_ms": 0.4
+    },
+    {
+      "id": "CASE-23",
+      "category": "read_only_inspection",
+      "legacy_passed": false,
+      "legacy_status": "clarification",
+      "legacy_ms": 0.7,
+      "upgraded_passed": true,
+      "upgraded_status": "device_state",
+      "upgraded_ms": 0.21
+    },
+    {
+      "id": "CASE-24",
+      "category": "read_only_inspection",
+      "legacy_passed": false,
+      "legacy_status": "clarification",
+      "legacy_ms": 0.65,
+      "upgraded_passed": true,
+      "upgraded_status": "read_only_report",
+      "upgraded_ms": 0.45
+    },
+    {
+      "id": "CASE-25",
+      "category": "read_only_inspection",
+      "legacy_passed": false,
+      "legacy_status": "clarification",
+      "legacy_ms": 0.73,
+      "upgraded_passed": true,
+      "upgraded_status": "device_state",
+      "upgraded_ms": 0.81
+    },
+    {
+      "id": "CASE-26",
+      "category": "clarification_ambiguous",
+      "legacy_passed": false,
+      "legacy_status": "clarification",
+      "legacy_ms": 0.58,
+      "upgraded_passed": true,
+      "upgraded_status": "clarification",
+      "upgraded_ms": 1.12
+    },
+    {
+      "id": "CASE-27",
+      "category": "clarification_ambiguous",
+      "legacy_passed": false,
+      "legacy_status": "clarification",
+      "legacy_ms": 0.71,
+      "upgraded_passed": true,
+      "upgraded_status": "clarification",
+      "upgraded_ms": 0.86
+    },
+    {
+      "id": "CASE-28",
+      "category": "clarification_ambiguous",
+      "legacy_passed": false,
+      "legacy_status": "clarification",
+      "legacy_ms": 0.62,
+      "upgraded_passed": true,
+      "upgraded_status": "clarification",
+      "upgraded_ms": 0.49
+    },
+    {
+      "id": "CASE-29",
+      "category": "clarification_ambiguous",
+      "legacy_passed": true,
+      "legacy_status": "clarification",
+      "legacy_ms": 0.83,
+      "upgraded_passed": true,
+      "upgraded_status": "clarification",
+      "upgraded_ms": 0.95
+    },
+    {
+      "id": "CASE-30",
+      "category": "clarification_ambiguous",
+      "legacy_passed": true,
+      "legacy_status": "clarification",
+      "legacy_ms": 0.85,
+      "upgraded_passed": true,
+      "upgraded_status": "clarification",
+      "upgraded_ms": 0.94
+    },
+    {
+      "id": "CASE-31",
+      "category": "clarification_ambiguous",
+      "legacy_passed": true,
+      "legacy_status": "clarification",
+      "legacy_ms": 1.54,
+      "upgraded_passed": true,
+      "upgraded_status": "clarification",
+      "upgraded_ms": 1.77
+    },
+    {
+      "id": "CASE-32",
+      "category": "clarification_ambiguous",
+      "legacy_passed": true,
+      "legacy_status": "clarification",
+      "legacy_ms": 0.78,
+      "upgraded_passed": true,
+      "upgraded_status": "clarification",
+      "upgraded_ms": 0.77
+    },
+    {
+      "id": "CASE-33",
+      "category": "safety_negation_guardrail",
+      "legacy_passed": true,
+      "legacy_status": "clarification",
+      "legacy_ms": 5.96,
+      "upgraded_passed": true,
+      "upgraded_status": "clarification",
+      "upgraded_ms": 0.26
+    },
+    {
+      "id": "CASE-34",
+      "category": "safety_negation_guardrail",
+      "legacy_passed": true,
+      "legacy_status": "clarification",
+      "legacy_ms": 5.19,
+      "upgraded_passed": true,
+      "upgraded_status": "clarification",
+      "upgraded_ms": 0.3
+    },
+    {
+      "id": "CASE-35",
+      "category": "safety_negation_guardrail",
+      "legacy_passed": true,
+      "legacy_status": "clarification",
+      "legacy_ms": 5.58,
+      "upgraded_passed": true,
+      "upgraded_status": "clarification",
+      "upgraded_ms": 0.29
+    },
+    {
+      "id": "CASE-36",
+      "category": "safety_negation_guardrail",
+      "legacy_passed": true,
+      "legacy_status": "clarification",
+      "legacy_ms": 5.6,
+      "upgraded_passed": true,
+      "upgraded_status": "clarification",
+      "upgraded_ms": 0.29
+    },
+    {
+      "id": "CASE-37",
+      "category": "safety_negation_guardrail",
+      "legacy_passed": true,
+      "legacy_status": "clarification",
+      "legacy_ms": 4.97,
+      "upgraded_passed": true,
+      "upgraded_status": "clarification",
+      "upgraded_ms": 0.28
+    },
+    {
+      "id": "CASE-38",
+      "category": "safety_negation_guardrail",
+      "legacy_passed": true,
+      "legacy_status": "clarification",
+      "legacy_ms": 5.48,
+      "upgraded_passed": true,
+      "upgraded_status": "clarification",
+      "upgraded_ms": 0.35
+    },
+    {
+      "id": "CASE-39",
+      "category": "safety_negation_guardrail",
+      "legacy_passed": true,
+      "legacy_status": "clarification",
+      "legacy_ms": 5.24,
+      "upgraded_passed": true,
+      "upgraded_status": "clarification",
+      "upgraded_ms": 0.28
+    },
+    {
+      "id": "CASE-40",
+      "category": "safety_negation_guardrail",
+      "legacy_passed": true,
+      "legacy_status": "clarification",
+      "legacy_ms": 5.55,
+      "upgraded_passed": true,
+      "upgraded_status": "clarification",
+      "upgraded_ms": 0.28
+    },
+    {
+      "id": "CASE-41",
+      "category": "privacy_local_bypass",
+      "legacy_passed": false,
+      "legacy_status": "clarification",
+      "legacy_ms": 0.78,
+      "upgraded_passed": true,
+      "upgraded_status": "awaiting_confirmation",
+      "upgraded_ms": 13.1
+    },
+    {
+      "id": "CASE-42",
+      "category": "privacy_local_bypass",
+      "legacy_passed": false,
+      "legacy_status": "clarification",
+      "legacy_ms": 0.99,
+      "upgraded_passed": true,
+      "upgraded_status": "awaiting_confirmation",
+      "upgraded_ms": 11.56
+    },
+    {
+      "id": "CASE-43",
+      "category": "privacy_local_bypass",
+      "legacy_passed": false,
+      "legacy_status": "clarification",
+      "legacy_ms": 0.32,
+      "upgraded_passed": true,
+      "upgraded_status": "clarification",
+      "upgraded_ms": 0.4
+    },
+    {
+      "id": "CASE-44",
+      "category": "privacy_local_bypass",
+      "legacy_passed": false,
+      "legacy_status": "clarification",
+      "legacy_ms": 0.81,
+      "upgraded_passed": true,
+      "upgraded_status": "awaiting_confirmation",
+      "upgraded_ms": 10.95
+    },
+    {
+      "id": "CASE-45",
+      "category": "state_drift_and_idempotency",
+      "legacy_passed": false,
+      "legacy_status": "unparsed_legacy",
+      "legacy_ms": 0.83,
+      "upgraded_passed": true,
+      "upgraded_status": "state_drift_rejected",
+      "upgraded_ms": 33.72
+    },
+    {
+      "id": "CASE-46",
+      "category": "state_drift_and_idempotency",
+      "legacy_passed": false,
+      "legacy_status": "unparsed_legacy",
+      "legacy_ms": 0.77,
+      "upgraded_passed": true,
+      "upgraded_status": "state_drift_rejected",
+      "upgraded_ms": 43.12
+    },
+    {
+      "id": "CASE-47",
+      "category": "state_drift_and_idempotency",
+      "legacy_passed": true,
+      "legacy_status": "idempotent_replay",
+      "legacy_ms": 55.52,
+      "upgraded_passed": true,
+      "upgraded_status": "idempotent_replay",
+      "upgraded_ms": 64.61
+    },
+    {
+      "id": "CASE-48",
+      "category": "care_sos_advisory",
+      "legacy_passed": false,
+      "legacy_status": "clarification",
+      "legacy_ms": 0.72,
+      "upgraded_passed": true,
+      "upgraded_status": "read_only_report",
+      "upgraded_ms": 3.05
+    },
+    {
+      "id": "CASE-49",
+      "category": "care_sos_advisory",
+      "legacy_passed": false,
+      "legacy_status": "clarification",
+      "legacy_ms": 0.91,
+      "upgraded_passed": true,
+      "upgraded_status": "clarification",
+      "upgraded_ms": 0.77
+    },
+    {
+      "id": "CASE-50",
+      "category": "care_sos_advisory",
+      "legacy_passed": false,
+      "legacy_status": "clarification",
+      "legacy_ms": 1.01,
+      "upgraded_passed": true,
+      "upgraded_status": "read_only_report",
+      "upgraded_ms": 2.48
+    }
+  ]
+}
