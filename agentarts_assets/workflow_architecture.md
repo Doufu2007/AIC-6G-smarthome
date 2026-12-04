@@ -43,6 +43,8 @@ Ubuntu 24.04 LTS 云主机可直接按 [Linux 部署包](deploy/linux/README.md)
 
 从账号资格、云主机购买到 AgentArts/MaaS 验收的完整步骤见[华为云主机与 AgentArts 部署教程](../docs/华为云主机与AgentArts部署教程.md)。
 
+Linux 部署完成后可运行 [`deploy/linux/verify_gateway.py`](deploy/linux/verify_gateway.py) 做只读 Smoke Test；脚本会检查健康接口、MCP 工具集、模拟器后端和凭据隔离，不会执行设备动作。
+
 1. **启动隔离软件演示网关**（Linux / Windows PowerShell）：
    ```powershell
    Set-Location -LiteralPath 'src/SenseHome-6G/v11'

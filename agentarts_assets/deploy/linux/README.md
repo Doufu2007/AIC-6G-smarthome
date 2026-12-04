@@ -76,4 +76,25 @@ Caddy 需要从公网取得证书，因此 DNS 必须先指向云主机，TCP 80
 sudo journalctl -u sensehome-gateway.service -n 100 --no-pager
 ```
 
+### 部署后验收
+
+从受信任的云主机管理终端执行只读检查。按提示从 `/etc/sensehome/gateway.env` 输入两把密钥；终端输入不回显，命令和结果也不会显示密钥：
+
+```bash
+read -r -s -p 'SENSEHOME_TOOL_KEY: ' SENSEHOME_TOOL_KEY; echo
+read -r -s -p 'SENSEHOME_OPERATOR_KEY: ' SENSEHOME_OPERATOR_KEY; echo
+export SENSEHOME_TOOL_KEY SENSEHOME_OPERATOR_KEY
+python3 /opt/sensehome/repo/agentarts_assets/deploy/linux/verify_gateway.py --base-url https://你的域名
+unset SENSEHOME_TOOL_KEY SENSEHOME_OPERATOR_KEY
+```
+
+脚本检查 HTTPS 健康接口、匿名访问拒绝、MCP 初始化、工具列表、软件模拟设备只读查询，以及操作员密钥不能调用 MCP。脚本拒绝 HTTP 重定向，避免认证请求携带的工具密钥被转发到其他地址。所有检查通过时退出码为 0；任一检查失败会输出不含凭据的错误摘要并以非零状态退出。若只是本机回环测试，可加 `--allow-local-http` 且将 URL 设为 `http://127.0.0.1:8765`；该选项不允许远程 HTTP。
+
+运行本地验收脚本测试（需要仓库副本和 Python 3.10+）：
+
+```bash
+cd /opt/sensehome/repo
+python3 -m unittest agentarts_assets.deploy.linux.test_verify_gateway -v
+```
+
 公网演示只使用软件模拟数据。不要添加 `--ha-url`，不要把家庭 HA、真实实体、家庭网络或 HA 令牌暴露给公网 AgentArts。
