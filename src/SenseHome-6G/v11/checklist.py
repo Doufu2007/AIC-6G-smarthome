@@ -114,6 +114,7 @@ _LEAVE_KEYWORDS = ('出门', '离家', '离开家', '出去了', '外出了', '�
 _RULE_HINTS = ('平时', '约定', '习惯', '惯例', '规矩', '离家约定', '规则')
 _DOOR_KEYWORDS = ('入户门', '大门', '门磁', '门关', '锁门', '门开', '门口')
 _INSPECT_KEYWORDS = ('巡检', '检查一下全屋', '全屋状态', '看看家里', '检查门窗', '看看门')
+_EXPLICIT_READONLY_KEYWORDS = ('只检查', '仅检查', '只查看', '仅查看', '只查询', '仅查询', '报告状态', '不要执行操作', '不要执行任何操作', '不执行操作')
 _CARE_KEYWORDS = ('sos', 'SOS', '照护', '求助', '应急预案', '老人求助')
 _PRESERVE_SUFFIXES = r'(?:别动|不要动|不用动|别关|不要关|不用关|保留|留着|不用管|先别关|别碰)'
 _DIRECT_NEGATION_PREFIXES = ('不要打开', '别打开', '不要开', '别开', '不要关闭', '别关闭', '不要关', '别关', '禁止打开', '禁止关闭')
@@ -256,6 +257,21 @@ def _is_leave_home_request(text: str) -> bool:
 def _is_inspection_request(text: str) -> bool:
     normalized = _norm(text)
     return any(k in normalized for k in _INSPECT_KEYWORDS)
+
+
+def _is_explicit_readonly_request(text: str) -> bool:
+    normalized = _norm(text)
+    return any(k in normalized for k in _EXPLICIT_READONLY_KEYWORDS)
+
+
+def _mentioned_entities(text: str, devices: list[dict[str, Any]]) -> list[str]:
+    normalized = _norm(text)
+    matched: list[str] = []
+    for dev in devices:
+        names = [dev['name'], *dev.get('aliases', []), dev.get('room', '') + dev['name']]
+        if any(_norm(n) and _norm(n) in normalized for n in names):
+            matched.append(dev['entity_id'])
+    return list(dict.fromkeys(matched))
 
 
 def _is_care_query(text: str) -> bool:
@@ -433,10 +449,11 @@ def evaluate_cloud_candidate(
                                     guard_status='blocked_schema', agent_role=agent_role),
         }
 
-    # Hard Guardrail 1b: Pure inspection / care queries must never produce executable actions.
+    # Hard Guardrail 1b: Pure inspection / care / explicit read-only queries must never produce executable actions.
     norm_text = _norm(text).rstrip('。.!?')
     pure_read_query = (
         _is_care_query(text)
+        or _is_explicit_readonly_request(text)
         or (_is_inspection_request(text) and not _is_leave_home_request(text))
         or bool(re.fullmatch(r'(?:请|帮我)?(?:看看|查看|查询)[^，,；;]+(?:的状态)?', norm_text))
     )
@@ -768,9 +785,10 @@ def plan_local_checklist(text: str, controller: Any, inventory: Any, care_store:
             'care_advisory': advisory,
         }
 
-    # 2. Multi-device read-only inspection
-    if _is_inspection_request(text) and not _is_leave_home_request(text):
-        obs_targets = [d['entity_id'] for d in devices if d['access'] in ('read_only', 'event_only')]
+    # 2. Multi-device read-only inspection or explicit read-only query
+    if (_is_inspection_request(text) or _is_explicit_readonly_request(text)) and not _is_leave_home_request(text):
+        mentioned = _mentioned_entities(text, devices)
+        obs_targets = mentioned if mentioned else [d['entity_id'] for d in devices if d['access'] in ('read_only', 'event_only')]
         if not obs_targets:
             return None
         return {
@@ -778,7 +796,7 @@ def plan_local_checklist(text: str, controller: Any, inventory: Any, care_store:
             'intent_type': 'device_inspection',
             'agent_role': 'inspection-agent',
             'actions': [],
-            'reason': f'已完成 {len(obs_targets)} 项只读传感器与安防状态巡检，全部为只读采样。',
+            'reason': f'已完成 {len(obs_targets)} 项设备状态只读核查，未执行任何控制动作（依据 RULE-003）。',
             'rule_refs': ['RULE-003'],
             'tools_used': ['sensehome_list_devices', 'sensehome_get_device_state'],
             'checklist': {

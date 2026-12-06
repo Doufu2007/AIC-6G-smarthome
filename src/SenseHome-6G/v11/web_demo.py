@@ -291,7 +291,15 @@ class DemoApp:
                         return self.clarify(response.get('code') or 'needs_clarification',
                                             str(response.get('reason') or '请明确房间和设备。'), 'agentarts')
                     raise ValueError('unexpected AgentArts workflow output')
-            except (OSError, ValueError, KeyError, PermissionError, TypeError):
+            except (OSError, ValueError, KeyError, PermissionError, TypeError) as exc:
+                cloud_trace = getattr(self.workflow, 'last_trace', None) or {}
+                LOG.warning(
+                    'AgentArts workflow failed: session=%s error=%s http_status=%s format=%s',
+                    cloud_trace.get('session_id', '-'),
+                    type(exc).__name__,
+                    cloud_trace.get('http_status', '-'),
+                    cloud_trace.get('response_format', '-'),
+                )
                 return self.clarify('model_unavailable', 'AgentArts 暂不可用，请检查工作流部署和接线配置。', 'agentarts')
         local_candidate = plan_local_checklist(text, self.controller, self.inventory, self.care)
         if local_candidate is not None:
@@ -684,6 +692,7 @@ class DemoHandler(BaseHTTPRequestHandler):
 
 
 def main():
+    logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(name)s: %(message)s')
     parser = argparse.ArgumentParser(description='SenseHome Web Demo')
     parser.add_argument('--home', default='demo/web')
     parser.add_argument('--bind', default='127.0.0.1')

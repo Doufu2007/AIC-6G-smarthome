@@ -249,6 +249,54 @@ class ChecklistAndMCPTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.app.apply_demo_preset({'preset': 'inject_state_drift', 'entity_id': 'camera.front_door'})
 
+    def test_step10_explicit_readonly_query_and_agentarts_fenced_sse_parsing(self):
+        from unittest.mock import patch
+        from agentarts import AgentArtsWorkflow
+
+        # 1. Step 10 Scenario 2 exact query works locally as targeted read-only report
+        q_ro = '只检查入户门磁和客厅温度，报告状态，不要执行操作。'
+        reply = self.app.operator_proposal(q_ro, 'alice')
+        self.assertEqual(reply['status'], 'read_only_report')
+        self.assertEqual(reply['actions'], [])
+        obs_ids = {o['entity_id'] for o in reply['checklist']['observations']}
+        self.assertEqual(obs_ids, {'binary_sensor.front_door', 'sensor.living_temperature'})
+
+        # 2. Cloud candidate injecting actions into Step 10 Scenario 2 is hard-blocked
+        hijack = {
+            'result_kind': 'proposal',
+            'agent_role': 'inspection-agent',
+            'actions': [{'entity_id': 'light.reading', 'service': 'light.turn_off', 'data': {}}],
+            'reason': '幻觉越权关灯',
+        }
+        blocked = evaluate_cloud_candidate(q_ro, hijack, self.app.controller, self.app.inventory)
+        self.assertEqual(blocked['status'], 'clarification')
+        self.assertEqual(blocked['code'], 'guardrail_readonly_intent_violation')
+
+        # 3. AgentArtsWorkflow parses Markdown-fenced JSON + auto-fallback outputs.proposal
+        adapter = AgentArtsWorkflow('https://example.com/run', 'runtime-key', result_path='proposal')
+        fenced_body = (
+            '{"outputs":{"proposal":"```json\\n{\\"result_kind\\":\\"read_only_report\\",\\"actions\\":[],'
+            '\\"reason\\":\\"ok\\"}\\n```"}}'
+        ).encode('utf-8')
+        with patch('agentarts.request_bytes', return_value=fenced_body):
+            parsed = adapter(q_ro, '')
+        self.assertEqual(parsed['result_kind'], 'read_only_report')
+        self.assertEqual(adapter.last_trace['resolved_path'], 'outputs.proposal')
+        self.assertEqual(adapter.last_trace['response_format'], 'json')
+
+        # 4. AgentArtsWorkflow parses SSE stream frames & array index paths
+        sse_body = (
+            'event: message\n'
+            'data: {"delta":"thinking"}\n\n'
+            'data: {"outputs":[{"proposal":{"result_kind":"read_only_report","actions":[],"reason":"sse ok"}}]}\n\n'
+            'data: [DONE]\n\n'
+        ).encode('utf-8')
+        sse_adapter = AgentArtsWorkflow('https://example.com/run', 'runtime-key', result_path='outputs.0.proposal')
+        with patch('agentarts.request_bytes', return_value=sse_body):
+            sse_parsed = sse_adapter(q_ro, '')
+        self.assertEqual(sse_parsed['reason'], 'sse ok')
+        self.assertEqual(sse_adapter.last_trace['response_format'], 'sse')
+
 
 if __name__ == '__main__':
     unittest.main()
