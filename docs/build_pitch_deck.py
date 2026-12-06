@@ -354,9 +354,9 @@ def build(template_path: Path | None = None, output_path: Path = DEFAULT_OUTPUT,
     bullet_list(s, 0.98, 2.32, 5.28, [
         '多智能体提示词：Central Router + 离家控制 / 全屋巡检 / 照护协同 3 子 Agent 与严格 JSON Schema。',
         '3 份结构化 RAG 知识库：kb_household_rules（RULE-001~006）、kb_care_sop（SOP-001~003）、kb_device_manual。',
-        'AgentArts Runtime 客户端：支持 M0 探针与 M1/M2 直返模式，透传 x-hw-agentarts-session-id。',
-        'Ubuntu 24.04 + systemd 沙箱 + Caddy 自动 HTTPS 安全部署包与 verify_gateway.py 自动化验收脚本。',
-        '华为云 Flexus L + AgentArts 290 行保姆级部署教程（最小安全组端口、密钥隔离、临时隧道方案）。',
+        'AgentArts Runtime 客户端：支持 SSE/Markdown 容错与自动路径探测，透传 Session ID。',
+        'Ubuntu 24.04 + systemd 沙箱 + Caddy 部署包，配 verify_gateway / verify_agentarts 双探针。',
+        '10 步真实联调操作指南与一键 setup_gateway.sh（最小安全组、四密钥隔离、临时隧道方案）。',
     ], size=12.2, gap=0.72, bullet_color=TEAL)
 
     rect(s, 6.80, 1.66, 5.76, 4.55, PALE_AMBER, line_color=AMBER, rounded=True)
@@ -373,7 +373,7 @@ def build(template_path: Path | None = None, output_path: Path = DEFAULT_OUTPUT,
     # 8. Local Engineering Verification & Real Code Ablation
     s = new_slide(prs, '工程实证：全量测试与真实代码路径消融对照', '07 · 验证与消融数据', 8, use_template=use_template)
     metrics = [
-        ('257 / 257', 'v11 核心单元测试', TEAL),
+        ('258 / 258', 'v11 核心单元测试\n(+13 项探针/评测单测)', TEAL),
         ('50 / 50', '冻结用例本地通过', TEAL),
         ('+30 例', '真实代码消融净增量\n(v11.0 20→v11.1 50)', COBALT),
         ('0 次 / 0 台', '真实云端 / 真机调用\n（待下步实录）', AMBER),
@@ -471,7 +471,7 @@ def build(template_path: Path | None = None, output_path: Path = DEFAULT_OUTPUT,
         s = new_slide(prs, '演进路线：从可信软件闭环迈向云边实物协同', '11 · 演进路线与致谢', 12, use_template=False)
 
     milestones = [
-        ('阶段一（已完成）', '可信边缘底座与本地闭环', '257 项单测 + 50 例消融 100% 通过；标准 MCP 服务、可视化控制台与 Linux 安全部署包就绪。', TEAL, PALE_TEAL),
+        ('阶段一（已完成）', '可信边缘底座与本地闭环', '271 项自动化单测 + 50 例消融 100% 通过；标准 MCP 服务、可视化控制台与 Linux 安全部署包就绪。', TEAL, PALE_TEAL),
         ('阶段二（当前推进）', '华为云 AgentArts 真云端实录', '导入知识库与多智能体工作流，挂接 MaaS 与公网 HTTPS MCP，完成 APM/AOM 链路追踪取证与初赛录屏。', AMBER, PALE_AMBER),
         ('阶段三（决赛拓展）', 'IoTDA 实物与 ESP-CSI 实采', '新增华为云 IoTDA MQTT 适配器对接低压灯具/门磁/SOS 硬件，补齐双板 ESP32-C6 CSI 真实遮挡采集。', COBALT, PALE_BLUE),
     ]

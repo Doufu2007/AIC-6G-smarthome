@@ -66,8 +66,8 @@ flowchart LR
 
 | 验证项 | 实测结果 | 复现命令与真实范围声明 |
 | :--- | :---: | :--- |
-| **v11 核心单元测试** | **257 / 257 PASS** | `python -X utf8 -B -m unittest discover -s src/SenseHome-6G/v11/tests` |
-| **部署探针与评测单测** | **7 / 7 PASS** | `test_verify_gateway.py` + `test_run_eval.py`（含防重定向泄露、MCP 6 工具边界校验） |
+| **v11 核心单元测试** | **258 / 258 PASS** | `python -X utf8 -B -m unittest discover -s src/SenseHome-6G/v11/tests`（含 SSE/Markdown 容错与只读场景护栏） |
+| **部署探针与评测单测** | **13 / 13 PASS** | `test_verify_gateway.py` + `test_verify_agentarts.py` + `test_run_eval.py` + `test_ablation_and_evidence.py` |
 | **50 条冻结功能回归** | **50 / 50（100.0%）** | `python -X utf8 -B agentarts_assets/run_eval.py`（本地 `DemoApp` 软件模拟器） |
 | **真实代码路径消融对照** | **v11.0 `20/50` → v11.1 `50/50`（`+30` 例）** | `python -X utf8 -B agentarts_assets/run_ablation.py`（均为仓库真实可执行代码，零伪造基线） |
 | **6 大场景自动化取证** | **6 / 6 PASS** | `python -X utf8 -B agentarts_assets/capture_evidence.py`（支持 `--base-url` 真云端取证） |
