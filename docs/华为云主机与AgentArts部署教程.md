@@ -1,8 +1,8 @@
 # SenseHome 华为云主机与 AgentArts 部署教程
 
-更新日期：2026-12-01
+更新日期：2026-12-06
 
-适用项目版本：`codex/assessment-ppt-20261129`，部署包提交 `1c93d58`
+适用项目版本：`codex/assessment-ppt-20261129`，部署基线提交 `9ed1186b080c646cb4fc2511d05a841374864956`
 
 本教程把 SenseHome 的软件模拟网关部署到华为云 Linux 主机，再接入 AgentArts/MaaS。目标是完成可重复的 HTTPS、MCP 和工作流联调。当前部署包使用软件模拟设备；Home Assistant（HA）仍留在本机，不通过公网暴露。
 
@@ -42,7 +42,7 @@ AgentArts 的工作流负责理解任务并生成候选，SenseHome 校验候选
 3. 按项目用途选择地域。活动规格为北京四；如果你在华为云 AgentArts 控制台使用其他区域，选择前先考虑网络连通和时延。
 4. 操作系统选 Ubuntu 24.04 LTS 64 位。存储先使用订单包含的 40GB 系统盘，不额外购买云硬盘。
 5. 网络页面确认有公网 IPv4 和公网带宽。若没有，先查看 EIP/带宽报价再决定是否添加，不要默认按需开通。
-6. 在华为云控制台的密钥对管理中创建 SSH 密钥对，并下载私钥文件（通常为 `.pem`）。私钥只保存到本机安全位置；不要上传到仓库或发送到聊天。控制台如果提示私钥仅提供一次，立即保存备份。
+6. 在华为云控制台的密钥对管理中创建 SSH 密钥对，并下载私钥文件（通常为 `.pem`）。创建实例时，在登录方式中选择这把密钥对；若实例已创建，再按控制台步骤绑定密钥并按要求重启。私钥只保存到本机安全位置；不要上传到仓库或发送到聊天。控制台如果提示私钥仅提供一次，立即保存备份。
 7. 配置安全组入方向：
 
    | 协议/端口 | 来源 | 用途 |
@@ -77,18 +77,19 @@ sudo ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
 
 ```bash
 sudo apt update
-sudo apt install -y git python3
+sudo apt install -y git python3 curl ca-certificates
 sudo install -d -o "$USER" -g "$USER" /opt/sensehome
 git clone --branch codex/assessment-ppt-20261129 --single-branch \
   https://github.com/Doufu2007/AIC-6G-smarthome.git /opt/sensehome/repo
 cd /opt/sensehome/repo
-git checkout 1c93d58
+git checkout 9ed1186b080c646cb4fc2511d05a841374864956
 ```
 
 确认文件存在：
 
 ```bash
 test -f agentarts_assets/deploy/linux/sensehome-gateway.service
+test -f agentarts_assets/deploy/linux/verify_gateway.py
 test -f src/SenseHome-6G/v11/web_demo.py
 ```
 
@@ -150,19 +151,24 @@ Caddy 自动申请和续期证书。公网 TCP 80/443、DNS A 记录和主机时
 sudo useradd --system --user-group --home-dir /nonexistent \
   --no-create-home --shell /usr/sbin/nologin sensehome
 sudo install -d -o root -g sensehome -m 0750 /etc/sensehome
+```
+
+在云主机上分别运行下面命令两次，生成两把不同的随机密钥。先保存在自己的密码管理器中，不要复制到聊天或 Git：
+
+```bash
+python3 -c 'import secrets; print(secrets.token_urlsafe(32))'
+```
+
+创建密钥配置文件并编辑：
+
+```bash
 sudo install -o root -g sensehome -m 0640 \
   /opt/sensehome/repo/agentarts_assets/deploy/linux/gateway.env.example \
   /etc/sensehome/gateway.env
 sudoedit /etc/sensehome/gateway.env
 ```
 
-在云主机上分别生成两把独立随机密钥：
-
-```bash
-python3 -c 'import secrets; print(secrets.token_urlsafe(32))'
-```
-
-将不同的值填到 `SENSEHOME_OPERATOR_KEY` 和 `SENSEHOME_TOOL_KEY`。前者登录操作员网页，后者给 AgentArts 调用 MCP。不要将密钥写入命令参数、Git、截图或聊天记录。
+将两把不同的值分别填入 `SENSEHOME_OPERATOR_KEY` 和 `SENSEHOME_TOOL_KEY`。若 AgentArts 工作流尚未发布，先让 `AGENTARTS_WORKFLOW_URL` 与 `AGENTARTS_RUNTIME_KEY` 保持空值。`sudoedit` 若打开 nano，按 `Ctrl+O` 保存、回车确认、`Ctrl+X` 退出；若打开 Vim，输入 `:wq` 后回车。不要用 `cat` 打印此文件。
 
 安装 systemd 服务并启用：
 
@@ -230,7 +236,19 @@ sudo journalctl -u sensehome-gateway.service -n 100 --no-pager
 
 ## 8. 部署验收清单
 
-逐项检查并保存脱敏证据：
+先从可信的云主机管理终端运行仓库自带的只读验收脚本。按提示输入两把密钥时，终端不回显它们；不要用 shell `source` 环境文件的方式执行验收，也不要把密钥放进命令参数：
+
+```bash
+read -r -s -p 'SENSEHOME_TOOL_KEY: ' SENSEHOME_TOOL_KEY; echo
+read -r -s -p 'SENSEHOME_OPERATOR_KEY: ' SENSEHOME_OPERATOR_KEY; echo
+export SENSEHOME_TOOL_KEY SENSEHOME_OPERATOR_KEY
+python3 /opt/sensehome/repo/agentarts_assets/deploy/linux/verify_gateway.py --base-url https://你的域名
+unset SENSEHOME_TOOL_KEY SENSEHOME_OPERATOR_KEY
+```
+
+若使用 Quick Tunnel，将 URL 换成当前的 `https://……trycloudflare.com` 地址。测试通过后再继续以下联调清单，并保存脱敏证据：
+
+- 也可从仓库根目录运行本地测试：`python3 -m unittest agentarts_assets.deploy.linux.test_verify_gateway -v`。
 
 - `https://你的域名/healthz` 返回 HTTP 200 和 `{"status":"ok"}`。
 - AgentArts 使用工具密钥执行 `initialize`、`tools/list` 和 `sensehome_list_devices`；返回 6 个只读/提案工具，列表不含 `confirm` 或 `execute`。
