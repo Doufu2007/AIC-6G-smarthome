@@ -577,12 +577,22 @@ function renderAdvisoryBox(advisory) {
 }
 
 async function loadCare() {
-  const { incidents = [] } = await api('/care/incidents');
+  const { incidents = [], care_monitor = [] } = await api('/care/incidents');
+  const healthLabels = { ok: '读取正常', unavailable: '传感器不可用', error: '监测失败',
+    not_polled: '等待首次读取' };
+  descriptions('care-feedback', care_monitor.length
+    ? care_monitor.map((item) => {
+      const lastRead = displayTime(item.last_success_at);
+      return [item.entity_id, healthLabels[item.status], lastRead && '上次成功读取 ' + lastRead]
+        .filter(Boolean).join(' · ');
+    }).join('；')
+    : '未配置 Home Assistant SOS 传感器', care_monitor.some((item) =>
+    item.status === 'unavailable' || item.status === 'error'));
   const list = el('care-list');
   list.replaceChildren();
   if (!incidents.length) return empty(list, '暂无照护事件。点击上方“触发模拟 SOS”即可体验本地状态机与照护协同研判。');
   const steps = {
-    sos_received: '收到模拟 SOS',
+    sos_received: '收到 SOS 事件',
     initial_notice: '初始通知已投递至演示收件箱',
     acknowledged: '测试家属已确认（超时升级已中止）',
     escalation_notice: '超时未确认 · 已投递二次升级通知',
@@ -590,6 +600,8 @@ async function loadCare() {
   for (const incident of incidents) {
     const incId = incident.id || incident.event_id;
     const { article, header } = record((incident.area_id || '未分组') + ' · SOS', incident.status);
+    article.append(node('p', ['来源 ' + (incident.source === 'home_assistant' ? 'Home Assistant' : '模拟'),
+      incident.source_entity_id].filter(Boolean).join(' · '), 'detail'));
     const controls = node('div', '', 'card-actions');
     const adviseBtn = button('生成照护协同研判', () => busy(adviseBtn, 'care-feedback', async () => {
       const adv = await api('/care/incidents/' + encodeURIComponent(incId) + '/advise', {});

@@ -10,6 +10,8 @@
 - 华为云 AgentArts 多智能体客户端、知识库语料包（`agentarts_assets/`）、50 条冻结评测基准与 CSI、WM、RSI 离线试验。
 - SQLite 持久化执行记录、重复请求幂等处理、含跳过设备的确认前状态漂移拦截、超时后状态核验和未知结果恢复。
 - 可选的华为云 MaaS OpenAI 兼容模型提案配置。模型输出仍经过本地护栏，不直接控制设备。
+- Home Assistant SOS 传感器边沿监视和 SQLite 去重；通知写入演示收件箱，短脉冲信号需由传感器锁存。
+- ESP-CSI 串口采集与按批次隔离的窗帘状态离线评测；采集依赖 pyserial，合成数据不代表实采结果。
 - openvela 家居 Agent、命令白名单、QEMU 运行材料及原始许可证。
 
 ## 本地运行 v11
@@ -55,7 +57,7 @@ cd src/SenseHome-6G/v11
 python -X utf8 -B -m unittest discover -s tests -v
 ```
 
-本地 v11 单元测试为 257/257 通过，部署探针与评测资产测试 10/10 通过。`agentarts_assets/run_eval.py` 的 50/50 结果与 `agentarts_assets/run_ablation.py` 的真实代码消融对照（v11.0 严格规则 `20/50` → v11.1 检查单护栏 `50/50`，净增 `+30` 例）均来自本地软件模拟器验证，不调用 AgentArts 或 MaaS，也不连接真实设备。AgentArts、MCP 和 MaaS 的本地接口测试不代表华为云实例已经部署。
+一键验收报告会给出当前 v11 单元测试与部署探针的实际结果。`agentarts_assets/run_eval.py` 的 50/50 结果与 `agentarts_assets/run_ablation.py` 的真实代码消融对照（v11.0 严格规则 `20/50` → v11.1 检查单护栏 `50/50`，净增 `+30` 例）均来自本地软件模拟器验证，不调用 AgentArts 或 MaaS，也不连接真实设备。AgentArts、MCP 和 MaaS 的本地接口测试不代表华为云实例已经部署。
 
 - 华为云与 AgentArts 上云指引：[华为云主机与 AgentArts 部署教程](docs/华为云主机与AgentArts部署教程.md) · [AgentArts 云边协同部署手册](agentarts_assets/workflow_architecture.md) · [Linux 安全部署包](agentarts_assets/deploy/linux/README.md)
 - 参赛申报与路演材料：[作品信息与技术方案书](docs/华为ICT创新赛_作品信息与技术方案书.md) · [12 页路演 PPT 生成器](docs/build_pitch_deck.py) · [演示视频分镜脚本](docs/华为ICT演示视频分镜脚本.md) · [赛前取证检查清单](docs/赛前提交与云端取证检查清单.md)
