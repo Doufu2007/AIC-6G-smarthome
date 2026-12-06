@@ -16,6 +16,9 @@ class WebDemoTests(unittest.TestCase):
         self.addCleanup(self.directory.cleanup)
         self.app = DemoApp(self.directory.name, 'operator-secret', 'tool-secret')
 
+    def test_software_demo_has_no_home_assistant_care_monitor(self):
+        self.assertIsNone(self.app.care_monitor)
+
     def test_agent_tool_cannot_confirm_and_duplicate_is_replayed(self):
         card = self.app.propose({'text': '打开书房阅读灯'}, owner='alice')
         self.assertEqual(card['status'], 'awaiting_confirmation')

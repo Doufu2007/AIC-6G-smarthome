@@ -53,6 +53,7 @@ class DemoApp:
         self.csi_csv = csi_csv
         self.contexts = {}
         self.context_lock = threading.Lock()
+        self.ha_client = None
         self.db_path = self.directory / 'web.sqlite'
         with self.db() as db:
             db.execute('CREATE TABLE IF NOT EXISTS web_owners (kind TEXT, id TEXT, owner TEXT, PRIMARY KEY(kind,id))')
@@ -61,6 +62,7 @@ class DemoApp:
             if not ha_token:
                 raise ValueError('Set SENSEHOME_HA_TOKEN for Home Assistant mode')
             ha = HAClient(ha_url, ha_token)
+            self.ha_client = ha
             rooms_file = self.directory / 'rooms.json'
             rooms = load(rooms_file) if rooms_file.is_file() else {}
             adapter = NativeHAAdapter(ha, rooms={key: value if isinstance(value, str) else value['room']
