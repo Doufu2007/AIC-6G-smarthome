@@ -2,14 +2,81 @@
 
 import copy
 import threading
+import time
+import unicodedata
 
 from capabilities import DEVICE_SERVICES
 
 
-_READ_ONLY = {'binary_sensor', 'sensor', 'switch', 'climate', 'camera', 'event', 'lock'}
+_READ_ONLY = {'binary_sensor', 'sensor', 'switch', 'climate', 'camera', 'event', 'lock',
+              'fan', 'vacuum', 'media_player', 'humidifier', 'water_heater', 'air_quality'}
 _STATE_ATTRIBUTES = {'unit_of_measurement', 'device_class', 'brightness', 'current_position',
                      'current_temperature', 'temperature', 'temperature_unit', 'min_temp', 'max_temp',
                      'target_temp_step'}
+_ROOM_SYNONYMS = ('卫生间', '厕所', '洗手间', '浴室')
+
+
+def _clean_name(value):
+    return unicodedata.normalize('NFKC', value).strip().casefold()
+
+
+def _names(*values):
+    names = {}
+    for value in values:
+        if isinstance(value, str) and value.strip():
+            names.setdefault(_clean_name(value), value.strip())
+    return list(names.values())
+
+
+def _list(value):
+    return value if isinstance(value, (list, tuple)) else []
+
+
+def room_names(entry):
+    room = entry.get('room')
+    names = _names(room, *_list(entry.get('room_aliases')))
+    if isinstance(room, str) and _clean_name(room) in _ROOM_SYNONYMS:
+        return _names(*names, *_ROOM_SYNONYMS)
+    return names
+
+
+def room_matches(entry, name):
+    return isinstance(name, str) and _clean_name(name) in {_clean_name(value) for value in room_names(entry)}
+
+
+def entity_metadata(entity, state, *, rooms=None, registered=None):
+    """Combine an approved local override with an HA registry entry and REST data."""
+    registered = registered or {}
+    attrs = state.get('attributes', {})
+    override = (rooms or {}).get(entity, {})
+    if isinstance(override, str):
+        override = {'room': override}
+    if not isinstance(override, dict):
+        raise ValueError('entity override must be a room string or object')
+    room = override.get('room') or registered.get('room') or state.get('room') or attrs.get('room') or '未分组'
+    if not isinstance(room, str) or not room.strip():
+        room = '未分组'
+    # An explicit reassignment must not retain a synonym from the old area.
+    has_room_override = bool(override.get('room'))
+    old_area_aliases = [] if has_room_override else _list(registered.get('room_aliases'))
+    saved_aliases = _list(state.get('room_aliases')) if state.get('room') == room else []
+    result = {
+        'room': room,
+        'room_aliases': _names(*_list(override.get('room_aliases')), *old_area_aliases, *saved_aliases),
+        'name': override.get('name') or registered.get('name') or state.get('name') or attrs.get('friendly_name') or entity,
+        'aliases': _names(*_list(override.get('aliases')), *_list(registered.get('aliases')),
+                          *_list(state.get('aliases'))),
+    }
+    if not isinstance(result['name'], str) or not result['name'].strip():
+        result['name'] = entity
+    result['room_aliases'] = [name for name in room_names(result) if _clean_name(name) != _clean_name(room)]
+    for key in ('area_id', 'device_id'):
+        value = override.get(key)
+        if not value and (key != 'area_id' or not has_room_override):
+            value = registered.get(key) or state.get(key)
+        if isinstance(value, str) and value:
+            result[key] = value
+    return result
 
 
 def demo_household(catalog, states):
@@ -30,6 +97,9 @@ def demo_household(catalog, states):
             catalog.append(dict(entity_id=entity, kind=entity.partition('.')[0], room=room, name=name,
                                 aliases=[], available=True))
             states[entity] = dict(state=state, attributes=attributes, last_updated='initial')
+    for entry in catalog:
+        entry['room_aliases'] = [name for name in room_names(entry)
+                                 if isinstance(entry.get('room'), str) and _clean_name(name) != _clean_name(entry['room'])]
     extras = {
         'binary_sensor.front_door': dict(kind='binary_sensor', room='门口', name='入户门磁',
                                          aliases=['大门门磁'], state='off',
@@ -44,10 +114,11 @@ def demo_household(catalog, states):
 
 
 class DeviceInventory:
-    def __init__(self, controller, *, ha_client=None, rooms=None, extra_states=None):
+    def __init__(self, controller, *, ha_client=None, rooms=None, extra_states=None, registry=None):
         self.controller = controller
         self.ha_client = ha_client
         self.rooms = copy.deepcopy(rooms or {})
+        self.registry = registry
         self.extra_states = copy.deepcopy(extra_states or {})
         self._lock = threading.RLock()
 
@@ -59,21 +130,23 @@ class DeviceInventory:
             self.extra_states[entity_id]['last_updated'] = last_updated
             return copy.deepcopy(self.extra_states[entity_id])
 
-    def _room(self, entity, default):
-        entry = self.rooms.get(entity, default)
-        if isinstance(entry, str):
-            return entry, []
-        return entry.get('room', default), list(entry.get('room_aliases', []))
-
     def _entries(self):
-        states = self.ha_client.get_states() if self.ha_client is not None else []
+        registry = self.registry.snapshot() if self.registry is not None else None
+        if registry and registry['fresh']:
+            states = list(registry['states'].values())
+        else:
+            states = self.ha_client.get_states() if self.ha_client is not None else []
+        registered_entities = registry['entities'] if registry else {}
         state_index = {state['entity_id']: state for state in states}
         supported_services = getattr(self.controller.client, 'supported_services', None)
         live_services = supported_services(states) if self.ha_client is not None and callable(supported_services) else {}
         entries = {}
         for row in self.controller.catalog:
             entity = row['entity_id']
-            room, room_aliases = self._room(entity, row['room'])
+            registered = registered_entities.get(entity, {})
+            if registered.get('disabled'):
+                continue
+            metadata = entity_metadata(entity, row, rooms=self.rooms, registered=registered)
             services = row.get('supported_services', row.get('capabilities', {}).get('supported_services'))
             if services is None:
                 services = DEVICE_SERVICES.get(row['kind'], ())
@@ -83,8 +156,7 @@ class DeviceInventory:
             if self.ha_client is not None:
                 available = available and state_index.get(entity, {}).get('state', 'unavailable') not in (
                     'unknown', 'unavailable')
-            entries[entity] = dict(entity_id=entity, kind=row['kind'], room=room,
-                                   room_aliases=room_aliases, name=row['name'], aliases=list(row.get('aliases', [])),
+            entries[entity] = dict(entity_id=entity, kind=row['kind'], **metadata,
                                    available=available, access='control' if services else 'read_only',
                                    supported_services=list(services),
                                    source=self.controller.mode if self.ha_client is None else 'home-assistant')
@@ -94,13 +166,11 @@ class DeviceInventory:
         for value in [*states, *extras_snapshot]:
             entity = value.get('entity_id', '')
             kind = entity.partition('.')[0]
-            if entity in entries or kind not in _READ_ONLY:
+            registered = registered_entities.get(entity, {})
+            if entity in entries or kind not in _READ_ONLY or registered.get('disabled'):
                 continue
-            attrs = value.get('attributes', {})
-            room, room_aliases = self._room(entity, value.get('room', attrs.get('room', '未分组')))
-            entries[entity] = dict(entity_id=entity, kind=kind, room=room, room_aliases=room_aliases,
-                                   name=value.get('name', attrs.get('friendly_name', entity)),
-                                   aliases=list(value.get('aliases', [])),
+            metadata = entity_metadata(entity, value, rooms=self.rooms, registered=registered)
+            entries[entity] = dict(entity_id=entity, kind=kind, **metadata,
                                    available=value.get('state', 'unavailable') not in ('unknown', 'unavailable'),
                                    access='event_only' if kind in ('camera', 'event') else 'read_only',
                                    supported_services=[], source='software-demo' if entity in extra_keys
@@ -110,8 +180,7 @@ class DeviceInventory:
     def list_devices(self, room=None):
         if room is not None and (not isinstance(room, str) or not room.strip()):
             raise ValueError('room must be a nonempty string')
-        return [entry for entry in self._entries().values() if room is None or
-                room.strip().casefold() in {name.casefold() for name in [entry['room'], *entry['room_aliases']]}]
+        return [entry for entry in self._entries().values() if room is None or room_matches(entry, room)]
 
     def get_device_state(self, entity_id):
         entry = self._entries()[entity_id]
@@ -129,7 +198,8 @@ class DeviceInventory:
             attributes = {key: item for key, item in value.get('attributes', {}).items()
                           if key in _STATE_ATTRIBUTES and type(item) in (str, int, float, bool)}
         result = dict(entity_id=entity_id, state=state, attributes=attributes,
-                      source=entry['source'], last_updated=value.get('last_updated'))
+                      source=entry['source'], last_updated=value.get('last_updated'),
+                      observed_at=value.get('observed_at', time.time()))
         if value.get('read_error_type'):
             result['read_error_type'] = value['read_error_type']
         return result

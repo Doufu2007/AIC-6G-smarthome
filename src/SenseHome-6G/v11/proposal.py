@@ -14,7 +14,7 @@ import sqlite3
 import time
 import uuid
 
-from capabilities import DEVICE_SERVICES, temperature_data_valid, validate_actions
+from capabilities import DEVICE_SERVICES, position_data_valid, temperature_data_valid, validate_actions
 
 
 def canonical(value):
@@ -71,6 +71,8 @@ def validate_payload(payload, catalog, states=None):
                 raise ValueError("brightness_pct requires integer 0..100")
         elif service == "climate.set_temperature":
             if not temperature_data_valid(data): raise ValueError("temperature requires a finite number")
+        elif service == "cover.set_cover_position":
+            if not position_data_valid(data): raise ValueError("position requires integer 0..100")
         elif data: raise ValueError("this service requires empty data")
     if states is not None:
         validate_actions(actions, catalog, states)

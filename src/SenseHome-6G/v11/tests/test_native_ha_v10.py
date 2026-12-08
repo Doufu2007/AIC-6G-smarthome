@@ -45,6 +45,27 @@ class NativeAdapterTests(unittest.TestCase):
         self.assertEqual(self.client.calls, [('light.desk', 'light.turn_on', {'brightness_pct': 40}),
                                              ('cover.study', 'cover.close_cover', {})])
 
+    def test_cover_position_requires_feature_and_readable_position(self):
+        device = self.client.states['cover.study']
+        device['attributes']['supported_features'] = 7
+        with self.assertRaises(self.module.NotDispatched):
+            self.adapter.call_service('cover.study', 'cover.set_cover_position', {'position': 45})
+        device['attributes']['current_position'] = 0
+        for value in (True, -1, 101, 45.1):
+            with self.assertRaises(self.module.NotDispatched):
+                self.adapter.call_service('cover.study', 'cover.set_cover_position', {'position': value})
+        self.assertEqual(self.client.calls, [])
+        self.adapter.call_service('cover.study', 'cover.set_cover_position', {'position': 45})
+        self.assertEqual(self.client.calls, [('cover.study', 'cover.set_cover_position', {'position': 45})])
+
+    def test_fan_requires_a_fresh_on_off_state_and_forwards_switch_only(self):
+        self.client.states['fan.extractor'] = dict(
+            entity_id='fan.extractor', state='off', last_updated='fan-0', attributes={})
+        self.adapter.call_service('fan.extractor', 'fan.turn_on', {})
+        with self.assertRaises(self.module.NotDispatched):
+            self.adapter.call_service('fan.extractor', 'fan.turn_on', {'percentage': 50})
+        self.assertEqual(self.client.calls, [('fan.extractor', 'fan.turn_on', {})])
+
     def test_missing_cover_features_and_onoff_brightness_reject_without_post(self):
         self.client.states['cover.study']['attributes'].pop('supported_features')
         self.assertEqual(self.adapter.get_state('cover.study')['attributes']['supported_services'], [])

@@ -14,7 +14,7 @@ from concurrent.futures import wait, FIRST_COMPLETED
 import math
 
 from capabilities import DEVICE_SERVICES, temperature_control_available
-from proposal import ProposalStore, validate_payload, canonical
+from proposal import ProposalStore, validate_payload, canonical, state_identity
 from platform_execution import ExecutionStore, UnknownEntity, NotDispatched
 from catalog_planner import (catalog_rules, PROMPT, guard_payload, clarification,
                              request_dependencies, guard_model_proposal, SEMANTIC_PROMPT,
@@ -69,9 +69,11 @@ class SoftwareClient:
             attrs.setdefault('brightness_supported',True)
             attrs.setdefault('supported_services',['light.turn_on','light.turn_off'])
         elif entity_id.startswith('cover.'):
-            attrs.setdefault('supported_services',['cover.open_cover','cover.close_cover'])
-        elif entity_id.startswith('switch.'):
-            attrs.setdefault('supported_services',list(DEVICE_SERVICES['switch']))
+            if value['state'] in ('open', 'closed'):
+                attrs.setdefault('current_position', 100 if value['state'] == 'open' else 0)
+            attrs.setdefault('supported_services', list(DEVICE_SERVICES['cover']))
+        elif entity_id.startswith(('switch.', 'fan.')):
+            attrs.setdefault('supported_services', list(DEVICE_SERVICES[entity_id.split('.', 1)[0]]))
         elif entity_id.startswith('climate.'):
             services = list(DEVICE_SERVICES['climate']) if temperature_control_available(value) else []
             attrs.setdefault('supported_services',services)
@@ -122,7 +124,11 @@ class SoftwareClient:
         elif service=='light.turn_off':state['state']='off'
         elif service=='cover.open_cover':state['state']='open';state.setdefault('attributes',{})['current_position']=100
         elif service=='cover.close_cover':state['state']='closed';state.setdefault('attributes',{})['current_position']=0
-        elif service in ('switch.turn_on', 'switch.turn_off'):state['state']=service.rsplit('_',1)[1]
+        elif service == 'cover.set_cover_position':
+            state.setdefault('attributes', {})['current_position'] = data['position']
+            state['state'] = 'open' if data['position'] else 'closed'
+        elif service in (*DEVICE_SERVICES['switch'], *DEVICE_SERVICES['fan']):
+            state['state'] = service.rsplit('_', 1)[1]
         elif service=='climate.set_temperature':state.setdefault('attributes',{})['temperature']=data['temperature']
         else:raise ValueError('unsupported software service')
         self.calls+=1;state['last_updated']=str(time.time_ns())
@@ -334,7 +340,7 @@ class Controller:
         return result
 
     def propose_checklist(self, text, candidate, *, extra_dependency_ids=None, checklist=None,
-                          source='agentarts', trace=None):
+                          source='agentarts', trace=None, expected_dependencies=None):
         """Create a proposal card for a structured checklist with full dependency tracking.
 
         Every controllable entity in ``extra_dependency_ids`` (such as initially-off
@@ -395,7 +401,10 @@ class Controller:
             trace=copy.deepcopy(trace or {}),
             timing=dict(snapshot_ms=snapshot_ms, entry_to_card_store_ms=(time.perf_counter() - entered) * 1000),
         )
-        if unreadable:
+        if expected_dependencies is not None and state_identity(fresh) != state_identity(expected_dependencies):
+            payload = clarification('设备状态在生成提案时已改变，请重新生成。')
+            result = dict(status='clarification', authorized=False, payload=payload, mode=self.mode, metadata=metadata)
+        elif unreadable:
             payload = clarification('检查单依赖设备状态不可读，请恢复连接后重新核查')
             result = dict(status='clarification', authorized=False, payload=payload, mode=self.mode, metadata=metadata)
         else:
@@ -533,7 +542,10 @@ class Controller:
         receipt=self._owned_receipt(body['request_id'],owned_execution_digest)
         if receipt is not None:
             return self._audited_result('receipt_replay',receipt)
-        dependencies=self.snapshot(card.get('dependency_states',card['states']))
+        required=card.get('dependency_states',card['states'])
+        dependencies=self.snapshot(required)
+        if set(dependencies) != set(required):
+            raise ValueError('catalog changed')
         current={entity:dependencies[entity] for entity in card['states']}
         # Another Controller may have completed while this one read HA.
         # Inspect durable ownership again instead of re-validating an old

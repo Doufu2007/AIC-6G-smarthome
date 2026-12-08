@@ -8,6 +8,7 @@ import re
 import unicodedata
 
 from proposal import canonical, catalog_index, validate_payload
+from inventory import room_names
 
 
 PROMPT = (
@@ -48,12 +49,12 @@ SEMANTIC_PROMPT = (
     '候选提案仍需用户核对意图并显式确认。'
 )
 
-_OPEN = ('打开', '开启', '拉开')
-_CLOSE = ('关闭', '关掉', '关上', '拉上', '合上')
+_OPEN = ('打开', '开启', '拉开', '开了', '开')
+_CLOSE = ('关闭', '关掉', '关上', '拉上', '合上', '关了', '关')
 _VERBS = tuple(sorted(_OPEN + _CLOSE, key=len, reverse=True))
 _BRIGHTNESS = r'(?:设置为|设置到|调整到|调节到|调到|调成|调为|设为|为|到)'
-_KINDS = {'灯': 'light', '照明': 'light', '窗帘': 'cover', '布帘': 'cover', '遮光帘': 'cover',
-          '插座': 'switch', '开关': 'switch', '空调': 'climate'}
+_KINDS = {'灯': 'light', '灯光': 'light', '照明': 'light', '窗帘': 'cover', '布帘': 'cover', '遮光帘': 'cover',
+          '插座': 'switch', '开关': 'switch', '空调': 'climate', '风扇': 'fan', '排风扇': 'fan'}
 _SEQUENCE = re.compile(r'[,;。](?:然后|并且)?|然后|并且|再把|再将|再')
 _JOIN = re.compile(r'和|及|与|、')
 _MAX_PARSE_ATTEMPTS = 256
@@ -99,10 +100,10 @@ def _named(expr, catalog):
     exact = []
     for entry in catalog:
         names = [entry['name']] + entry.get('aliases', [])
-        room = _normal(entry['room'])
         for name in names:
             name = _normal(name)
-            qualified = [room + connector + name for connector in ('', '的', '里的', '内的', '中的', '里', '内')]
+            qualified = [_normal(room) + connector + name for room in room_names(entry)
+                         for connector in ('', '的', '里的', '内的', '中的', '里', '内')]
             if expr == name or expr in qualified:
                 exact.append(entry)
     if exact:
@@ -118,7 +119,7 @@ def _atom(expr, view):
     named = _named(expr, catalog)
     if named is not None:
         return named
-    rooms = sorted({_normal(entry['room']) for entry in catalog}, key=len, reverse=True)
+    rooms = sorted({_normal(room) for entry in catalog for room in room_names(entry)}, key=len, reverse=True)
     room_part = '(?P<room>' + '|'.join(re.escape(x) for x in rooms) + r')(?:里|内|中)?的?'
     kinds = '|'.join(sorted(_KINDS, key=len, reverse=True))
     # State predicates narrow the same room/kind candidate set. An unreadable
@@ -129,7 +130,7 @@ def _atom(expr, view):
     if match:
         room, kind = match.group('room'), _KINDS[match.group('kind')]
         candidates = [entry for entry in catalog if entry['kind'] == kind and
-                      (room is None or _normal(entry['room']) == room)]
+                      (room is None or any(_normal(name) == room for name in room_names(entry)))]
         if kind != 'light' or not candidates:
             raise _Unsupported('状态筛选对象不存在')
         if view.get('_dependency_mode'):
@@ -151,7 +152,7 @@ def _atom(expr, view):
     if match:
         room, kind = match.group('room'), _KINDS[match.group('kind')]
         candidates = [entry for entry in catalog if entry['kind'] == kind and
-                      (room is None or _normal(entry['room']) == room)]
+                      (room is None or any(_normal(name) == room for name in room_names(entry)))]
         if not candidates or (not match.group('all') and len(candidates) != 1):
             raise _Unsupported('对象不存在或不唯一')
         return candidates
@@ -162,6 +163,13 @@ def _objects(expr, view, budget):
     budget[0] += 1
     if budget[0] > _MAX_PARSE_ATTEMPTS:
         raise _Unsupported('请求过于复杂')
+    coordinated = re.fullmatch(r'(.+?)(?:里|内|中)?的?(灯光|照明|窗帘|插座|风扇|空调|灯)(?:一起|都)?', expr)
+    if coordinated:
+        room_phrase, kind_label = coordinated.groups()
+        rooms = re.split(r'和|及|与|、', room_phrase.rstrip('的'))
+        known_rooms = {_normal(room) for entry in view['catalog'] for room in room_names(entry)}
+        if len(rooms) > 1 and all(room in known_rooms for room in rooms):
+            return _unique([entry for room in rooms for entry in _atom(room + kind_label, view)])
     whole = _atom(expr, view)
     if whole is not None:
         return whole
@@ -199,6 +207,9 @@ def _variants(clause):
         for ending in ('谢谢', '一下', '吧'):
             if value.endswith(ending):
                 result.append(value[:-len(ending)])
+        for verb in _VERBS:
+            if value.startswith(verb + '一下'):
+                result.append(verb + value[len(verb) + 2:])
     return list(dict.fromkeys(result))
 
 
@@ -217,6 +228,9 @@ def _clause(clause, view, budget):
         if temperature:
             raw = temperature.group(2)
             candidates.append((temperature.group(1), 'temperature', float(raw) if '.' in raw else int(raw)))
+        position = re.fullmatch(r'(.+?)(?:的?开度)' + _BRIGHTNESS + r'(\d{1,3})%', value)
+        if position and 0 <= int(position.group(2)) <= 100:
+            candidates.append((position.group(1), 'position', int(position.group(2))))
         for verb in _VERBS:
             if value.startswith(verb) and len(value) > len(verb):
                 candidates.append((value[len(verb):], verb, None))
@@ -236,12 +250,15 @@ def _clause(clause, view, budget):
                     service = 'climate.set_temperature'
                     data = {'temperature': number}
                 elif kind == 'cover':
-                    if number is not None:
+                    if verb == 'position':
+                        service, data = 'cover.set_cover_position', {'position': number}
+                    elif number is not None:
                         break
-                    service = 'cover.close_cover' if verb in _CLOSE else 'cover.open_cover'
-                    data = {}
-                elif kind in ('light', 'switch'):
-                    if verb in ('拉开', '拉上', '合上') or (kind == 'switch' and number is not None):
+                    else:
+                        service = 'cover.close_cover' if verb in _CLOSE else 'cover.open_cover'
+                        data = {}
+                elif kind in ('light', 'switch', 'fan'):
+                    if verb in ('拉开', '拉上', '合上', 'position') or (kind != 'light' and number is not None):
                         break
                     service = kind + ('.turn_off' if verb in _CLOSE else '.turn_on')
                     data = {} if number is None else {'brightness_pct': number}

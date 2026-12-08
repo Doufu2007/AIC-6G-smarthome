@@ -82,6 +82,9 @@ class EvaluateCsiTests(unittest.TestCase):
         self.assertEqual(report['models']['state_action']['correct'], 2)
         self.assertEqual(report['models']['state_action_csi']['correct'], 3)
         self.assertEqual(report['models']['state_action_csi']['abstain'], 0)
+        self.assertEqual(report['paired']['all']['candidate_only_correct'], 1)
+        self.assertEqual(report['paired']['visibility']['occluded']['count'], 3)
+        self.assertEqual(report['paired']['batches'][0]['trial_count'], 3)
         self.assertTrue(report['rsi']['history'][0]['eligible'])
         self.assertEqual([op['operation'] for op in report['rsi']['history']],
                          ['evaluate', 'promote', 'rollback'])

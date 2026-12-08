@@ -93,7 +93,7 @@ Linux 部署完成后可运行 [`deploy/linux/verify_gateway.py`](deploy/linux/v
 首轮不使用单独的 REST HTTP 节点代替 MCP。部分 REST 路径需要操作员权限，Tool Key 无法访问；MCP 是三个 Agent 共用的受支持工具边界。
 
 ### 步骤 4：编排多智能体并部署运行时
-1. 按 [prompts/multi_agent_prompts.md](prompts/multi_agent_prompts.md) 配置主控多智能体与 3 个子智能体的系统提示词和结构化 JSON 输出约束。仓库提供合法输出示例，不是可直接上传的正式 JSON Schema；若控制台要求 Schema，按字段类型与枚举约束在控制台配置并运行校验。
+1. 按 [prompts/multi_agent_prompts.md](prompts/multi_agent_prompts.md) 配置中央路由、离家、巡检、照护流程与通用设备规划分支。根据当前边缘版本设定输出 schema，在控制台运行各场景校验。
 2. 结束节点输出变量命名为 `proposal`（内容为结构化 JSON 对象）。
 3. 点击「提交版本 → 部署至实例」，入站鉴权选 `API Key`，并开启**运行数据上报至 APM / AOM**。
 4. 将运行时调用 URL 与 API Key 注入本地/云端 `web_demo.py` 环境并重启：
@@ -108,8 +108,14 @@ Linux 部署完成后可运行 [`deploy/linux/verify_gateway.py`](deploy/linux/v
 ---
 
 ## 四、运行追踪与评测范围
-1. **链路追踪关联**：`agentarts.py` 为工作流请求生成 `x-hw-agentarts-session-id`，网页轨迹和 SQLite 记录可展示该 Session ID 与 `Proposal ID` / `Request ID` 的本地对应关系。这些字段只用于关联应用请求，不能单独证明 AgentArts 内部节点、知识库检索或 MCP 工具实际执行；验收时需同时保存 AgentArts 控制台的真实运行 Trace、检索结果与工具日志。
+1. **链路追踪关联**　`agentarts.py` 为工作流请求生成 `x-hw-agentarts-session-id`，用于关联 `Proposal ID` 和 `Request ID`。Trace 会另外记录客户端实际收到的 HTTPS 2xx 和服务响应头提供的标识。工作流输出里自报的知识库或工具信息标为模型报告。验收时独立核对 AgentArts 控制台 Trace、检索结果及工具日志，保存响应头标识与本地请求的对应关系。
 2. **50 条冻结用例本地功能验证**：
    - [eval_benchmark_50.jsonl](eval_benchmark_50.jsonl) 是可复用的任务输入集；若 AgentArts 控制台当前提供离线评估功能，可导入后独立记录实际模型、工作流与知识库版本及云端结果。
    - 本地 `python -X utf8 -B agentarts_assets/run_eval.py` 使用软件模拟器运行提案护栏和选定确认场景。报告为本地功能回归，不调用 AgentArts/MaaS，不连接物理设备。
    - 脚本不运行传统静态场景或无护栏大模型基线，不得据此汇报三组对照分数或实际错控派发率。云端评测结果应另存，并说明输入、模型版本、部署版本、确认范围与实际调用记录。
+
+## 五、家庭出站工作流
+
+用本机 HA 参数启动时，边缘程序读取独立的 `AGENTARTS_HOME_WORKFLOW_URL`、`AGENTARTS_HOME_RUNTIME_KEY` 和可选的 `AGENTARTS_HOME_RESULT_PATH`。同时配置 URL 和密钥后启用家庭工作流。只配置普通 `AGENTARTS_WORKFLOW_URL` / `AGENTARTS_RUNTIME_KEY` 时，家庭 Web 入口按本地模式运行。家庭与模拟工作流共享 `AGENTARTS_TIMEOUT`。
+
+家用工作流设置为出站 HTTPS。按 [家庭出站工作流提示](prompts/multi_agent_prompts.md#6-家庭出站工作流) 新增字符串输入 `home_context`。候选引用每次生成且仅本次有效，家庭进程在本地持有真实实体映射。输入只包含授权请求所需的范围与能力。执行状态与条件均由边缘读取，家庭局域网的 HA 服务和设备令牌继续留在本机。

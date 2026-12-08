@@ -19,7 +19,8 @@ import time
 import uuid
 from urllib.parse import quote, urlparse
 from urllib.request import Request
-from capabilities import DEVICE_SERVICES, temperature_data_valid, temperature_target_supported
+from capabilities import (DEVICE_SERVICES, position_data_valid, position_valid,
+                          temperature_data_valid, temperature_target_supported)
 from deadline import request_response
 
 
@@ -185,7 +186,7 @@ class ExecutionStore:
                 CREATE TABLE IF NOT EXISTS steps (
                     request_id TEXT NOT NULL, ordinal INTEGER NOT NULL, entity_id TEXT NOT NULL,
                     service TEXT NOT NULL, data TEXT NOT NULL, status TEXT NOT NULL,
-                    verification TEXT, error_type TEXT,
+                    verification TEXT, error_type TEXT, dispatched_at REAL,
                     PRIMARY KEY (request_id, ordinal),
                     FOREIGN KEY (request_id) REFERENCES requests(request_id)
                 );
@@ -200,6 +201,8 @@ class ExecutionStore:
                                       ('operator_resolution', 'TEXT')]:
                 if name not in columns:
                     db.execute('ALTER TABLE requests ADD COLUMN ' + name + ' ' + declaration)
+            if 'dispatched_at' not in {row['name'] for row in db.execute('PRAGMA table_info(steps)')}:
+                db.execute('ALTER TABLE steps ADD COLUMN dispatched_at REAL')
 
     @contextmanager
     def _db(self):
@@ -251,6 +254,9 @@ class ExecutionStore:
             elif service == 'climate.set_temperature':
                 if not temperature_data_valid(data):
                     return 'invalid_temperature'
+            elif service == 'cover.set_cover_position':
+                if not position_data_valid(data):
+                    return 'invalid_position'
             elif data:
                 return 'invalid_service_data'
             entities.append(entity)
@@ -265,7 +271,7 @@ class ExecutionStore:
         service, data = step['service'], step['data']
         value = state.get('state')
         if service in ('input_boolean.turn_on', 'input_boolean.turn_off', 'light.turn_off',
-                       'switch.turn_on', 'switch.turn_off'):
+                       'switch.turn_on', 'switch.turn_off', *DEVICE_SERVICES['fan']):
             return value == ('on' if service.endswith('turn_on') else 'off')
         if service == 'light.turn_on':
             pct = data.get('brightness_pct')
@@ -281,6 +287,10 @@ class ExecutionStore:
             target = 'open' if service.endswith('open_cover') else 'closed'
             position = state.get('attributes', {}).get('current_position')
             return value == target and (position is None or position == (100 if target == 'open' else 0))
+        if service == 'cover.set_cover_position':
+            position = state.get('attributes', {}).get('current_position')
+            target = 'closed' if data['position'] == 0 else 'open'
+            return value == target and position_valid(position) and position == data['position']
         if service == 'input_number.set_value':
             try:
                 return abs(float(value) - data['value']) < 1e-7
@@ -470,9 +480,13 @@ class ExecutionStore:
                 return 'number_out_of_range'
         if step['service'] == 'climate.set_temperature' and not temperature_target_supported(step['data'], state):
             return 'temperature_out_of_range_or_unsupported'
+        if step['service'] == 'cover.set_cover_position' and not position_valid(attrs.get('current_position')):
+            return 'cover_position_unreadable'
+        if step['service'] in DEVICE_SERVICES['fan'] and state.get('state') not in ('on', 'off'):
+            return 'fan_state_unreadable'
         return None
 
-    def _verify(self, step, expected=None):
+    def _verify(self, step, expected=None, dispatched_at=None):
         deadline = time.monotonic() + self.verify_timeout_seconds
         actual, error = None, None
         first_read = True
@@ -487,7 +501,10 @@ class ExecutionStore:
                 else:
                     actual = self.client.get_state(step['entity_id'])
                 first_read = False
-                if self._matches(step, actual, expected): return True, actual, error
+                check_report = getattr(self.client, 'accepts_verification', None)
+                if self._matches(step, actual, expected) and (
+                        check_report is None or check_report(actual, expected, dispatched_at)):
+                    return True, actual, error
             except Exception as exc:
                 error = type(exc).__name__
             remaining = deadline - time.monotonic()
@@ -540,6 +557,7 @@ class ExecutionStore:
         for row in rows:
             if row['status'] == 'verified': continue
             step = {**dict(row), 'data': json.loads(row['data'])}
+            dispatched_at = row['dispatched_at']
             if row['status'] == 'not_dispatched':
                 # Both the user's original consent and state snapshot must still
                 # be fresh before a never-sent step can be resumed.
@@ -559,11 +577,12 @@ class ExecutionStore:
                     return self._finish(request_id, 'unknown' if any_sent else 'rejected',
                         'predispatch_' + reason + ('_partial_plan' if any_sent else ''),
                         owner=owner, duplicate=recovering)
+                dispatched_at = self.now()
                 with self._db() as db:
                     db.execute('UPDATE requests SET status=?,revision=revision+1 WHERE request_id=? AND owner=?',
                                ('dispatching', request_id, owner))
-                    db.execute('UPDATE steps SET status=? WHERE request_id=? AND ordinal=?',
-                               ('dispatching', request_id, row['ordinal']))
+                    db.execute('UPDATE steps SET status=?, dispatched_at=? WHERE request_id=? AND ordinal=?',
+                               ('dispatching', dispatched_at, request_id, row['ordinal']))
                 error = None
                 try:
                     if expires is not None and self.now() >= expires:
@@ -589,7 +608,7 @@ class ExecutionStore:
                 # A persisted dispatch intent may already have reached HA.
                 # Reconciliation only GETs it; no second POST is issued.
                 error = row['error_type']
-            verified, actual, read_error = self._verify(step, expected[row['entity_id']])
+            verified, actual, read_error = self._verify(step, expected[row['entity_id']], dispatched_at)
             error = error or read_error
             with self._db() as db:
                 db.execute('UPDATE steps SET status=?,verification=?,error_type=? WHERE request_id=? AND ordinal=?',

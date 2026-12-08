@@ -1,0 +1,27 @@
+{
+  "region": "cn-north-4",
+  "project_id": "replace-with-project-id",
+  "instance_id": null,
+  "max_report_age_seconds": 30,
+  "devices": [
+    {
+      "entity_id": "light.bench",
+      "device_id": "replace-with-lamp-device-id",
+      "room": "实验室",
+      "name": "测试灯",
+      "service_id": "Light",
+      "property": "Power",
+      "command": "SetPower",
+      "command_parameter": "Power"
+    },
+    {
+      "entity_id": "sensor.bench_temperature",
+      "device_id": "replace-with-sensor-device-id",
+      "room": "实验室",
+      "name": "测试温度",
+      "service_id": "Environment",
+      "property": "Temperature",
+      "unit_of_measurement": "°C"
+    }
+  ]
+}

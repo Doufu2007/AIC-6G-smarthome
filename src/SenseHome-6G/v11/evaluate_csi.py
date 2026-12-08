@@ -7,6 +7,7 @@ from itertools import zip_longest
 import json
 import math
 from pathlib import Path
+from time import perf_counter
 
 from sensing import ActionStateModel, OfflineModelTrial, Transition, observe_csi
 
@@ -101,6 +102,7 @@ def _load_transition(manifest, window_seconds):
         'trial_id': trial_id, 'manifest': str(manifest), 'batch': str(manifest.parent),
         'raw_csi_sha256': raw_sha256.hexdigest(),
         'source': metadata['source'], 'visibility': trial.get('visibility'),
+        'area_id': trial.get('room'),
         'initial_state': initial, 'action': action, 'ground_truth_state': truth,
         'action_window_seconds': [begin, end], 'ground_truth_observed_at_seconds': observed_at,
         'window_frames': len(window),
@@ -108,17 +110,68 @@ def _load_transition(manifest, window_seconds):
     }
 
 
+def load_capture(manifest, *, window_seconds=2.0):
+    """Load one trial and its provenance for the evaluator or local version store."""
+    if not 0.000001 <= _elapsed(window_seconds) <= 600:
+        raise ValueError('Action window must be between one microsecond and 600 seconds')
+    return _load_transition(Path(manifest).resolve(), round(window_seconds, 6))
+
+
 def _model_report(model, samples):
     predictions = []
-    correct = abstain = 0
+    correct = abstain = wrong = 0
+    elapsed = []
     for row in samples:
+        started = perf_counter()
         prediction = model.predict(row.state, row.action, row.csi_status)
+        elapsed.append((perf_counter() - started) * 1000)
         predicted = prediction['predicted_state']
         correct += predicted == row.next_state
         abstain += predicted == 'unknown'
+        wrong += predicted not in ('unknown', row.next_state)
         predictions.append({'trial_id': row.sample_id, **prediction})
+    total = len(samples)
     return {'correct': correct, 'total': len(samples), 'abstain': abstain,
-            'accuracy': correct / len(samples), 'predictions': predictions}
+            'wrong': wrong, 'coverage': (total - abstain) / total, 'accuracy': correct / total,
+            'prediction_p95_ms': sorted(elapsed)[math.ceil(total * 0.95) - 1],
+            'predictions': predictions}
+
+
+def _paired_report(samples, baseline, candidate):
+    pairs = []
+    for row, before, after in zip(samples, baseline['predictions'], candidate['predictions'], strict=True):
+        pairs.append({
+            'area_id': row['area_id'], 'batch': row['batch'], 'trial_id': row['trial_id'],
+            'visibility': row['visibility'] or 'unknown',
+            'truth': row['ground_truth_state'], 'csi_status': row['csi_status'],
+            'baseline': before['predicted_state'], 'candidate': after['predicted_state'],
+        })
+
+    def summary(rows):
+        baseline_only = candidate_only = both = missing = 0
+        for row in rows:
+            before, after = (row[key] == row['truth'] for key in ('baseline', 'candidate'))
+            baseline_only += before and not after
+            candidate_only += after and not before
+            both += before and after
+            missing += row['csi_status'] == 'missing'
+        return {
+            'count': len(rows), 'baseline_only_correct': baseline_only,
+            'candidate_only_correct': candidate_only, 'both_correct': both,
+            'neither_correct': len(rows) - baseline_only - candidate_only - both,
+            'missing_csi': missing, 'delta_accuracy': (candidate_only - baseline_only) / len(rows),
+        }
+
+    return {
+        'unit': 'action_trial',
+        'all': summary(pairs),
+        'visibility': {key: summary([row for row in pairs if row['visibility'] == key])
+                       for key in sorted({row['visibility'] for row in pairs})},
+        'batches': [{'batch': key, 'trial_count': len(rows), **summary(rows)}
+                    for key in sorted({row['batch'] for row in pairs})
+                    if (rows := [row for row in pairs if row['batch'] == key])],
+        'trials': pairs,
+    }
 
 
 def evaluate_captures(train_manifests, holdout_manifests, *, window_seconds=2.0):
@@ -160,10 +213,12 @@ def evaluate_captures(train_manifests, holdout_manifests, *, window_seconds=2.0)
     if result['eligible']:
         trial.promote(candidate.version)
         trial.rollback()
+    models = {model.version: _model_report(model, holdout) for model in (baseline, candidate)}
     return {
         'mode': 'offline_capture_evaluation', 'prediction_scope': 'post_action_state_inference',
         'window_seconds': window_seconds, 'splits': splits,
-        'models': {model.version: _model_report(model, holdout) for model in (baseline, candidate)},
+        'models': models,
+        'paired': _paired_report(splits['holdout']['samples'], models[baseline.version], models[candidate.version]),
         'rsi': {'scope': 'offline_version_trial', 'history': trial.history,
                 'active_version': trial.active_version},
     }

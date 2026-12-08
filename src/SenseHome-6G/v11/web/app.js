@@ -42,6 +42,7 @@ const statuses = {
   execution_unknown: '执行结果待核实',
   unknown: '未知 / 待核实',
   scheduled: '等待定时执行',
+  armed: '等待状态触发',
   running: '执行中',
   expired: '已过期',
   cancelled: '已取消',
@@ -112,6 +113,11 @@ const origins = {
   offline_fixture: '合成数据',
   synthetic_fixture: '合成数据',
   esp_csi_csv: 'ESP-CSI 实采回放',
+  local_sensing: '本地感知',
+  software_replay: '软件演示与回放',
+  replay: '记录回放',
+  live: '实时观测',
+  unavailable: '无可用观测',
 };
 
 const actions = {
@@ -283,6 +289,15 @@ function renderReply(reply) {
 
   const reason = meanings[reply.reason] || reply.reason || reply.payload?.reason || meanings[reply.code];
   if (reason) output.append(node('p', reason));
+  if (reply.options?.length) {
+    for (const [index, option] of reply.options.entries()) {
+      output.append(node('p', `${index + 1}. ${option.room} · ${option.name}`, 'detail'));
+    }
+  }
+  for (const [index, batch] of (reply.batches || []).entries()) {
+    const labels = batch.map((device) => `${device.room} · ${device.name}`);
+    output.append(node('p', `第 ${index + 1} 批　${labels.join('、')}`, 'detail'));
+  }
 
   const checklist = reply.checklist || reply.metadata?.checklist;
   if (checklist) {
@@ -531,7 +546,7 @@ async function loadSchedules() {
   if (!visible.length) return empty(list, '暂无定时任务');
   for (const item of visible) {
     const { article, header } = record(actionLabel(item), item.status);
-    if (item.status === 'scheduled') {
+    if (item.status === 'scheduled' || item.status === 'armed') {
       const cancel = button('取消任务', () => busy(cancel, 'schedule-feedback', async () => {
         await api('/schedules/' + encodeURIComponent(item.schedule_id) + '/cancel', {});
         await loadSchedules();
@@ -540,6 +555,7 @@ async function loadSchedules() {
     }
     const details = [
       item.execute_at && ('计划于 ' + displayTime(item.execute_at)),
+      item.rule_expires_at && ('监听到期 ' + displayTime(item.rule_expires_at)),
       item.receipt?.status && ('执行回执: ' + stateLabel(item.receipt.status)),
     ].filter(Boolean).join(' · ');
     if (details) article.append(node('p', details, 'detail'));
@@ -570,7 +586,9 @@ function renderAdvisoryBox(advisory) {
     box.append(node('p', '关联环境只读快照：' + obsText, 'detail'));
   }
   if (advisory.csi_summary) {
-    box.append(node('p', `非侵入式 CSI 复核：${stateLabel(advisory.csi_summary.status)}（${advisory.csi_summary.note}）`, 'detail'));
+    const { status, source, observed_at, note } = advisory.csi_summary;
+    const details = [stateLabel(status), originLabel(source), displayTime(observed_at)].filter(Boolean).join(' · ');
+    box.append(node('p', `CSI 复核：${details}。 ${note}`, 'detail'));
   }
   box.append(node('p', advisory.safety_boundary, 'safety-note'));
   return box;
@@ -646,12 +664,14 @@ async function loadSensing() {
     const head = node('div', '', 'card-title');
     head.append(node('h3', '窗口 · ' + key), tag(output.status));
     const frames = output.quality?.valid_frames;
-    card.append(head, node('p', [originLabel(output.source), typeof frames === 'number' && (frames + ' 有效帧')]
+    card.append(head, node('p', [output.area_id, originLabel(output.source), displayTime(output.observed_at),
+      output.observation_status === 'stale' && '观测过期', typeof frames === 'number' && (frames + ' 有效帧')]
       .filter(Boolean).join(' · '), 'descriptor'));
     cards.append(card);
   }
   const readings = node('section', '', 'sensing-section');
-  readings.append(node('h3', 'Wi-Fi CSI 滑动窗口检测'), cards);
+  readings.append(node('h3', 'Wi-Fi CSI 窗口观测'),
+    cards.childNodes.length ? cards : node('p', '当前无 CSI 观测。', 'detail'));
 
   const predictions = node('section', '', 'sensing-section');
   const wm = node('div');
@@ -660,7 +680,8 @@ async function loadSensing() {
     const { article } = record((name[prediction.action] || prediction.action)
       + ' · CSI=' + stateLabel(prediction.csi_status), prediction.predicted_state);
     if (typeof prediction.confidence === 'number') {
-      article.append(node('p', '合成样本置信度 ' + Math.round(prediction.confidence * 100) + '%', 'detail'));
+      const source = originLabel(prediction.source || 'synthetic_fixture');
+      article.append(node('p', `${source} · 状态模型样本频率 ${Math.round(prediction.confidence * 100)}%`, 'detail'));
     }
     wm.append(article);
   }
@@ -668,7 +689,7 @@ async function loadSensing() {
 
   const versions = node('section', '', 'sensing-section');
   const versionList = node('ol');
-  const operations = { evaluate: '离线回归验证', promote: '灰度启用', rollback: '异常回滚' };
+  const operations = { initialize: '基线登记', evaluate: '离线评测', promote: '启用', rollback: '回滚' };
   for (const row of report.rsi?.history || []) {
     versionList.append(node('li', (operations[row.operation] || row.operation) + ' · ' + row.version));
   }
@@ -677,6 +698,15 @@ async function loadSensing() {
     node('p', '当前生效版本：' + (report.rsi?.active_version || '未记录'), 'detail mono'),
     versionList,
   );
+  for (const [area, entry] of Object.entries(report.rsi?.areas || {})) {
+    versions.append(node('p', `${area} · 生效 ${entry.active_version}`, 'detail mono'));
+    const history = node('ol');
+    for (const row of entry.history || []) {
+      history.append(node('li', [operations[row.operation] || row.operation, row.version, row.recorded_at]
+        .filter(Boolean).join(' · ')));
+    }
+    versions.append(history);
+  }
   container.append(readings, predictions, versions);
 }
 
@@ -814,6 +844,12 @@ el('command-form').addEventListener('submit', (event) => {
     descriptions('command-feedback', '正在执行意图编排与边缘安全护栏校验…');
     const reply = await api('/proposals', { text });
     renderReply(reply);
+    if (reply.local_retry_available) {
+      const retry = button('在本地重试', () => busy(retry, 'command-feedback', async () => {
+        renderReply(await api('/proposals', { text, local_only: true }));
+      }));
+      el('proposal-output').append(retry);
+    }
     descriptions('command-feedback', '');
   });
 });

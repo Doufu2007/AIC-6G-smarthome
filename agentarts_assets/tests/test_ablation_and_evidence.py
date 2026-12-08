@@ -76,17 +76,22 @@ class AblationAndEvidenceTests(unittest.TestCase):
         self.assertFalse(bundle['physical_devices'])
         self.assertFalse(bundle['all_passed'])
 
-    def test_live_capture_passes_when_agentarts_trace_is_present(self):
+    def test_live_capture_passes_when_agentarts_runtime_response_is_present(self):
         confirm_calls = 0
 
         def reply(_base_url, path, *_args, **_kwargs):
             nonlocal confirm_calls
             if path == '/api/v1/devices?include_states=1':
-                return 200, {'mode': 'home-assistant', 'workflow': 'agentarts'}
+                return 200, {'mode': 'software-demo', 'workflow': 'agentarts'}
+            if path == '/api/v1/demo/preset':
+                return 200, {}
             if path == '/api/v1/proposals':
                 return 200, {'status': 'awaiting_confirmation', 'source': 'agentarts',
                              'proposal_id': 'proposal-1', 'digest': 'digest-1',
-                             'trace': {'agentarts_session_id': 'session-1'}}
+                             'trace': {'agentarts_session_id': 'session-1',
+                                       'agentarts_session_origin': 'sensehome_client',
+                                       'agentarts_runtime': {'transport': 'https_response', 'http_status': 200,
+                                                             'provider_trace_id': 'provider-trace-1'}}}
             if path == '/api/v1/confirm':
                 confirm_calls += 1
                 return 200, {'status': 'succeeded', 'duplicate': confirm_calls == 2}
@@ -99,9 +104,36 @@ class AblationAndEvidenceTests(unittest.TestCase):
 
         self.assertTrue(bundle['gateway_scenarios_passed'])
         self.assertTrue(bundle['agentarts_invoked'])
-        self.assertTrue(bundle['home_assistant_connected'])
+        self.assertFalse(bundle['home_assistant_connected'])
         self.assertFalse(bundle['physical_devices'])
+        self.assertFalse(bundle['agentarts_console_trace_verified'])
         self.assertTrue(bundle['all_passed'])
+
+    def test_live_capture_does_not_equate_local_session_id_with_runtime_evidence(self):
+        def reply(_base_url, path, *_args, body=None, **_kwargs):
+            if path == '/api/v1/devices?include_states=1':
+                return 200, {'mode': 'software-demo', 'workflow': 'agentarts'}
+            if path == '/api/v1/demo/preset':
+                return 200, {}
+            if path == '/api/v1/proposals':
+                return 200, {'status': 'clarification', 'source': 'agentarts',
+                             'trace': {'agentarts_session_id': 'locally-generated-id'},
+                             'reason': 'op-key remote echo'}
+            if path == '/api/v1/mcp/manifest':
+                return 200, {}
+            raise AssertionError(path)
+
+        with patch.object(capture_evidence, '_http_call', side_effect=reply):
+            bundle = capture_evidence.capture_live('https://example.com', 'op-key')
+        self.assertFalse(bundle['agentarts_invoked'])
+        self.assertNotIn('op-key', json.dumps(bundle))
+
+    def test_live_capture_rejects_home_assistant_before_sending_a_request(self):
+        with patch.object(capture_evidence, '_http_call',
+                          return_value=(200, {'mode': 'home-assistant', 'workflow': 'agentarts'})) as http:
+            with self.assertRaisesRegex(ValueError, 'software-demo'):
+                capture_evidence.capture_live('https://example.com', 'op-key')
+        self.assertEqual([call.args[1] for call in http.call_args_list], ['/api/v1/devices?include_states=1'])
 
     def test_live_capture_rejects_remote_http(self):
         with self.assertRaises(ValueError):

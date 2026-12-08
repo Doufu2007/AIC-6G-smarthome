@@ -9,14 +9,23 @@ import math
 
 DEVICE_SERVICES = {
     'light': ('light.turn_on', 'light.turn_off'),
-    'cover': ('cover.open_cover', 'cover.close_cover'),
+    'cover': ('cover.open_cover', 'cover.close_cover', 'cover.set_cover_position'),
     'switch': ('switch.turn_on', 'switch.turn_off'),
+    'fan': ('fan.turn_on', 'fan.turn_off'),
     'climate': ('climate.set_temperature',),
 }
 
 
 def _finite(value):
     return type(value) in (int, float) and -math.inf < value < math.inf
+
+
+def position_valid(value):
+    return type(value) is int and 0 <= value <= 100
+
+
+def position_data_valid(data):
+    return isinstance(data, dict) and set(data) == {'position'} and position_valid(data['position'])
 
 
 def temperature_data_valid(data):
@@ -87,3 +96,8 @@ def validate_actions(actions, catalog, states):
                     raise ValueError('entity does not support brightness')
         if action['service'] == 'climate.set_temperature' and not temperature_target_supported(action['data'], state):
             raise ValueError('unsupported target temperature or climate mode')
+        if action['service'] == 'cover.set_cover_position' and (
+                not position_data_valid(action['data']) or not position_valid(attrs.get('current_position'))):
+            raise ValueError('unsupported or unreadable cover position')
+        if action['service'] in DEVICE_SERVICES['fan'] and state['state'] not in ('on', 'off'):
+            raise ValueError('unknown fan state')

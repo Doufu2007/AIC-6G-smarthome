@@ -1,6 +1,6 @@
 # SenseHome v11：受控提案、资源路由与持久执行
 
-Python 3.10+，无需第三方Python包。请保留同级 `../ai6g_runtime/`，v11直接复用已有TaskRouter；发布ZIP包含这些依赖。v10及历史实验保留，v11使用新数据目录。
+Python 3.10+，软件模拟器和基础执行链使用标准库。HA WebSocket、IoTDA 和 CSI 串口按对应章节安装可选依赖。请保留同级 `../ai6g_runtime/`，v11 复用已有 TaskRouter。v10 及历史实验保留，v11 使用新数据目录。
 
 ## 本机运行与标准 MCP 服务
 
@@ -34,16 +34,19 @@ python -X utf8 -B cli.py --home demo_v11 reconcile task-001
 
 ## 语义与能力
 
-支持即时灯开关、0—100 整数百分比亮度、窗帘和插座开关、绝对摄氏温度设定。可以按名称、别名、房间或设备类型定位设备。灯光还支持并列对象、顺序子句和当前状态筛选。整个请求必须匹配受支持语法。
+支持即时灯开关、0—100 整数百分比亮度、支持开度的窗帘、插座及风扇开关、绝对摄氏温度设定。可以按名称、别名、房间或设备类型定位设备。灯光还支持并列对象、顺序子句和当前状态筛选。命令行与网页均可在确认前核对具体动作。
 
-- 命令行仅执行即时时态的提案。网页支持“10 秒后打开阅读灯”一类单灯开关请求，用户确认后由持久化调度器触发。
-- “不要打开阅读灯”“今晚打开阅读灯”进入澄清。
+- 命令行仅生成即时提案。网页支持相对时间和精确的家庭当地时间，例如“二十分钟后关卧室灯”“明晚八点打开门口灯”。调度器按已确认的设备和操作执行。绝对时间使用 `SENSEHOME_TIME_ZONE`，默认 `Asia/Shanghai`，运行环境需提供相应 IANA 时区数据。
+- “当入户门磁打开时，就打开门口灯”生成已知状态边沿的条件草稿。确认后使用观测状态建立基线，按轮询核对后执行，可取消，授权最长七天。后台重启后重新建立基线，未决派发按回执恢复。
+- “不要打开阅读灯”“今晚打开阅读灯”进入澄清。无法定位唯一设备或缺少明确时间时，补充对象或时间后重新提案。
 - “关闭书房当前亮着的灯”：只筛选书房；范围内设备状态不完整则澄清。
 - “打开阅读灯和客厅顶灯”：完整保留两个对象。
 - 亮度12.5%或-10%：澄清，不截取部分数字。
 - 不支持亮度的实体不会收到亮度确认卡片。新适配器提供明确能力；旧自定义SDK客户端未声明能力时保留兼容行为，应补齐声明。
 
-默认严格模式下，模型候选须与独立规则动作完全一致。显式开启模型语义提案后，可处理有限的即时肯定句式，例如“让阅读灯柔和一点”“我想看书，帮我点亮适合阅读的那盏灯”。对象、能力、状态及参数均受校验；用户在确认卡上核对用途、方向和数值。缺少上下文、否定、定时或条件请求会进入澄清。
+明确指令的模型候选须与本地核对动作一致。有限的即时肯定效果可以按独立范围及效果规则核验。网页有单独的定时和条件解析。确认前界面显示来源、目标、参数和当前状态。若云端失败，可显式在本地重试。
+
+在模拟器上运行 `python -X utf8 -B evaluate_household.py --output demo/household-development.json --require-all` 复验 30 条开发用例。准备独立标注后通过 `--cases` 加载盲测。隔离云网关配置完成后可加 `--with-agentarts` 记录相同语料的云端提案。评测过程中没有设备派发。[实施验收记录](../../../docs/verification/sensehome_execution_20261208.md)
 
 ## 原生 Home Assistant
 
@@ -57,7 +60,21 @@ python -X utf8 -B cli.py --home native_v11 --ha-url http://127.0.0.1:8123 --ha-n
 
 原生灯光亮度由 `supported_color_modes` 判断，窗帘开合由 `supported_features` 判断。空调仅在当前制冷或制热模式下设定绝对摄氏温度，校验设备报告的范围和步长，读回必须确认设定值及原模式。每次执行后通过独立 GET 核验平台状态。
 
+网页设备目录可选用 Home Assistant 注册表。安装 `python -m pip install "websockets>=15,<17"`，将 `examples/ha_registry.example.json` 复制到网页的 `--home` 目录并命名为 `ha_registry.json`。逐条确认 `control_entities` 中的实体。空列表仅提供只读服务。程序使用同一 HA 地址和环境中的 `SENSEHOME_HA_TOKEN` 订阅实体状态与注册表变更。注册表连接中断时通过 REST 刷新可读状态，执行能力保留禁用，直到新快照生效。使用 `rooms.json` 可覆盖分区、别名与读控权限，例如 `{"fan.bathroom":{"room":"卫生间","room_aliases":["淋浴间"],"access":"read_only"}}`。已有 `catalog.json` 继续限定可选实体。窗帘开度要求设备明确支持且能够读回整数百分比。风扇和排风设备在 HA 提供 `fan` 实体时支持开关。
+
 虚拟helper另用 `--ha-url ... --ha-map mapping.json`，逻辑light映射input_boolean，只支持空参数开关。ha-native与ha-map互斥。token来自环境变量，HTTP审计脱敏。v11原生适配的localhost HTTP契约结果见回归记录；官方Home Assistant虚拟实体调用归档在历史v9证据中。
+
+## 华为云 IoTDA MQTT 台架
+
+使用独立的 `--home` 目录。复制 `examples/iotda.example.json` 并配置实际区域、项目、设备 ID、服务、属性与命令。灯具产品模型使用布尔开关属性，命令接收布尔值。设备完成变更后通过 MQTT 上报实际属性。传感器只读取最近上报的标量值。设备认证由各设备与 IoTDA 完成，边缘调用凭据通过 `HUAWEICLOUD_SDK_AK` 与 `HUAWEICLOUD_SDK_SK` 私下配置。
+
+```powershell
+python -m pip install huaweicloudsdkiotda
+python -X utf8 -B cli.py --home iotda_bench_data --iotda-config .\iotda.local.json status
+python -X utf8 -B cli.py --home iotda_bench_data --iotda-config .\iotda.local.json propose "打开测试灯"
+```
+
+核对边缘提案后再使用该模式的 `confirm` 参数显式确认。MQTT 设备通过 SDK 的同步命令提交。验证时单独查询设备影子的 `reported`，只接受派发之后且在新鲜度限制内的设备上报。影子报告时间精确到秒，建议让设备在命令后继续短周期上报。没有合格报告时回执保留为 `unknown`，可用 `reconcile` 重查。重复请求不会重派命令。实体台架仍需核对平台上报与物理动作。
 
 ## 模型与路由
 

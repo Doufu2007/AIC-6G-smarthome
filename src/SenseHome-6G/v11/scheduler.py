@@ -1,28 +1,35 @@
-"""Persist and dispatch explicitly approved, short-delay light actions."""
+"""Persist and dispatch explicitly approved one-time device actions."""
 
 from contextlib import contextmanager
 import json
+import math
 from pathlib import Path
 import sqlite3
 import time
 import uuid
 
-from proposal import canonical, digest
+from proposal import canonical, digest, validate_payload
 
 
 _COMPLETED = {'succeeded', 'verified_after_unknown', 'rejected', 'expired', 'unknown'}
+
+
+def _configuration(entry):
+    return {key: value for key, value in entry.items() if key != 'catalog_revision'}
 
 
 class LightScheduler:
     delay_seconds = 10
     draft_ttl_seconds = 30
     max_lateness_seconds = 10
+    max_delay_seconds = 7 * 24 * 60 * 60
 
-    def __init__(self, db_path, controller, *, now=time.time):
+    def __init__(self, db_path, controller, *, now=time.time, read_state=None):
         self.path = Path(db_path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.controller = controller
         self.now = now
+        self.read_state = read_state
         with self._db() as db:
             db.execute('''CREATE TABLE IF NOT EXISTS light_schedules (
                 schedule_id TEXT PRIMARY KEY, digest TEXT NOT NULL,
@@ -32,6 +39,17 @@ class LightScheduler:
                 status TEXT NOT NULL, execute_at REAL, request_id TEXT NOT NULL UNIQUE,
                 receipt TEXT
             )''')
+            db.execute('BEGIN IMMEDIATE')
+            columns = {row['name'] for row in db.execute('PRAGMA table_info(light_schedules)')}
+            if 'action_data' not in columns:
+                db.execute("ALTER TABLE light_schedules ADD COLUMN action_data TEXT NOT NULL DEFAULT '{}'")
+            if 'requested_at' not in columns:
+                db.execute('ALTER TABLE light_schedules ADD COLUMN requested_at REAL')
+            if 'trigger' not in columns:
+                db.execute('ALTER TABLE light_schedules ADD COLUMN trigger TEXT')
+                db.execute('ALTER TABLE light_schedules ADD COLUMN last_token TEXT')
+                db.execute('ALTER TABLE light_schedules ADD COLUMN last_signal TEXT')
+                db.execute('ALTER TABLE light_schedules ADD COLUMN rule_expires_at REAL')
 
     @contextmanager
     def _db(self):
@@ -50,31 +68,62 @@ class LightScheduler:
             raise KeyError(schedule_id)
         value = dict(row)
         value.pop('entity_configuration')
+        value['data'] = json.loads(value.pop('action_data'))
+        value['trigger'] = json.loads(value['trigger']) if value['trigger'] else None
+        value.pop('last_token')
+        value.pop('last_signal')
         if value['receipt'] is not None:
             value['receipt'] = json.loads(value['receipt'])
         return value
 
-    def _light(self, entity_id):
+    def _entity(self, entity_id):
         return next((entry for entry in self.controller.catalog if entry['entity_id'] == entity_id
-                     and entry['kind'] == 'light' and entry.get('available') is True), None)
+                     and entry.get('available') is True), None)
 
     def prepare(self, entity_id, service, delay_seconds=10):
-        entry = self._light(entity_id)
-        if entry is None or service not in ('light.turn_on', 'light.turn_off'):
+        if service not in ('light.turn_on', 'light.turn_off'):
             raise ValueError('only configured light on/off actions can be scheduled')
         if type(delay_seconds) is not int or delay_seconds != self.delay_seconds:
             raise ValueError('only a ten-second delay is supported')
-        schedule_id = uuid.uuid4().hex
+        return self.prepare_action(dict(entity_id=entity_id, service=service, data={}), delay_seconds=delay_seconds)
+
+    def prepare_action(self, action, *, delay_seconds=None, execute_at=None, trigger=None):
+        if sum(value is not None for value in (delay_seconds, execute_at, trigger)) != 1:
+            raise ValueError('provide exactly one schedule trigger')
         created = self.now()
+        if delay_seconds is not None and (
+                type(delay_seconds) is not int or not 1 <= delay_seconds <= self.max_delay_seconds):
+            raise ValueError('unsupported schedule delay')
+        if execute_at is not None and (
+                type(execute_at) not in (float, int) or not math.isfinite(execute_at)
+                or not created < execute_at <= created + self.max_delay_seconds):
+            raise ValueError('schedule must be within the next seven days')
+        entity_id = action['entity_id']
+        entry = self._entity(entity_id)
+        if entry is None or entry.get('kind') not in ('light', 'cover', 'switch', 'climate', 'fan'):
+            raise ValueError('unsupported scheduled entity')
+        if trigger is not None and (
+                not isinstance(trigger, dict) or set(trigger) != {'entity_id', 'target_state'}
+                or not isinstance(trigger['entity_id'], str) or entity_id == trigger['entity_id']
+                or trigger['target_state'] not in ('on', 'off', 'open', 'closed')):
+            raise ValueError('unsupported state trigger')
+        state = self.controller.snapshot([entity_id])
+        validate_payload(dict(result_kind='proposal', actions=[action], reason='scheduled action'),
+                         self.controller.catalog, states=state)
+        schedule_id = uuid.uuid4().hex
         expiry = created + self.draft_ttl_seconds
-        configuration = canonical(entry)
-        card_digest = digest(dict(schedule_id=schedule_id, entity_id=entity_id, service=service,
-                                  delay_seconds=delay_seconds, expires_at=expiry, entity_configuration=configuration))
+        configuration = canonical(_configuration(entry))
+        card_digest = digest(dict(schedule_id=schedule_id, action=action, delay_seconds=delay_seconds,
+                                  requested_at=execute_at, trigger=trigger, expires_at=expiry,
+                                  entity_configuration=configuration))
         with self._db() as db:
             db.execute('''INSERT INTO light_schedules
-                          VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'awaiting_confirmation', NULL, ?, NULL)''',
-                       (schedule_id, card_digest, entity_id, configuration, service, delay_seconds,
-                        created, expiry, 'schedule-' + schedule_id))
+                          (schedule_id, digest, entity_id, entity_configuration, service, delay_seconds,
+                           created_at, expires_at, status, request_id, action_data, requested_at, trigger)
+                          VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'awaiting_confirmation', ?, ?, ?, ?)''',
+                       (schedule_id, card_digest, entity_id, configuration, action['service'], delay_seconds or 0,
+                        created, expiry, 'schedule-' + schedule_id, canonical(action['data']), execute_at,
+                        canonical(trigger) if trigger is not None else None))
             return self._get(db, schedule_id)
 
     def confirm(self, schedule_id, digest):
@@ -85,18 +134,22 @@ class LightScheduler:
                 raise ValueError('schedule digest mismatch')
             if task['status'] == 'awaiting_confirmation':
                 now = self.now()
-                if now >= task['expires_at']:
+                if now >= task['expires_at'] or (task['requested_at'] is not None and now >= task['requested_at']):
                     db.execute("UPDATE light_schedules SET status='expired' WHERE schedule_id=?", (schedule_id,))
+                elif task['trigger'] is not None:
+                    db.execute("UPDATE light_schedules SET status='armed', rule_expires_at=? WHERE schedule_id=?",
+                               (now + self.max_delay_seconds, schedule_id))
                 else:
                     db.execute("UPDATE light_schedules SET status='scheduled', execute_at=? WHERE schedule_id=?",
-                               (now + task['delay_seconds'], schedule_id))
+                               (task['requested_at'] if task['requested_at'] is not None
+                                else now + task['delay_seconds'], schedule_id))
             return self._get(db, schedule_id)
 
     def cancel(self, schedule_id):
         with self._db() as db:
             db.execute('BEGIN IMMEDIATE')
             task = self._get(db, schedule_id)
-            if task['status'] in ('awaiting_confirmation', 'scheduled'):
+            if task['status'] in ('awaiting_confirmation', 'scheduled', 'armed'):
                 db.execute("UPDATE light_schedules SET status='cancelled' WHERE schedule_id=?", (schedule_id,))
             return self._get(db, schedule_id)
 
@@ -105,7 +158,9 @@ class LightScheduler:
             ids = db.execute('SELECT schedule_id FROM light_schedules ORDER BY created_at DESC, schedule_id').fetchall()
             return [self._get(db, row['schedule_id']) for row in ids]
 
-    def run_due(self):
+    def run_due(self, *, read_state=None):
+        if read_state is None:
+            read_state = self.read_state
         now = self.now()
         with self._db() as db:
             db.execute("UPDATE light_schedules SET status='expired' WHERE status='awaiting_confirmation' AND expires_at<=?",
@@ -118,20 +173,72 @@ class LightScheduler:
             # The shared process lock distinguishes an interrupted worker from an active one.
             with self.controller.execution._request_guard('scheduler-worker-' + schedule_id) as acquired:
                 if acquired:
-                    result = self._run_one(schedule_id)
+                    result = self._run_one(schedule_id, read_state)
                     if result is not None:
                         finished.append(result)
         return finished
 
-    def _run_one(self, schedule_id):
+    def observe_rules(self, read_state):
+        """Poll current observations. A new baseline after startup never triggers a write."""
+        with self._db() as db:
+            db.execute("UPDATE light_schedules SET status='expired' WHERE status='armed' AND rule_expires_at<=?",
+                       (self.now(),))
+            armed = [self._get(db, row['schedule_id']) for row in db.execute(
+                "SELECT schedule_id FROM light_schedules WHERE status='armed'"
+            ).fetchall()]
+        observations = {}
+        for task in armed:
+            trigger = task['trigger']
+            entity = trigger['entity_id']
+            if entity not in observations:
+                try:
+                    observations[entity] = read_state(entity)
+                except (OSError, KeyError, ValueError):
+                    observations[entity] = {}
+            self._observe_rule(task, observations[entity])
+
+    def reset_observation_baselines(self):
+        with self._db() as db:
+            db.execute("UPDATE light_schedules SET last_signal=NULL,last_token=NULL WHERE status='armed'")
+
+    def _observe_rule(self, task, observation):
+        signal = observation.get('state')
+        token = observation.get('last_updated')
+        observed_at = observation.get('observed_at')
+        if (signal not in ('on', 'off', 'open', 'closed') or not isinstance(token, str) or not token
+                or observation.get('read_error_type') or type(observed_at) not in (float, int)
+                or not 0 <= self.now() - observed_at <= self.max_lateness_seconds):
+            signal = token = None
+        with self._db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            row = db.execute('SELECT status,last_signal,last_token,rule_expires_at FROM light_schedules '
+                             'WHERE schedule_id=?', (task['schedule_id'],)).fetchone()
+            if row['status'] != 'armed':
+                return
+            if row['rule_expires_at'] <= self.now():
+                db.execute("UPDATE light_schedules SET status='expired' WHERE schedule_id=?", (task['schedule_id'],))
+                return
+            changed = (signal is not None and row['last_signal'] is not None and
+                       token != row['last_token'] and signal != row['last_signal'])
+            if changed and signal == task['trigger']['target_state']:
+                request_id = 'schedule-' + task['schedule_id'] + '-' + digest(token)[:16]
+                db.execute("UPDATE light_schedules SET status='scheduled',execute_at=?,last_signal=?,last_token=?,"
+                           "request_id=? WHERE schedule_id=?", (self.now(), signal, token, request_id, task['schedule_id']))
+            elif token != row['last_token']:
+                db.execute('UPDATE light_schedules SET last_signal=?,last_token=? WHERE schedule_id=?',
+                           (signal, token, task['schedule_id']))
+
+    def _run_one(self, schedule_id, read_state):
         with self._db() as db:
             db.execute('BEGIN IMMEDIATE')
             task = self._get(db, schedule_id)
             if task['status'] not in ('scheduled', 'running'):
                 return None
             recovery = task['status'] == 'running'
-            configuration = db.execute('SELECT entity_configuration FROM light_schedules WHERE schedule_id=?',
-                                       (schedule_id,)).fetchone()[0]
+            record = db.execute(
+                'SELECT entity_configuration,last_token FROM light_schedules WHERE schedule_id=?',
+                (schedule_id,),
+            ).fetchone()
             db.execute("UPDATE light_schedules SET status='running' WHERE schedule_id=?", (schedule_id,))
 
         if recovery:
@@ -139,28 +246,44 @@ class LightScheduler:
             if receipt is None or receipt['status'] not in _COMPLETED:
                 receipt = dict(status='unknown', reason='scheduled_dispatch_interrupted')
         else:
-            receipt = self._dispatch(task, configuration)
+            receipt = self._dispatch(task, record, read_state)
         with self._db() as db:
+            final = receipt['status']
+            if task['trigger'] is not None and final in ('succeeded', 'verified_after_unknown', 'rejected'):
+                final = 'armed' if self.now() < task['rule_expires_at'] else 'expired'
             db.execute("UPDATE light_schedules SET status=?, receipt=? WHERE schedule_id=? AND status='running'",
-                       (receipt['status'], canonical(receipt), schedule_id))
+                       (final, canonical(receipt), schedule_id))
             return self._get(db, schedule_id)
 
-    def _dispatch(self, task, configuration):
+    def _dispatch(self, task, record, read_state):
         deadline = task['execute_at'] + self.max_lateness_seconds
+        if task['rule_expires_at'] is not None:
+            deadline = min(deadline, task['rule_expires_at'])
         if self.now() > deadline:
             return dict(status='expired', reason='schedule_missed_execution_window')
-        entry = self._light(task['entity_id'])
-        if entry is None or canonical(entry) != configuration:
+        entry = self._entity(task['entity_id'])
+        if entry is None or _configuration(entry) != _configuration(json.loads(record['entity_configuration'])):
             return dict(status='rejected', reason='scheduled_entity_configuration_changed')
-        command = ('打开' if task['service'] == 'light.turn_on' else '关闭') + entry['room'] + '的' + entry['name']
-        expected = [dict(entity_id=task['entity_id'], service=task['service'], data={})]
-        card = self.controller.propose(command)
-        if card['status'] != 'awaiting_confirmation' or card['payload']['actions'] != expected:
-            return dict(status='rejected', reason='scheduled_action_no_longer_valid')
-        if self.now() > deadline:
-            return dict(status='expired', reason='schedule_missed_execution_window')
+        action = dict(entity_id=task['entity_id'], service=task['service'], data=task['data'])
         try:
-            return self.controller.confirm(dict(proposal_id=card['proposal_id'], digest=card['digest'],
-                                                request_id=task['request_id'], confirmed=True))
-        except ValueError:
-            return self.controller.receipt(task['request_id']) or dict(status='rejected', reason='scheduled_confirmation_failed')
+            if task['trigger'] is not None:
+                if read_state is None:
+                    return dict(status='unknown', reason='scheduled_trigger_observation_unavailable')
+                condition = read_state(task['trigger']['entity_id'])
+                observed_at = condition.get('observed_at')
+                if (condition.get('state') != task['trigger']['target_state']
+                        or condition.get('read_error_type') or condition.get('last_updated') != record['last_token']
+                        or type(observed_at) not in (int, float)
+                        or not 0 <= self.now() - observed_at <= self.max_lateness_seconds):
+                    return dict(status='rejected', reason='scheduled_trigger_no_longer_matches')
+            fresh = self.controller.snapshot([task['entity_id']])
+            validate_payload(dict(result_kind='proposal', actions=[action], reason='scheduled action'),
+                             self.controller.catalog, states=fresh)
+        except (OSError, ValueError, KeyError, AttributeError):
+            return dict(status='rejected', reason='scheduled_action_no_longer_valid')
+        if self.now() >= deadline:
+            return dict(status='expired', reason='schedule_missed_execution_window')
+        budget_expiry = self.controller.execution.now() + max(0, deadline - self.now())
+        return self.controller.execution.execute(
+            task['request_id'], [action], fresh, authorized=True, authorization_expires_at=budget_expiry,
+        )

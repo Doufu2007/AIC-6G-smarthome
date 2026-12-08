@@ -59,7 +59,8 @@ class WebDemoTests(unittest.TestCase):
         import json
 
         adapter = AgentArtsWorkflow('https://example.com/run', 'runtime-key', result_path='outputs.proposal')
-        with patch('agentarts.request_bytes', return_value=b'{"outputs":{"proposal":"{\\"status\\":\\"clarification\\"}"}}') as request:
+        raw = b'{"outputs":{"proposal":"{\\"status\\":\\"clarification\\"}"}}'
+        with patch('agentarts.request_response', return_value=(200, {}, 'OK', raw)) as request:
             self.assertEqual(adapter('打开灯', 'one-context'), {'status': 'clarification'})
         outgoing, timeout = request.call_args.args
         self.assertEqual(timeout, 20)

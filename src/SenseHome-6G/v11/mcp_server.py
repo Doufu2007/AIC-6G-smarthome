@@ -22,7 +22,6 @@ import sys
 from typing import Any
 
 from checklist import build_care_advisory, get_rules_catalog
-from sensing import observe_csi, run_demo
 
 
 LOG = logging.getLogger('sensehome_mcp')
@@ -90,6 +89,8 @@ def _markdown_care(payload: dict[str, Any]) -> str:
     if payload.get('advisory'):
         adv = payload['advisory']
         lines.append(f"\n**SOP Advisory ({', '.join(adv['sop_refs'])}):** {adv['headline']}")
+        if csi := adv.get('csi_summary'):
+            lines.append(f"- CSI: status=`{csi['status']}`, source=`{csi['source']}`")
     return '\n'.join(lines)
 
 
@@ -98,7 +99,11 @@ def _markdown_sensing(payload: dict[str, Any]) -> str:
     for key, csi in (payload.get('csi') or {}).items():
         lines.append(f"- CSI `{key}`: status=`{csi.get('status')}`, source=`{csi.get('source')}`")
     rsi = payload.get('rsi') or {}
-    lines.append(f"- Active RSI version: `{rsi.get('active_version', 'unknown')}`")
+    if rsi.get('areas'):
+        for area, record in rsi['areas'].items():
+            lines.append(f"- Active sensing version for `{area}`: `{record['active_version']}`")
+    else:
+        lines.append(f"- Active sensing version: `{rsi.get('active_version', 'unknown')}`")
     return '\n'.join(lines)
 
 
@@ -461,15 +466,13 @@ class SenseHomeMCPServer:
                     incidents = self.app.care.list_incidents()[:limit]
                 advisory = None
                 if include_adv and incidents:
-                    advisory = build_care_advisory(incidents[0], self.app.inventory, run_demo(), source='mcp-care-read')
+                    advisory = build_care_advisory(incidents[0], self.app.inventory, self.app.sensing_report(),
+                                                   source='mcp-care-read')
                 payload = {'incidents': incidents, 'count': len(incidents), 'advisory': advisory}
                 return self._result(req_id, self._tool_ok(payload, response_format=fmt, markdown=_markdown_care(payload)))
 
             if name == 'sensehome_get_sensing_status':
-                report = run_demo()
-                if self.app.csi_csv is not None:
-                    with self.app.csi_csv.open(encoding='utf-8-sig') as capture:
-                        report['csi']['replay'] = observe_csi(capture)
+                report = self.app.sensing_report()
                 return self._result(req_id, self._tool_ok(report, response_format=fmt, markdown=_markdown_sensing(report)))
 
             if name == 'sensehome_validate_proposal':

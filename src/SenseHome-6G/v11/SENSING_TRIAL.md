@@ -47,3 +47,71 @@ python -X utf8 -B evaluate_csi.py --train C:\captures\round-a\study-open-001.met
 ```
 
 `--train` 和 `--holdout` 各可接收多个清单路径。工具对齐原始帧、序号、时间戳和试验标签，检查批次、试验 ID 与原始 CSI 内容重复，再比较同一留出集上的无 CSI 模型与加 CSI 模型。报告记录缺测、弃答和候选版本门槛。评测使用固定窗口的 CSI 推断随后核验的位置，操作员提交时间会晚于传感器读数。试验时保持窗帘位置直到核验结束。通过门槛时可在本次离线试验内演示启用与回滚。真实遮挡条件下的准确率、主动查证效果及多轮 RSI 有待采集和验证。
+
+## 网页回放和实时观测
+
+单次回放可用 `web_demo.py --csi-csv <CSV> --csi-room 书房`。未指定房间时读取同名采集清单中的 `trial.room`。软件演示将匹配房间的回放标为 `replay`。连接 Home Assistant 时，照护摘要仅选同房间且 30 秒内的实时观测。回放可在感知页查看，过期与缺测显示为未知。
+
+```powershell
+python -X utf8 -B stream_csi.py --port COM7 --area 书房 --output C:\captures\live\study.json --window-seconds 2
+python -X utf8 -B web_demo.py --csi-observations C:\captures\live
+```
+
+串口发布器将每个完整时间窗的统计摘要原子写入本地 JSON，包含来源、房间、时间、质量和活动状态。每个接收端使用独立文件，房间名称与设备目录和照护事件一致。串口断开后页面会按时间标记最近观测过期。实时摘要与代码夹具均仅用于人工复核。
+
+动作后推断从窗口摘要中的 `action_context` 读取初态、动作和时间窗。连续活动流仅展示活动。暂停同一串口的连续流后，可用下面命令人工记录单个动作窗口。开始实体动作时按回车，关闭窗帘的最终结果由独立位置读数复核。
+
+```powershell
+python -X utf8 -B stream_csi.py --port COM7 --area 书房 --output C:\captures\live\study.json --window-seconds 2 --once --initial-state open --action close
+```
+
+需要自动对时时，可让本地采集器将同一时间基准的动作开始信号接入窗口采集。字段为 `initial_state`、`action`、`started_at`（带时区）和 `window_seconds`。窗结束时间由摘要的 `observed_at` 提供，输入窗口需与当前版本的训练窗相符。独立位置读数保留在试验标签或现场复核。
+
+## 随机分批和主动查证复评
+
+```powershell
+python -X utf8 -B sensing_experiment.py schedule --area 书房 --seed 42
+python -X utf8 -B sensing_experiment.py compare-queries --trials C:\captures\query-trials.json --budget 24 --deadline-ms 500 --threshold 0.6 --seed 42
+```
+
+第一条生成八批共 96 次计划，含随机顺序、遮挡条件、初态和动作。采集时按批创建目录，用独立位置观测记录终态。现有评测报告增加按批次和可见性分层的配对结果、区分错误和弃答、计入模型推断 P95。模型耗时只覆盖本地预测函数。第二条复评所需 JSON 是逐试次数组，每行记录 `trial_id`、独立评测标签 `truth`、常规观测预测 `baseline_state`、冻结置信阈值对应的 `confidence`、额外查询得到的 `query_state`、该次实测耗时 `query_ms`。三个策略使用同一批试次。固定和自适应查询共享预算与截止时间，超时沿用原预测。
+
+## 持久化感知版本
+
+按房间分别初始化。训练、固定回归、当前留出和影子评测来自分开的采集批次。同一批次的全部清单路径传给对应参数。建议把 SQLite 文件保存在服务账号可读的独立目录。
+
+```powershell
+python -X utf8 -B rsi.py --db C:\captures\models.sqlite baseline --area 书房 --version v1 --operator reviewer --train <训练批清单>
+python -X utf8 -B rsi.py --db C:\captures\models.sqlite evaluate --area 书房 --version v2 --train <候选训练批清单> --fixed <固定回归批清单> --holdout <当前留出批清单> --shadow <影子批清单> --max-model-ms 10
+python -X utf8 -B rsi.py --db C:\captures\models.sqlite promote --area 书房 --version v2 --operator reviewer
+python -X utf8 -B rsi.py --db C:\captures\models.sqlite rollback --area 书房 --operator reviewer --reason '影子验证结束'
+python -X utf8 -B rsi.py --db C:\captures\models.sqlite report
+python -X utf8 -B web_demo.py --csi-observations C:\captures\live --csi-versions C:\captures\models.sqlite
+```
+
+启用需要当前修订下合格的评测，持久化保存审批、版本、训练摘要、各评测集摘要和回滚。网页只读加载生效版本，并在动作窗口匹配时展示推断版本与来源。每次启用或回滚会令旧修订的审批失效。当前评测用不同批次重放影子观测，记录的延迟预算为模型推断。持续运行的实际延迟、漂移后的分批补采和多轮对照需要现场窗口与真实数据。
+
+## 多轮漂移复评
+
+使用与 `capture_csi.py` 一致的实测清单格式，每轮补采池与评测批使用不同目录。计划文件中的 `area_id` 与采集清单房间一致。准备至少三个不同漂移轮次，例如板位移动、家具布局变化、无线干扰变化。
+
+```json
+{
+  "area_id": "书房",
+  "train": ["initial/sample.metadata.json"],
+  "rounds": [
+    {"name": "板位移动", "pool": ["shift-1-pool/sample.metadata.json"], "holdout": ["shift-1-holdout/sample.metadata.json"]},
+    {"name": "家具变化", "pool": ["shift-2-pool/sample.metadata.json"], "holdout": ["shift-2-holdout/sample.metadata.json"]},
+    {"name": "无线干扰", "pool": ["shift-3-pool/sample.metadata.json"], "holdout": ["shift-3-holdout/sample.metadata.json"]}
+  ],
+  "final": ["final-blind/sample.metadata.json"]
+}
+```
+
+按实际情况替换路径并填入每批清单。补采池每轮至少需要 `--budget` 条。路径相对于计划文件。
+
+```powershell
+python -X utf8 -B sensing_experiment.py compare-drift --plan C:\captures\drift-plan.json --budget 12 --window-seconds 2 --seed 42
+```
+
+冻结模型只用初始训练。固定与自适应策略每轮按同额标签预算加入样本。固定策略按随机种子取样。自适应策略以候选不确定度及先前已选样本的误差调整下一轮顺序，选前只用初态、动作、CSI 和场景条件。每轮同时评估三种策略，最终锁定批只作评分。结果供现场研究复核。模型启用仍走持久版本评测与审批。

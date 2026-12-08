@@ -8,7 +8,9 @@ import copy
 import re
 import time
 
-from capabilities import DEVICE_SERVICES, temperature_control_available, temperature_target_supported
+from capabilities import (DEVICE_SERVICES, position_data_valid, position_valid,
+                          temperature_control_available, temperature_target_supported)
+from inventory import entity_metadata
 from platform_execution import HAError, NotDispatched
 
 
@@ -21,9 +23,13 @@ def _kind_of(entity):
 
 
 class NativeHAAdapter:
-    def __init__(self, client, *, rooms=None):
+    def __init__(self, client, *, rooms=None, registry=None):
         self.client = client
         self.rooms = dict(rooms or {})
+        self.registry = registry
+        self.published_revision = None
+        self.control_allowlist = None
+        self.catalog_services = None
 
     @staticmethod
     def _kind(entity_id):
@@ -55,6 +61,8 @@ class NativeHAAdapter:
         brightness = False
         if kind in ('light', 'switch'):
             services = list(DEVICE_SERVICES[kind])
+        elif kind == 'fan' and state['state'] in ('on', 'off'):
+            services = list(DEVICE_SERVICES[kind])
         if kind == 'light':
             modes = attrs.get('supported_color_modes', [])
             brightness = isinstance(modes, list) and any(
@@ -64,12 +72,21 @@ class NativeHAAdapter:
             if type(features) is int and features >= 0:
                 if features & 1: services.append('cover.open_cover')
                 if features & 2: services.append('cover.close_cover')
+                if features & 4 and position_valid(attrs.get('current_position')):
+                    services.append('cover.set_cover_position')
         elif kind == 'climate':
             attrs['temperature_unit'] = temperature_unit
             if temperature_control_available(state):
                 services = list(DEVICE_SERVICES[kind])
         if state['state'] in ('unavailable', 'unknown'):
             services = []
+        if self.registry is not None:
+            attrs['catalog_revision'] = self.registry.control_allowed(value['entity_id'])
+        if not self.control_allowed(value['entity_id']):
+            services = []
+        if self.catalog_services is not None:
+            ceiling = self.catalog_services.get(value['entity_id'], ())
+            services = [service for service in services if service in ceiling]
         attrs['supported_services'] = services
         attrs['brightness_supported'] = brightness
         attrs['platform_adapter'] = 'native-ha-rest'
@@ -80,6 +97,24 @@ class NativeHAAdapter:
         unit = self._temperature_unit() if any(_kind_of(state.get('entity_id')) == 'climate' for state in states) else None
         return {state['entity_id']: self._normalize(state, temperature_unit=unit)['attributes']['supported_services']
                 for state in states if _kind_of(state.get('entity_id')) is not None}
+
+    def configured_for_control(self, entity_id):
+        if self.control_allowlist is not None and entity_id not in self.control_allowlist:
+            return False
+        override = self.rooms.get(entity_id)
+        return not isinstance(override, dict) or override.get('access', 'control') == 'control'
+
+    def publish_catalog(self, catalog, revision):
+        self.catalog_services = {row['entity_id']: frozenset(row['capabilities']['supported_services']) for row in catalog}
+        self.published_revision = revision
+
+    def control_allowed(self, entity_id):
+        if not self.configured_for_control(entity_id):
+            return False
+        if self.registry is None:
+            return True
+        revision = self.registry.control_allowed(entity_id)
+        return revision is not None and revision == self.published_revision
 
     def get_state(self, entity_id):
         kind = self._kind(entity_id)
@@ -105,6 +140,9 @@ class NativeHAAdapter:
             state = self.get_state(entity_id)
         else:
             unit = state.get('attributes', {}).get('temperature_unit')
+            revision = state.get('attributes', {}).get('catalog_revision')
+            if self.registry is not None and revision != self.published_revision:
+                raise NotDispatched('native_registry_revision_changed')
             state = self._normalize(state, temperature_unit=unit)
         if state.get('entity_id') != entity_id or service not in state['attributes']['supported_services']:
             raise NotDispatched('unsupported_native_service')
@@ -122,6 +160,9 @@ class NativeHAAdapter:
         elif service == 'climate.set_temperature':
             if not temperature_target_supported(data, state):
                 raise NotDispatched('invalid_native_target_temperature')
+        elif service == 'cover.set_cover_position':
+            if not position_data_valid(data):
+                raise NotDispatched('invalid_native_target_position')
         elif data:
             raise NotDispatched('native_service_requires_empty_data')
 
@@ -140,30 +181,34 @@ class NativeHAAdapter:
             raise NotDispatched('authorization_expired_before_send')
         return self.client.call_service(entity_id, service, copy.deepcopy(data))
 
-    def discover_catalog(self):
-        states = self.client.get_states()
+    def discover_catalog(self, *, registry_snapshot=None):
+        if registry_snapshot and registry_snapshot['fresh']:
+            states = list(registry_snapshot['states'].values())
+        else:
+            states = self.client.get_states()
         if not isinstance(states, list):
             raise HAError('invalid_native_state_list')
         catalog, seen = [], set()
+        registered = registry_snapshot['entities'] if registry_snapshot else {}
         for value in states:
             if not isinstance(value, dict):
                 raise HAError('invalid_native_state_list')
             entity = value.get('entity_id')
             kind = _kind_of(entity)
-            if kind is None:
+            if kind is None or registered.get(entity, {}).get('disabled'):
                 continue
             if entity in seen:
                 raise HAError('duplicate_native_entity')
             seen.add(entity)
             state = self._normalize(value)
             attrs = state['attributes']
-            room = self.rooms.get(entity, attrs.get('room', '未分组'))
-            if not isinstance(room, str) or not room.strip(): room = '未分组'
-            name = attrs.get('friendly_name', entity)
-            if not isinstance(name, str) or not name.strip(): name = entity
-            services = list(DEVICE_SERVICES[kind]) if kind == 'climate' else attrs['supported_services']
-            catalog.append(dict(entity_id=entity, kind=kind, room=room,
-                name=name, aliases=[], available=state['state'] not in ('unavailable', 'unknown'),
+            services = (list(DEVICE_SERVICES[kind]) if kind == 'climate' or self.registry is not None
+                        else attrs['supported_services'])
+            if not self.configured_for_control(entity):
+                services = []
+            metadata = entity_metadata(entity, value, rooms=self.rooms, registered=registered.get(entity))
+            catalog.append(dict(entity_id=entity, kind=kind, **metadata,
+                available=self.registry is not None or state['state'] not in ('unavailable', 'unknown'),
                 capabilities=dict(supported_services=services,
                                   brightness_supported=attrs['brightness_supported'])))
         return catalog

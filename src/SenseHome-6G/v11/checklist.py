@@ -24,6 +24,8 @@ import unicodedata
 from typing import Any
 
 from catalog_planner import request_privacy_mode
+from inventory import room_names
+from sensing_runtime import select_observation
 
 
 HOUSEHOLD_RULES: list[dict[str, Any]] = [
@@ -154,14 +156,16 @@ def get_rules_catalog(query: str | None = None, category: str | None = None) -> 
 def extract_exclusions(text: str, devices: list[dict[str, Any]]) -> tuple[set[str], set[str], list[str]]:
     """Deterministically extract excluded rooms and entities from the original utterance."""
     normalized = _norm(text)
-    rooms = sorted({d['room'] for d in devices if d.get('room')}, key=len, reverse=True)
+    rooms = sorted({(_norm(name), d['room']) for d in devices if d.get('room')
+                    for name in room_names(d)}, key=lambda item: (-len(item[0]), item))
     excluded_rooms: set[str] = set()
     excluded_entities: set[str] = set()
     reasons: list[str] = []
 
-    for room in rooms:
-        room_pat = re.escape(room)
-        if re.search(room_pat + r'(?:的?(?:灯|灯光|空调|设备|照明))?' + _PRESERVE_SUFFIXES, normalized):
+    for name, room in rooms:
+        room_pat = re.escape(name)
+        if (re.search(room_pat + r'(?:的?(?:灯|灯光|空调|设备|照明))?' + _PRESERVE_SUFFIXES, normalized)
+                or re.search(r'(?:别动|不要动|别碰|不要碰|保留)' + room_pat, normalized)):
             excluded_rooms.add(room)
             reasons.append(f'口语明确排除：{room}')
         elif re.search(r'(?:除|除了)' + room_pat + r'(?:之外|以外|外)?', normalized):
@@ -184,7 +188,8 @@ def extract_exclusions(text: str, devices: list[dict[str, Any]]) -> tuple[set[st
                 excluded_entities.add(device['entity_id'])
                 reasons.append(f'口语排除设备：{device["name"]}')
             for prefix in _DIRECT_NEGATION_PREFIXES:
-                if prefix + name_norm in normalized or prefix + _norm(device.get('room', '')) + name_norm in normalized:
+                if prefix + name_norm in normalized or any(
+                        prefix + _norm(room) + name_norm in normalized for room in room_names(device)):
                     excluded_entities.add(device['entity_id'])
                     reasons.append(f'否定指令保护：{device["name"]}')
 
@@ -244,9 +249,9 @@ def _extract_target_rooms(text: str, devices: list[dict[str, Any]], excluded_roo
         if dev.get('access') in ('read_only', 'event_only'):
             for name in [dev['name'], *dev.get('aliases', [])]:
                 control_clause = control_clause.replace(_norm(name), '')
-    all_rooms = list(dict.fromkeys(d['room'] for d in devices if d.get('room')))
-    mentioned = [room for room in all_rooms if room in control_clause and room not in excluded_rooms]
-    return mentioned
+    return list(dict.fromkeys(d['room'] for d in devices
+                              if d.get('room') and d['room'] not in excluded_rooms
+                              and any(_norm(name) in control_clause for name in room_names(d))))
 
 
 def _is_leave_home_request(text: str) -> bool:
@@ -294,14 +299,12 @@ def build_care_advisory(incident: dict[str, Any], inventory: Any, sensing_report
         observations.append(_format_observation(door_dev, inventory.get_device_state(door_dev['entity_id']), note='入户安全联查'))
 
     csi_summary = None
-    if sensing_report and isinstance(sensing_report.get('csi'), dict):
-        first_csi = next(iter(sensing_report['csi'].values()), None)
-        if first_csi:
-            csi_summary = {
-                'status': first_csi.get('status', 'missing'),
-                'source': first_csi.get('source', 'synthetic_fixture'),
-                'note': '非侵入式 Wi-Fi CSI 感知复核（原始 IQ 仅留本地）',
-            }
+    if sensing_report is not None:
+        observation = select_observation(sensing_report, area)
+        csi_summary = {
+            **observation,
+            'note': '仅供人工复核。回放和合成数据仅用于演示。',
+        }
 
     if status == 'escalated':
         severity = 'critical'
@@ -354,6 +357,7 @@ def evaluate_cloud_candidate(
     *,
     source: str = 'agentarts',
     cloud_trace: dict[str, Any] | None = None,
+    expected_dependencies: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Validate a structured checklist/proposal candidate from AgentArts at the edge.
 
@@ -554,6 +558,8 @@ def evaluate_cloud_candidate(
     preserved_items: list[dict[str, Any]] = []
     watched_dependency_ids: set[str] = {a['entity_id'] for a in actions}
     catalog_ids = {entry['entity_id'] for entry in controller.catalog}
+    if expected_dependencies is not None:
+        watched_dependency_ids.update(expected_dependencies)
 
     for item in raw_checklist.get('skipped', []) if isinstance(raw_checklist.get('skipped'), list) else []:
         if isinstance(item, dict) and item.get('entity_id') in device_map:
@@ -656,6 +662,7 @@ def evaluate_cloud_candidate(
         checklist=checklist,
         source=source,
         trace=trace,
+        expected_dependencies=expected_dependencies,
     )
     if result['status'] != 'awaiting_confirmation':
         return {
@@ -698,6 +705,8 @@ def _compose_trace(
     tools_used: list[str] | None = None,
     watched_count: int = 0,
 ) -> dict[str, Any]:
+    from agentarts import cloud_provenance
+
     guard_ms = round((time.perf_counter() - guard_started) * 1000, 2)
     cloud_ms = round(float((cloud_trace or {}).get('elapsed_ms', 0.0)), 2)
     session_id = (cloud_trace or {}).get('session_id') or None
@@ -717,13 +726,13 @@ def _compose_trace(
         {
             'stage': 'knowledge',
             'label': '家庭约定/SOP 检索',
-            'status': 'hit' if rule_refs else 'none',
+            'status': ('reported' if source == 'agentarts' else 'hit') if rule_refs else 'none',
             'detail': '命中规则：' + ', '.join(rule_refs) if rule_refs else '未触发知识库规则',
         },
         {
             'stage': 'tools',
             'label': '只读工具 / MCP 查询',
-            'status': 'completed' if tools_used else 'none',
+            'status': ('reported' if source == 'agentarts' else 'completed') if tools_used else 'none',
             'detail': ', '.join(tools_used) if tools_used else '本地目录快照',
         },
         {
@@ -735,6 +744,8 @@ def _compose_trace(
     ]
     return {
         'agentarts_session_id': session_id,
+        'agentarts_session_origin': 'sensehome_client' if session_id else None,
+        'agentarts_runtime': cloud_provenance(cloud_trace),
         'agent_role': agent_role,
         'privacy_policy': privacy,
         'guard_status': guard_status,
@@ -743,7 +754,8 @@ def _compose_trace(
     }
 
 
-def plan_local_checklist(text: str, controller: Any, inventory: Any, care_store: Any = None) -> dict[str, Any] | None:
+def plan_local_checklist(text: str, controller: Any, inventory: Any, care_store: Any = None,
+                         *, sensing_provider=None) -> dict[str, Any] | None:
     """Deterministic local copilot for leave-home checklists, inspections, and care queries.
 
     Returns a structured candidate dict compatible with ``evaluate_cloud_candidate``
@@ -766,7 +778,8 @@ def plan_local_checklist(text: str, controller: Any, inventory: Any, care_store:
                 'rule_refs': ['SOP-001'],
                 'tools_used': ['sensehome_get_care_incidents'],
             }
-        advisory = build_care_advisory(incidents[0], inventory, source='local-care-copilot')
+        report = sensing_provider() if sensing_provider is not None else None
+        advisory = build_care_advisory(incidents[0], inventory, report, source='local-care-copilot')
         return {
             'result_kind': 'read_only_report',
             'intent_type': 'care_advisory',

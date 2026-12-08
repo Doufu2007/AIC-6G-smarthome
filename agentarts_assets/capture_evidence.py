@@ -4,7 +4,7 @@ Usage:
   1. Local software rehearsal (no credentials needed):
      python -X utf8 -B agentarts_assets/capture_evidence.py --output-dir agentarts_assets/evidence_local
 
-  2. Live deployed HTTPS gateway (with AgentArts enabled; reads SENSEHOME_OPERATOR_KEY from env):
+  2. Dedicated HTTPS software-demo gateway (reads SENSEHOME_OPERATOR_KEY from env):
      python -X utf8 -B agentarts_assets/capture_evidence.py --base-url https://demo.example.com --output-dir agentarts_assets/evidence_cloud
 
 Security invariant: never writes or prints operator/tool/runtime keys.
@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
+import re
 import secrets
 import sys
 import tempfile
@@ -204,24 +205,54 @@ def capture_local() -> dict:
 
 
 def capture_live(base_url: str, operator_key: str) -> dict:
-    """Capture live HTTPS gateway evidence (records real AgentArts Session IDs when enabled)."""
+    """Capture control and replay evidence from a dedicated software-demo gateway."""
     parsed = urlsplit(base_url)
     is_loopback = (parsed.hostname or '').lower() in {'localhost', '127.0.0.1', '::1'}
     if parsed.scheme != 'https' and not (is_loopback and parsed.scheme == 'http'):
         raise ValueError('remote --base-url must use HTTPS')
+    if (not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment
+            or parsed.path not in ('', '/')):
+        raise ValueError('--base-url must be the gateway origin without credentials, query or path')
+
+    def label(value):
+        if (isinstance(value, str) and operator_key not in value
+                and re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._:/=-]{0,127}', value)):
+            return value
+        return None
+
     session_id = 'ev_' + secrets.token_hex(12)
     status, info = _http_call(base_url, '/api/v1/devices?include_states=1', operator_key, session_id)
     if status != 200:
         raise RuntimeError(f'failed to query /api/v1/devices (HTTP {status})')
-    workflow_mode = info.get('workflow', 'local')
+    if info.get('mode') != 'software-demo':
+        raise ValueError('live evidence runs on an isolated software-demo gateway only')
+    workflow_mode = label(info.get('workflow')) or 'local'
     scenarios = []
 
-    if info.get('mode') == 'software-demo':
-        _http_call(base_url, '/api/v1/demo/preset', operator_key, session_id, {'preset': 'leave_home_ready'})
+    preset_status, _ = _http_call(base_url, '/api/v1/demo/preset', operator_key, session_id,
+                                  {'preset': 'leave_home_ready'})
+    if preset_status != 200:
+        raise RuntimeError(f'failed to load the isolated software preset (HTTP {preset_status})')
 
     q1 = '我要出门了，帮我把书房和阳台还亮着的灯关了，客厅别动。顺便看看入户门关了没有。'
     st, card = _http_call(base_url, '/api/v1/proposals', operator_key, session_id, {'text': q1})
-    cloud_sid = (card.get('trace') or {}).get('agentarts_session_id')
+    trace = card.get('trace')
+    trace = trace if isinstance(trace, dict) else {}
+    runtime = trace.get('agentarts_runtime')
+    http_status = runtime.get('http_status') if isinstance(runtime, dict) else None
+    agentarts_invoked = (workflow_mode == 'agentarts' and card.get('source') == 'agentarts'
+                         and isinstance(runtime, dict) and runtime.get('transport') == 'https_response'
+                         and type(http_status) is int and 200 <= http_status < 300)
+    cloud_fields = {
+        'agentarts_session_id': label(trace.get('agentarts_session_id')),
+        'agentarts_session_origin': label(trace.get('agentarts_session_origin')),
+        'agentarts_runtime': {
+            'transport': 'https_response', 'http_status': http_status,
+            **{name: label(runtime.get(name)) for name in (
+                'provider_trace_id', 'provider_trace_header', 'workflow_mode', 'response_format',
+            )},
+        } if agentarts_invoked else {},
+    }
     if st == 200 and card.get('status') == 'awaiting_confirmation':
         req_id = 'live-ev-' + secrets.token_hex(6)
         c_st, receipt = _http_call(base_url, '/api/v1/confirm', operator_key, session_id, {
@@ -240,11 +271,11 @@ def capture_live(base_url: str, operator_key: str) -> dict:
             'id': 'LIVE-01',
             'title': '云边端到端离家检查单 + 确认读回 + 幂等重放',
             'query': q1,
-            'source': card.get('source'),
-            'agentarts_session_id': cloud_sid,
-            'proposal_id': card.get('proposal_id'),
+            'source': label(card.get('source')),
+            **cloud_fields,
+            'proposal_id': label(card.get('proposal_id')),
             'request_id': req_id,
-            'receipt_status': receipt.get('status') if c_st == 200 else f'HTTP {c_st}',
+            'receipt_status': label(receipt.get('status')) if c_st == 200 else f'HTTP {c_st}',
             'replay_duplicate': bool(replay.get('duplicate')) if r_st == 200 else False,
             'passed': c_st == 200 and receipt.get('status') == 'succeeded' and r_st == 200 and bool(replay.get('duplicate')),
         })
@@ -254,15 +285,14 @@ def capture_live(base_url: str, operator_key: str) -> dict:
             'title': '云边端到端离家检查单',
             'query': q1,
             'http_status': st,
-            'response_status': card.get('status'),
-            'reason': card.get('reason') or card.get('error'),
-            'agentarts_session_id': cloud_sid,
+            'response_status': label(card.get('status')),
+            'code': label(card.get('code')),
+            **cloud_fields,
             'passed': False,
         })
 
     st_m, manifest = _http_call(base_url, '/api/v1/mcp/manifest', operator_key, session_id)
     gateway_scenarios_passed = all(s['passed'] for s in scenarios)
-    agentarts_invoked = workflow_mode == 'agentarts' and any(s.get('agentarts_session_id') for s in scenarios)
     return {
         'captured_at': datetime.now(timezone.utc).isoformat(),
         'mode': f"live_gateway ({info.get('mode')})",
@@ -270,9 +300,10 @@ def capture_live(base_url: str, operator_key: str) -> dict:
         'workflow': workflow_mode,
         'gateway_scenarios_passed': gateway_scenarios_passed,
         'agentarts_invoked': agentarts_invoked,
-        'home_assistant_connected': info.get('mode') == 'home-assistant',
+        'agentarts_console_trace_verified': False,
+        'home_assistant_connected': False,
         'physical_devices': False,
-        'mcp_security_posture': manifest.get('security_posture') if st_m == 200 else {},
+        'mcp_security_posture': manifest.get('security_posture', {}) if st_m == 200 else {},
         'all_passed': gateway_scenarios_passed and agentarts_invoked,
         'scenarios': scenarios,
     }
@@ -288,7 +319,8 @@ def write_bundle(bundle: dict, output_dir: Path) -> tuple[Path, Path]:
         '',
         f"- 采集时间（UTC）：`{bundle['captured_at']}`",
         f"- 运行模式：`{bundle['mode']}`",
-        f"- 是否调用真实 AgentArts：`{bundle['agentarts_invoked']}`",
+        f"- 收到 AgentArts Runtime HTTPS 响应：`{bundle['agentarts_invoked']}`",
+        f"- AgentArts 控制台 Trace 已独立核对：`{bundle.get('agentarts_console_trace_verified', False)}`",
         f"- Home Assistant 已连接：`{bundle.get('home_assistant_connected', False)}`",
         f"- 实体设备已独立验证：`{bundle['physical_devices']}`",
         f"- 网关场景通过：`{bundle.get('gateway_scenarios_passed', bundle['all_passed'])}`",
@@ -302,6 +334,8 @@ def write_bundle(bundle: dict, output_dir: Path) -> tuple[Path, Path]:
         mark = 'PASS' if sc['passed'] else 'FAIL'
         ids = [
             sc.get('agentarts_session_id') and f"session={sc['agentarts_session_id'][:12]}",
+            (sc.get('agentarts_runtime') or {}).get('provider_trace_id')
+            and f"provider_trace={sc['agentarts_runtime']['provider_trace_id']}",
             sc.get('proposal_id') and f"proposal={sc['proposal_id'][:12]}",
             sc.get('request_id') and f"req={sc['request_id']}",
             sc.get('incident_id') and f"sos={sc['incident_id']}",
@@ -315,7 +349,7 @@ def write_bundle(bundle: dict, output_dir: Path) -> tuple[Path, Path]:
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description='Capture redacted SenseHome competition evidence bundle')
-    parser.add_argument('--base-url', help='Optional live gateway origin (HTTPS required for remote hosts)')
+    parser.add_argument('--base-url', help='Dedicated software-demo gateway origin (HTTPS required remotely)')
     parser.add_argument('--output-dir', type=Path, default=Path('agentarts_assets/evidence_local'))
     args = parser.parse_args(argv)
     if args.base_url:

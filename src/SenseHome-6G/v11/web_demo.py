@@ -15,8 +15,9 @@ import threading
 import time
 import unicodedata
 from urllib.parse import parse_qs, unquote, urlsplit
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from agentarts import AgentArtsWorkflow
+from agentarts import AgentArtsWorkflow, build_household_context, cloud_provenance
 from care import CareStore
 from catalog_planner import request_privacy_mode
 from checklist import (
@@ -27,13 +28,18 @@ from checklist import (
 )
 from cli import DEFAULT_CATALOG, DEFAULT_STATES, load
 from controller import Controller, SoftwareClient
+from ha_registry import HomeAssistantRegistry
 from home_assistant_care_monitor import HomeAssistantCareMonitor
-from inventory import DeviceInventory, demo_household
+from household_intents import (
+    IntentError, explicit_automation, local_time_at, parse_local_intent, resolve_intent,
+    resolve_observation_trigger, validate_control_grounding,
+)
+from inventory import DeviceInventory, demo_household, entity_metadata
 from mcp_server import SenseHomeMCPServer
 from native_ha_adapter import NativeHAAdapter
 from platform_execution import HAClient, HAError
 from scheduler import LightScheduler
-from sensing import observe_csi, run_demo
+from sensing_runtime import sensing_report
 
 
 LOG = logging.getLogger(__name__)
@@ -44,16 +50,22 @@ STUDY_SCENE = frozenset(('我想在书房看书', '我要在书房看书', '我�
 
 
 class DemoApp:
-    def __init__(self, directory, operator_key, tool_key, *, workflow=None, ha_url=None, ha_token=None, csi_csv=None):
+    def __init__(self, directory, operator_key, tool_key, *, workflow=None, ha_url=None, ha_token=None, csi_csv=None,
+                 csi_room=None, csi_observations=None, csi_versions=None):
         self.directory = Path(directory)
         self.directory.mkdir(parents=True, exist_ok=True)
         if not operator_key or not tool_key or operator_key == tool_key:
             raise ValueError('Operator and tool credentials must be distinct and nonempty')
         self.operator_key, self.tool_key, self.workflow = operator_key, tool_key, workflow
         self.csi_csv = csi_csv
+        self.csi_room = csi_room
+        self.csi_observations = csi_observations
+        self.csi_versions = csi_versions
         self.contexts = {}
         self.context_lock = threading.Lock()
         self.ha_client = None
+        self.ha_registry = None
+        self.ha_static_catalog = None
         self.db_path = self.directory / 'web.sqlite'
         with self.db() as db:
             db.execute('CREATE TABLE IF NOT EXISTS web_owners (kind TEXT, id TEXT, owner TEXT, PRIMARY KEY(kind,id))')
@@ -65,18 +77,41 @@ class DemoApp:
             self.ha_client = ha
             rooms_file = self.directory / 'rooms.json'
             rooms = load(rooms_file) if rooms_file.is_file() else {}
-            adapter = NativeHAAdapter(ha, rooms={key: value if isinstance(value, str) else value['room']
-                                                for key, value in rooms.items()})
-            catalog = load(catalog_file) if catalog_file.is_file() else adapter.discover_catalog()
+            registry_file = self.directory / 'ha_registry.json'
+            if registry_file.is_file():
+                registry_settings = load(registry_file)
+                if not isinstance(registry_settings, dict) or set(registry_settings) - {'control_entities'}:
+                    raise ValueError('ha_registry.json accepts only control_entities')
+                control_entities = registry_settings.get('control_entities', [])
+                if (not isinstance(control_entities, list) or
+                        not all(isinstance(value, str) and re.fullmatch(r'[a-z_]+\.[a-z0-9_]+', value)
+                                for value in control_entities)):
+                    raise ValueError('Home Assistant control_entities must be a list of entity IDs')
+                try:
+                    from websockets.sync import client as _ws_client
+                except ImportError as exc:
+                    raise ValueError('Home Assistant registry requires websockets >= 15, < 17') from exc
+                self.ha_registry = HomeAssistantRegistry(ha_url, ha_token)
+            adapter = NativeHAAdapter(ha, rooms=rooms, registry=self.ha_registry)
+            if catalog_file.is_file():
+                self.ha_static_catalog = load(catalog_file)
+            if self.ha_registry is not None:
+                adapter.control_allowlist = frozenset(control_entities)
+            catalog = self.ha_static_catalog if self.ha_static_catalog is not None else adapter.discover_catalog()
+            if self.ha_static_catalog is not None:
+                catalog = [{**row, **entity_metadata(row['entity_id'], row, rooms=rooms)}
+                           for row in catalog]
             self.controller = Controller(self.directory, catalog, adapter, mode='home-assistant')
-            self.inventory = DeviceInventory(self.controller, ha_client=ha, rooms=rooms)
+            self.inventory = DeviceInventory(self.controller, ha_client=ha, rooms=rooms, registry=self.ha_registry)
         else:
             states_file = self.directory / 'software_states.json'
             catalog, states, extra = demo_household(load(catalog_file) if catalog_file.is_file() else DEFAULT_CATALOG,
                                                     load(states_file) if states_file.is_file() else DEFAULT_STATES)
             self.controller = Controller(self.directory, catalog, SoftwareClient(states, states_file, seed_missing=True))
             self.inventory = DeviceInventory(self.controller, extra_states=extra)
-        self.scheduler = LightScheduler(self.directory / 'schedules.sqlite', self.controller)
+        self.scheduler = LightScheduler(
+            self.directory / 'schedules.sqlite', self.controller, read_state=self.inventory.get_device_state,
+        )
         self.care = CareStore(self.directory / 'care.sqlite')
         self.care_monitor = None
         care_sources_file = self.directory / 'care_sources.json'
@@ -222,7 +257,91 @@ class DemoApp:
         )
         return cleaned.strip()
 
-    def operator_proposal(self, text, owner):
+    def resolve_household_intent(self, text, owner, intent, *, source, cloud_trace=None, references=None, untrusted=False):
+        try:
+            candidate, expected, trigger = resolve_intent(
+                intent, self.inventory, self.controller, references=references, scoped=references is not None,
+            )
+            if untrusted:
+                validate_control_grounding(text, candidate['actions'], self.controller, expected)
+            if intent['kind'] == 'automation':
+                if source != 'local-intent' or len(candidate['actions']) != 1:
+                    raise IntentError('请在本地确认一个明确的定时动作。')
+                action = candidate['actions'][0]
+                if set(trigger) == {'type', 'seconds'} and trigger['type'] == 'delay':
+                    task = self.scheduler.prepare_action(action, delay_seconds=trigger['seconds'])
+                    timing = f'确认后 {trigger["seconds"]} 秒执行。'
+                elif trigger.get('type') == 'local_time':
+                    zone = ZoneInfo(os.environ.get('SENSEHOME_TIME_ZONE', 'Asia/Shanghai'))
+                    moment = local_time_at(trigger, self.scheduler.now(), zone)
+                    task = self.scheduler.prepare_action(action, execute_at=moment.timestamp())
+                    timing = f'将在 {moment.isoformat(timespec="minutes")}（{zone.key}）执行。'
+                elif trigger.get('type') == 'state_event':
+                    selected = resolve_observation_trigger(trigger, self.inventory)
+                    task = self.scheduler.prepare_action(
+                        action, trigger={key: selected[key] for key in ('entity_id', 'target_state')},
+                    )
+                    timing = f'确认后监听 {selected["room"]}·{selected["name"]} 的状态变化，有效期 7 天。'
+                else:
+                    raise IntentError('请给出明确的延时或家庭当地时间。')
+                self.bind('schedule', task['schedule_id'], owner)
+                return {**task, 'actions': [action], 'reason': timing, 'source': 'scheduler'}
+            card = evaluate_cloud_candidate(
+                text, candidate, self.controller, self.inventory, source=source, cloud_trace=cloud_trace,
+                expected_dependencies=expected if candidate['actions'] else None,
+            )
+            if card.get('status') == 'awaiting_confirmation':
+                self.bind('proposal', card['proposal_id'], owner)
+            return card
+        except (ValueError, ZoneInfoNotFoundError) as exc:
+            result = self.clarify('needs_clarification', str(exc) if isinstance(exc, IntentError)
+                                  else '参数无效、超出允许范围或当前家庭时区不可用。', source)
+            if isinstance(exc, IntentError) and exc.candidates:
+                result['options'] = [{'name': item['name'], 'room': item['room']} for item in exc.candidates]
+                if not untrusted and 1 < len(exc.candidates) <= 8 and references is None and not any(
+                        selector.get('ref') for selector in
+                        (step['select'] for step in intent.get('steps', ()))):
+                    self._save_clarification(owner, text, intent, exc.candidates, source)
+            if isinstance(exc, IntentError) and exc.batches:
+                result['batches'] = exc.batches
+            return result
+
+    def _save_clarification(self, owner, text, intent, options, source):
+        with self.context_lock:
+            if not hasattr(self, 'pending_clarifications'):
+                self.pending_clarifications = {}
+            now = time.monotonic()
+            self.pending_clarifications = {
+                key: value for key, value in self.pending_clarifications.items() if value[0] > now
+            }
+            if len(self.pending_clarifications) < 128:
+                self.pending_clarifications[owner] = (now + 120, text, intent, options, source)
+
+    def _continue_clarification(self, text, owner):
+        match = re.fullmatch(r'(?:就|选)?第([一二三四五六七八1-8])(?:个|盏|台)', self.normalized(text))
+        with self.context_lock:
+            pending = getattr(self, 'pending_clarifications', {}).pop(owner, None)
+        if not match:
+            return None
+        choice = int(match[1]) if match[1].isdigit() else '一二三四五六七八'.index(match[1]) + 1
+        if pending is None or time.monotonic() >= pending[0] or choice > len(pending[3]):
+            return self.clarify('needs_clarification', '选项已过期或不存在，请重述原指令。')
+        _, original, intent, options, source = pending
+        selected = options[choice - 1]
+        current = next((item for item in self.inventory.list_devices() if item['entity_id'] == selected['entity_id']), None)
+        fields = ('name', 'room', 'access', 'kind', 'supported_services', 'available')
+        if current is None or any(current.get(field) != selected.get(field) for field in fields):
+            return self.clarify('needs_clarification', '设备目录已变化，请重述原指令。')
+        # Only a single ambiguous selector can be narrowed by an ordinal reply.
+        if len(intent.get('steps', [])) != 1:
+            return self.clarify('needs_clarification', '请分别指定每个动作的设备。')
+        step, = intent['steps']
+        ref = 'clarification-selection'
+        selected_intent = {**intent, 'steps': [{**step, 'select': {**step['select'], 'ref': ref}}]}
+        return self.resolve_household_intent(original, owner, selected_intent, source=source,
+                                             references={ref: selected['entity_id']})
+
+    def operator_proposal(self, text, owner, *, local_only=False):
         started = time.perf_counter()
         if not isinstance(text, str) or not 0 < len(text.strip()) <= 2000:
             raise ValueError('请输入 1 到 2000 个字符。')
@@ -243,35 +362,58 @@ class DemoApp:
                 rule_refs=['RULE-006'], started=started,
             )
             return card
+        follow_up = self._continue_clarification(text, owner)
+        if follow_up is not None:
+            return follow_up
         value = self.normalized(text)
-        scheduled = re.fullmatch(r'10秒后(打开|关闭)(.+)', value)
-        if scheduled:
-            verb, name = scheduled.groups()
-            devices = self.device_candidates(name)
-            if len(devices) != 1:
-                return self.clarify('device_not_found' if not devices else 'needs_clarification', '请指定一盏明确的灯。')
-            device = devices[0]
-            if device['kind'] != 'light' or device['access'] != 'control':
-                return self.clarify('unsupported_action', '当前定时任务只支持灯光开关。')
-            if not device['available']:
-                return self.clarify('device_offline', '设备当前离线。')
-            service = 'light.turn_on' if verb == '打开' else 'light.turn_off'
-            task = self.scheduler.prepare(device['entity_id'], service)
-            self.bind('schedule', task['schedule_id'], owner)
-            return {**task, 'actions': [dict(entity_id=device['entity_id'], service=service, data={})],
-                    'reason': '确认后 10 秒执行。', 'source': 'scheduler',
-                    'trace': self._local_trace(text, privacy, 'scheduler', 'local-scheduler',
-                                               'awaiting_schedule_confirm', started=started)}
-        if self.workflow is not None:
+        try:
+            local_intent = parse_local_intent(text)
+        except IntentError as exc:
+            return self.clarify('needs_clarification', str(exc))
+        if local_intent is not None and local_intent['kind'] == 'automation':
+            return self.resolve_household_intent(text, owner, local_intent, source='local-intent')
+        if local_intent is None and explicit_automation(text):
+            return self.clarify('needs_clarification', '请明确一次性时间和动作，或重述可立即核对的状态条件。')
+        if self.workflow is not None and not local_only:
             try:
                 with self.workflow_context(owner, text) as context:
-                    response = self.workflow(text, context)
+                    household = getattr(self.workflow, 'mode', 'gateway') == 'household'
+                    references = None
+                    if household:
+                        devices = [device for device in self.inventory.list_devices() if any(
+                            self.normalized(label) in value for label in (
+                                device['room'], *device.get('room_aliases', ()),
+                                device['name'], *device.get('aliases', ()),
+                            ) if label)]
+                        home_context, references = build_household_context(devices)
+                        response = self.workflow(text, '', home_context=home_context)
+                    else:
+                        response = self.workflow(text, context)
                     cloud_trace = getattr(self.workflow, 'last_trace', None)
+                    if local_intent is not None and (local_intent['kind'] == 'query' or 'condition' in local_intent):
+                        # The user-specified state predicate and scope are evaluated locally for all cloud formats.
+                        return self.resolve_household_intent(text, owner, local_intent, source='agentarts',
+                                                             cloud_trace=cloud_trace)
+                    read_intent = self._explicit_read_intent(value)
+                    if read_intent is not None:
+                        return self.resolve_household_intent(
+                            text, owner, read_intent, source='agentarts', cloud_trace=cloud_trace,
+                        )
+                    cloud_intent = response.get('intent') if 'intent' in response else response
+                    if isinstance(cloud_intent, dict) and 'schema_version' in cloud_intent:
+                        return self.resolve_household_intent(
+                            text, owner, cloud_intent, source='agentarts', cloud_trace=cloud_trace, references=references,
+                            untrusted=True,
+                        )
+                    if household:
+                        return self.clarify('invalid_candidate', '家庭工作流必须返回版本化意图。', 'agentarts')
                     if response.get('status') == 'awaiting_confirmation':
                         card = {**self.owned_proposal(response['proposal_id'], owner, context=context), 'source': 'agentarts'}
                         if isinstance(cloud_trace, dict) and cloud_trace.get('session_id') and 'trace' not in card:
                             card['trace'] = {
                                 'agentarts_session_id': cloud_trace['session_id'],
+                                'agentarts_session_origin': 'sensehome_client',
+                                'agentarts_runtime': cloud_provenance(cloud_trace),
                                 'agent_role': 'agentarts-workflow',
                                 'privacy_policy': privacy,
                                 'guard_status': 'verified_for_confirmation',
@@ -288,18 +430,30 @@ class DemoApp:
                         return card
                     if response.get('result_kind') in ('proposal', 'clarification', 'read_only_report'):
                         if self._is_structured_candidate(response):
+                            expected = self._ground_cloud_checklist(text, response)
                             card = evaluate_cloud_candidate(
                                 text, response, self.controller, self.inventory,
-                                source='agentarts', cloud_trace=cloud_trace,
+                                source='agentarts', cloud_trace=cloud_trace, expected_dependencies=expected,
                             )
                             if card.get('status') == 'awaiting_confirmation':
                                 self.bind('proposal', card['proposal_id'], owner)
                             return card
-                        return self.propose({'text': text, 'candidate': response}, owner=owner)
+                        card = self.propose({'text': text, 'candidate': response}, owner=owner)
+                        if cloud_trace:
+                            card['trace'] = {
+                                **self._local_trace(text, privacy, 'agentarts', 'agentarts-workflow',
+                                                    card.get('status'), started=started),
+                                'agentarts_session_id': cloud_trace.get('session_id'),
+                                'agentarts_session_origin': 'sensehome_client',
+                                'agentarts_runtime': cloud_provenance(cloud_trace),
+                            }
+                        return card
                     if response.get('status') == 'clarification':
                         return self.clarify(response.get('code') or 'needs_clarification',
                                             str(response.get('reason') or '请明确房间和设备。'), 'agentarts')
                     raise ValueError('unexpected AgentArts workflow output')
+            except IntentError as exc:
+                return self.clarify('guardrail_semantic_mismatch', str(exc), 'local-guardrail')
             except (OSError, ValueError, KeyError, PermissionError, TypeError) as exc:
                 cloud_trace = getattr(self.workflow, 'last_trace', None) or {}
                 LOG.warning(
@@ -309,8 +463,12 @@ class DemoApp:
                     cloud_trace.get('http_status', '-'),
                     cloud_trace.get('response_format', '-'),
                 )
-                return self.clarify('model_unavailable', 'AgentArts 暂不可用，请检查工作流部署和接线配置。', 'agentarts')
-        local_candidate = plan_local_checklist(text, self.controller, self.inventory, self.care)
+                return {**self.clarify('model_unavailable', 'AgentArts 暂不可用，可以在本地重试。', 'agentarts'),
+                        'local_retry_available': True}
+        if local_intent is not None:
+            return self.resolve_household_intent(text, owner, local_intent, source='local-intent')
+        local_candidate = plan_local_checklist(
+            text, self.controller, self.inventory, self.care, sensing_provider=self.sensing_report)
         if local_candidate is not None:
             card = evaluate_cloud_candidate(
                 text, local_candidate, self.controller, self.inventory,
@@ -379,6 +537,48 @@ class DemoApp:
                     card.update(code='device_offline', reason='设备当前离线或状态不可读。')
         return card
 
+    def _explicit_read_intent(self, normalized):
+        match = re.fullmatch(r'(?:请|帮我)?(?:看看|查看|查询|告诉我)([^，,；;]+?)(?:的状态)?', normalized)
+        if match is None:
+            return None
+        selectors = []
+        for name in re.split(r'和|与|及|、', match[1]):
+            candidates = self.device_candidates(name)
+            if not candidates and name in ('门磁', '温度', '湿度'):
+                candidates = [device for device in self.inventory.list_devices()
+                              if device['kind'] in ('sensor', 'binary_sensor') and name in device['name']]
+            if len(candidates) != 1:
+                raise IntentError('请明确每一项要查询的房间与设备。')
+            device, = candidates
+            selectors.append({'select': {'area': device['room'], 'name': device['name']}, 'operation': 'read'})
+        return {'kind': 'query', 'steps': selectors}
+
+    def _ground_cloud_checklist(self, text, candidate):
+        actions = candidate.get('actions')
+        if not isinstance(actions, list) or not actions or candidate.get('result_kind') != 'proposal':
+            return None
+        if any(not isinstance(action, dict) or not isinstance(action.get('entity_id'), str) for action in actions):
+            raise IntentError('云端候选包含无效的设备动作。')
+        catalog_ids = {item['entity_id'] for item in self.controller.catalog}
+        if any(action['entity_id'] not in catalog_ids for action in actions):
+            raise IntentError('云端候选包含未登记设备。')
+        local = plan_local_checklist(text, self.controller, self.inventory, self.care)
+        watched = {action['entity_id'] for action in actions}
+        if local is not None:
+            local_actions = local.get('actions', [])
+            if actions != local_actions:
+                raise IntentError('云端候选与原指令的本地检查单不一致，请重新生成。')
+            watched.update(item['entity_id'] for item in local.get('checklist', {}).get('skipped', ()))
+        checklist = candidate.get('checklist')
+        if isinstance(checklist, dict) and isinstance(checklist.get('skipped'), list):
+            watched.update(item['entity_id'] for item in checklist['skipped']
+                           if isinstance(item, dict) and isinstance(item.get('entity_id'), str)
+                           and item['entity_id'] in catalog_ids)
+        states = self.controller.snapshot(watched)
+        if local is None:
+            validate_control_grounding(text, actions, self.controller, states)
+        return states
+
     def tool_proposal(self, body):
         context = self.get_context(body.get('context'))
         provided_text = body.get('text')
@@ -394,7 +594,12 @@ class DemoApp:
         data = {key: value for key, value in body.items() if key != 'context'}
         candidate = data.get('candidate')
         if candidate is not None and self._is_structured_candidate(candidate):
-            card = evaluate_cloud_candidate(text, candidate, self.controller, self.inventory, source='agentarts')
+            try:
+                expected = self._ground_cloud_checklist(text, candidate)
+            except IntentError as exc:
+                return self.clarify('guardrail_semantic_mismatch', str(exc), 'local-guardrail')
+            card = evaluate_cloud_candidate(text, candidate, self.controller, self.inventory, source='agentarts',
+                                            expected_dependencies=expected)
             if card.get('status') == 'awaiting_confirmation':
                 self.bind('proposal', card['proposal_id'], owner)
         else:
@@ -403,16 +608,17 @@ class DemoApp:
             self.bind('workflow_proposal', card['proposal_id'], body['context'])
         return card
 
+    def sensing_report(self):
+        return sensing_report(replay=self.csi_csv, replay_area=self.csi_room, observations=self.csi_observations,
+                              versions=self.csi_versions, demo=self.controller.mode == 'software-demo')
+
     def advise_care_incident(self, incident_id):
         incident = self.care.get_incident(incident_id)
         if incident is None:
             raise KeyError(incident_id)
-        report = run_demo()
-        if self.csi_csv is not None:
-            with self.csi_csv.open(encoding='utf-8-sig') as capture:
-                report['csi']['replay'] = observe_csi(capture)
-        base_advisory = build_care_advisory(incident, self.inventory, report, source='local-care-copilot')
-        if self.workflow is not None:
+        base_advisory = build_care_advisory(incident, self.inventory, self.sensing_report(),
+                                           source='local-care-copilot')
+        if self.workflow is not None and getattr(self.workflow, 'mode', 'gateway') == 'gateway':
             prompt = (f'请针对照护SOS事件 {incident_id}（房间：{incident["area_id"]}，状态：{incident["status"]}）'
                       '结合居家照护SOP预案生成家属研判与处置建议')
             try:
@@ -517,6 +723,7 @@ class DemoApp:
             items = self.inventory.list_devices(query.get('room', [None])[0])
             payload = dict(devices=items, mode=self.controller.mode,
                            workflow='agentarts' if self.workflow else 'local',
+                           workflow_mode=getattr(self.workflow, 'mode', 'gateway') if self.workflow else 'local',
                            mcp_tools=len(self.mcp.manifest()['tools']), guardrail='edge-firewall-active')
             if query.get('include_states', ['0'])[0] == '1':
                 payload['states'] = {item['entity_id']: self.inventory.get_device_state(item['entity_id']) for item in items}
@@ -527,9 +734,15 @@ class DemoApp:
         if method == 'POST' and path == '/api/v1/proposals':
             if role == 'tool':
                 return self.tool_proposal(body)
-            if set(body) != {'text'}:
-                raise ValueError('operator proposal accepts text only')
-            return self.operator_proposal(body['text'], owner)
+            if 'text' not in body or set(body) - {'text', 'local_only'} or type(body.get('local_only', False)) is not bool:
+                raise ValueError('operator proposal requires text and optional local_only')
+            catalog = self.controller.catalog
+            reply = self.operator_proposal(body['text'], owner, local_only=body.get('local_only', False))
+            if reply.get('status') == 'awaiting_confirmation' and self.controller.catalog is not catalog:
+                if reply.get('schedule_id'):
+                    self.scheduler.cancel(reply['schedule_id'])
+                return self.clarify('catalog_changed', '设备目录刚刚更新，请重新生成操作。')
+            return reply
         incident = re.fullmatch(r'/api/v1/care/incidents/([A-Za-z0-9_-]+)', path)
         if method == 'GET' and incident:
             result = self.care.get_incident(incident.group(1))
@@ -581,11 +794,7 @@ class DemoApp:
                 raise KeyError(path)
             return result
         if method == 'GET' and path == '/api/v1/sensing':
-            report = run_demo()
-            if self.csi_csv is not None:
-                with self.csi_csv.open(encoding='utf-8-sig') as capture:
-                    report['csi']['replay'] = observe_csi(capture)
-            return report
+            return self.sensing_report()
         raise KeyError(path)
 
     def background(self, stop):
@@ -595,6 +804,48 @@ class DemoApp:
                 self.care.expire_due()
             except Exception as exc:
                 LOG.error('Background task failed: %s', type(exc).__name__)
+
+    def background_state_rules(self, stop):
+        self.scheduler.reset_observation_baselines()
+        while not stop.wait(0.5):
+            try:
+                self.scheduler.observe_rules(self.inventory.get_device_state)
+            except Exception as exc:
+                LOG.error('State rule polling failed: %s', type(exc).__name__)
+
+    def refresh_home_catalog(self):
+        snapshot = self.ha_registry.snapshot()
+        if not snapshot['fresh']:
+            return
+        adapter = self.controller.client
+        discovered = adapter.discover_catalog(registry_snapshot=snapshot)
+        if self.ha_static_catalog is not None:
+            configured = {row['entity_id']: row for row in self.ha_static_catalog}
+            catalog = []
+            for row in discovered:
+                saved = configured.get(row['entity_id'])
+                if saved is not None:
+                    saved_caps = saved.get('capabilities', {})
+                    discovered_caps = row['capabilities']
+                    recorded = saved.get('supported_services', saved_caps.get('supported_services'))
+                    merged = dict(discovered_caps)
+                    if recorded is not None:
+                        merged['supported_services'] = [service for service in discovered_caps['supported_services']
+                                                        if service in recorded]
+                    if saved.get('brightness_supported', saved_caps.get('brightness_supported')) is False:
+                        merged['brightness_supported'] = False
+                    named = dict(row, name=saved.get('name', row['name']),
+                                 aliases=list(dict.fromkeys([*row['aliases'], *saved.get('aliases', [])])))
+                    catalog.append({**saved, **named, 'supported_services': merged['supported_services'],
+                                    'capabilities': merged, 'catalog_revision': snapshot['revision']})
+        else:
+            catalog = [{**row, 'catalog_revision': snapshot['revision']} for row in discovered]
+        self.controller.catalog = catalog
+        adapter.publish_catalog(catalog, snapshot['revision'])
+
+    def background_registry(self, stop):
+        self.ha_registry.run(stop, self.refresh_home_catalog,
+                             lambda error: LOG.warning('Home Assistant registry unavailable: %s', error))
 
     def background_care(self, stop):
         while not stop.is_set():
@@ -717,33 +968,56 @@ def main():
     parser.add_argument('--port', type=int, default=8765)
     parser.add_argument('--ha-url')
     parser.add_argument('--csi-csv', type=Path, help='Read one local ESP-CSI capture window')
+    parser.add_argument('--csi-room', help='Room ID for replay without a capture manifest')
+    parser.add_argument('--csi-observations', type=Path, help='Local CSI observation JSON file or directory')
+    parser.add_argument('--csi-versions', type=Path, help='Local SQLite sensing-model version store')
     args = parser.parse_args()
     operator_key = os.environ.get('SENSEHOME_OPERATOR_KEY')
     tool_key = os.environ.get('SENSEHOME_TOOL_KEY')
-    workflow_url = os.environ.get('AGENTARTS_WORKFLOW_URL')
-    runtime_key = os.environ.get('AGENTARTS_RUNTIME_KEY')
+    if args.ha_url:
+        workflow_url = os.environ.get('AGENTARTS_HOME_WORKFLOW_URL')
+        runtime_key = os.environ.get('AGENTARTS_HOME_RUNTIME_KEY')
+        result_path = os.environ.get('AGENTARTS_HOME_RESULT_PATH', 'proposal')
+        workflow_mode = 'household'
+        missing_settings = 'Set both AGENTARTS_HOME_WORKFLOW_URL and AGENTARTS_HOME_RUNTIME_KEY'
+    else:
+        workflow_url = os.environ.get('AGENTARTS_WORKFLOW_URL')
+        runtime_key = os.environ.get('AGENTARTS_RUNTIME_KEY')
+        result_path = os.environ.get('AGENTARTS_RESULT_PATH', 'proposal')
+        workflow_mode = 'gateway'
+        missing_settings = 'Set both AGENTARTS_WORKFLOW_URL and AGENTARTS_RUNTIME_KEY'
     if bool(workflow_url) != bool(runtime_key):
-        parser.error('Set both AGENTARTS_WORKFLOW_URL and AGENTARTS_RUNTIME_KEY')
+        parser.error(missing_settings)
     try:
         workflow_timeout = float(os.environ.get('AGENTARTS_TIMEOUT', '60'))
         if not 0 < workflow_timeout <= 300:
             raise ValueError
     except ValueError:
         parser.error('AGENTARTS_TIMEOUT must be a number within (0, 300]')
-    workflow = AgentArtsWorkflow(workflow_url, runtime_key,
-                result_path=os.environ.get('AGENTARTS_RESULT_PATH', 'proposal'),
-                timeout=workflow_timeout) if workflow_url else None
+    workflow = None
+    if workflow_url:
+        try:
+            workflow = AgentArtsWorkflow(workflow_url, runtime_key, result_path=result_path,
+                                         timeout=workflow_timeout, mode=workflow_mode)
+        except ValueError as exc:
+            parser.error(str(exc))
     if args.bind not in ('127.0.0.1', 'localhost') and (not operator_key or not tool_key or args.ha_url):
         parser.error('Non-loopback software demo requires both configured keys. Home Assistant mode must bind locally.')
     if not operator_key:
         operator_key = secrets.token_urlsafe(18)
         print('Local operator key: ' + operator_key, flush=True)
     app = DemoApp(args.home, operator_key, tool_key or secrets.token_urlsafe(24), workflow=workflow,
-                  ha_url=args.ha_url, ha_token=os.environ.get('SENSEHOME_HA_TOKEN'), csi_csv=args.csi_csv)
+                  ha_url=args.ha_url, ha_token=os.environ.get('SENSEHOME_HA_TOKEN'), csi_csv=args.csi_csv,
+                  csi_room=args.csi_room, csi_observations=args.csi_observations, csi_versions=args.csi_versions)
     stop = threading.Event()
     with ThreadingHTTPServer((args.bind, args.port), DemoHandler) as server:
         server.app = app
-        workers = [threading.Thread(target=app.background, args=(stop,), daemon=True)]
+        workers = [
+            threading.Thread(target=app.background, args=(stop,), daemon=True),
+            threading.Thread(target=app.background_state_rules, args=(stop,), daemon=True),
+        ]
+        if app.ha_registry is not None:
+            workers.append(threading.Thread(target=app.background_registry, args=(stop,), daemon=True))
         if app.care_monitor is not None:
             workers.append(threading.Thread(target=app.background_care, args=(stop,), daemon=True))
         for worker in workers:

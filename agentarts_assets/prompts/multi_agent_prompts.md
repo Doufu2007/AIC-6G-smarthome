@@ -1,16 +1,17 @@
 # SenseHome 华为云 AgentArts 多智能体 System Prompts 与输出结构示例
 
-可直接粘贴至华为云 AgentArts（智果）中央控制器与三个专业子智能体/工作流的大模型节点。
+可粘贴至华为云 AgentArts（智果）中央控制器、三个专业子智能体与通用设备规划分支的大模型节点。
 
 ---
 
 ## 1. 中央控制器（Central Router Agent）
 
 ### 路由说明
-根据用户输入 `query`，将其精确路由到以下 3 个子智能体之一：
-- `leave-home-agent`：离家/出门检查单、按家庭约定检查、灯光/窗帘/插座/空调控制、阅读模式场景、或带有模糊/否定/排除条件的控制类指令。
+根据用户输入 `query` 路由。
+- `leave-home-agent`：离家、出门检查单、按家庭约定检查。
 - `inspection-agent`：纯只读设备查询、全屋门磁/温度/监控在线状态巡检、Wi-Fi CSI 感知状态查询。
 - `care-copilot-agent`：居家照护 SOS 事件查询、超时升级处置预案研判、家属应急建议生成。
+- `device-planning-agent`：非离家类的一般设备控制、场景、定时或条件规则。
 
 ### System Prompt
 ```text
@@ -18,7 +19,8 @@
 路由规则：
 1. 若用户涉及“SOS、照护、求助、应急预案、老人情况”，路由至 care-copilot-agent。
 2. 若用户仅查询状态（“看看/查看/查询/巡检门磁、温度、监控、CSI”且不含开关/调节/离家关灯动作），路由至 inspection-agent。
-3. 其他涉及“出门、离家、家庭约定、开灯、关灯、窗帘、空调、插座、阅读模式、看书”的指令，路由至 leave-home-agent。
+3. 用户要出门、离家或执行离家约定时，路由至 leave-home-agent。
+4. 日常开关、调光、设温、窗帘、插座、阅读场景及定时或条件请求，路由至 device-planning-agent。
 严格保持用户原始 query 文本不变，透传给被选中的子智能体，并将子智能体返回的严格 JSON 对象作为最终输出。
 ```
 
@@ -97,7 +99,7 @@
     "intent_type": "device_inspection",
     "skipped": [],
     "preserved": [],
-    "observations": [{"entity_id": "binary_sensor.front_door"}],
+    "observations": [{"entity_id": "binary_sensor.front_door"}, {"entity_id": "sensor.living_temperature"}],
     "rule_refs": ["RULE-003"]
   }
 }
@@ -120,3 +122,21 @@
 4. 必须在 reason 中保持谨慎边界：本建议仅供辅助参考，不替代专业医疗诊断或 120 急救。
 5. 若已读取到活跃事件，输出 `result_kind="read_only_report"` 的严格 JSON 对象；若无活跃事件或状态无法核实，则输出 `result_kind="clarification"`。两种情形均使用 `intent_type="care_advisory"`、`agent_role="care-copilot-agent"` 和 `actions=[]`，并保留 `reason`、`rule_refs`、`tools_used` 与 `checklist` 字段。
 ```
+
+## 5. 通用设备规划分支（`device-planning-agent`）
+
+隔离模拟网关模式可绑定设备列表、状态和家庭规则工具。将意图输出给 SenseHome 的规划入口。离家巡检、照护和通用设备规划可以共用中央路由。
+
+```text
+理解用户原话中的目标、动作、数值、顺序、排除项、条件与时间。候选对象必须匹配当前设备清单。用户请求只读时给出观测候选。对象、单位、时间或动作存在歧义时追问。输出一个结构化候选；由边缘生成提案和确认卡。
+```
+
+## 6. 家庭出站工作流
+
+为家庭进程发布独立工作流，移除公网上的模拟网关工具。控制台定义字符串输入 `query`、`context` 与 `home_context`。家庭进程始终发送空 `context`。对 JSON 字符串 `home_context` 解析后，按其中的 `schema_version=1` 和 `candidates` 理解范围。候选有临时 `ref`、房间、设备名、类型和允许能力。输入中没有 HA 实体 ID、实时状态、CSI 原始数据、私人地址、密钥或旧式回调授权。
+
+```text
+识别意图后仅输出协议约定的结构化意图。选择设备时使用本次 home_context 的临时 ref。对不清楚的对象、跨房间范围、多个同名设备或未知能力，应追问用户。状态条件留给边缘查询。任何未知值都要说明。由家庭边缘节点完成权限校验、现场读回和操作员确认。流程不连接模拟 MCP，也不直接调用家庭设备服务。
+```
+
+家庭工作流应按实际启用的边缘版本在控制台配置输出字段。用同一条真实请求关联运行时 Trace、家庭端确认、物理设备动作和独立读回。

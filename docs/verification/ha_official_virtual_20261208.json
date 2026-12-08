@@ -1,0 +1,23 @@
+{
+  "captured_at": "2026-12-08T15:42:48.313807+00:00",
+  "scope": "official_home_assistant_container_virtual_template_and_helper",
+  "ha_version": "2026.11.3",
+  "endpoint": "loopback",
+  "physical_devices": false,
+  "agentarts_invoked": false,
+  "scenario": "official_websocket_registry_and_rest_confirmation_independent_readback_replay",
+  "registry": {
+    "fresh": true,
+    "revision": 1,
+    "area": "书房",
+    "area_assignment_verified": true,
+    "explicit_control_allowlist": true
+  },
+  "template_entity": "light.sensehome_verification_light",
+  "virtual_helper": "input_boolean.sensehome_probe",
+  "initial_state": "off",
+  "state_before_confirmation": "off",
+  "status": "succeeded",
+  "readback_state": "on",
+  "replay_duplicate": true
+}

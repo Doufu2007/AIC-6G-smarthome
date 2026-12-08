@@ -46,7 +46,7 @@ python -X utf8 -B cli.py --home demo confirm --proposal-id '替换为提案ID' -
 ## 测试与一键验收
 
 ```powershell
-# 一键运行语法检查、当前 v11 单测、部署与评测单测、50 例回归、真实代码消融与本地取证
+# 一键运行语法检查、v11 单测、部署和评测单测、冻结回归、消融、取证及家庭指令开发集
 python -X utf8 -B scripts/verify_all.py
 ```
 
@@ -62,6 +62,7 @@ python -X utf8 -B -m unittest discover -s tests -v
 - 华为云与 AgentArts 上云指引：[华为云真实联调操作指南（最新）](docs/华为云真实联调操作指南.md) · [华为云主机与 AgentArts 部署教程](docs/华为云主机与AgentArts部署教程.md) · [AgentArts 云边协同部署手册](agentarts_assets/workflow_architecture.md) · [Linux 安全部署包](agentarts_assets/deploy/linux/README.md)
 - 参赛申报与路演材料：[作品信息与技术方案书](docs/华为ICT创新赛_作品信息与技术方案书.md) · [12 页路演 PPT 生成器](docs/build_pitch_deck.py) · [演示视频分镜脚本](docs/华为ICT演示视频分镜脚本.md) · [赛前取证检查清单](docs/赛前提交与云端取证检查清单.md)
 - 其他基线文档：[AgentArts 实施手册](docs/AgentArts与全屋照护实施手册.md) · [MaaS 接入记录](docs/MaaS接入记录.md) · [CSI、WM 和 RSI 离线试验](src/SenseHome-6G/v11/SENSING_TRIAL.md)
+- 本轮实施与环境证据见 [验收记录](docs/verification/sensehome_execution_20261208.md)。
 
 ## 目录
 

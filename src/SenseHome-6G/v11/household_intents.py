@@ -1,0 +1,304 @@
+"""Parse a bounded local vocabulary and resolve versioned cloud intents at the edge."""
+
+from datetime import datetime, timedelta
+import math
+import re
+import unicodedata
+
+from catalog_planner import catalog_rules, extension_dependencies, guard_model_proposal, request_dependencies
+from inventory import room_names
+
+WORDS = {'零': 0, '一': 1, '二': 2, '两': 2, '三': 3, '四': 4, '五': 5, '六': 6,
+         '七': 7, '八': 8, '九': 9}
+NUMBER = r'[0-9零一二两三四五六七八九十百]+'
+TURN_ON = r'打开|开启|开了|开'
+TURN_OFF = r'关闭|关掉|关了|关上|关'
+TIME = r'(今天|明天|今晚|明晚)(早上|上午|下午|晚上)?(' + NUMBER + r')点(' + NUMBER + r'|半)?(?:分)?'
+_CONDITION = re.compile(r'如果(.+?)(?:正|还|已经)?(?:亮着|开着)[，,](?:就)?(?:关掉它|关了它|把它关掉)')
+_EVENT_RULE = re.compile(r'(?:当|每当)(.+?)(打开|开启|关闭|关上)时[，,](?:就)?(.+)')
+_OTHER_AUTOMATION = re.compile(r'定时|(?:如果|若|当).+(?:就|时)|(?:每[天周月]|到点)|(?:小时|分钟|秒)后')
+
+
+class IntentError(ValueError):
+    def __init__(self, reason, *, candidates=(), batches=()):
+        super().__init__(reason)
+        self.candidates = candidates
+        self.batches = batches
+
+
+def normalize(text):
+    return re.sub(r'\s+', '', unicodedata.normalize('NFKC', text)).strip('。.!?！')
+
+
+def number(value):
+    if value.isascii() and value.isdecimal():
+        return int(value)
+    if value in WORDS:
+        return WORDS[value]
+    for unit, scale in (('百', 100), ('十', 10)):
+        if unit in value:
+            a, b = value.split(unit, 1)
+            if a and a not in WORDS:
+                break
+            return (WORDS[a] if a else 1) * scale + (number(b.lstrip('零')) if b.lstrip('零') else 0)
+    raise IntentError('请给出明确的时间或数值。')
+
+
+def _room_names(device):
+    return {normalize(name) for name in room_names(device)}
+
+
+def _selection(area=None, name=None, capability=None, quantity='one'):
+    return {key: value for key, value in dict(area=area, name=name, capability=capability,
+                                                quantity=quantity).items() if value is not None}
+
+
+def _step(selector, operation, value=None):
+    result = dict(select=selector, operation=operation)
+    if value is not None:
+        result['value'] = value
+    return result
+
+
+def _action_text(text):
+    text = re.sub(r'^(?:(?:请|麻烦|帮我|把|将|给我))+', '', text)
+    for verb, operation in ((TURN_ON, 'on'), (TURN_OFF, 'off')):
+        target = re.fullmatch(r'(?:' + verb + r')(.+)', text) or re.fullmatch(r'(.+?)(?:' + verb + r')', text)
+        if target:
+            selector = _selection(name=target[1])
+            return _step(selector, operation)
+    raise IntentError('请明确要定时操作的单个设备及动作。')
+
+
+def parse_local_intent(text):
+    value = normalize(text)
+    match = re.fullmatch(r'(' + NUMBER + r')(秒钟?|分钟?|小时)后(.+)', value)
+    if match:
+        unit = {'秒': 1, '秒钟': 1, '分': 60, '分钟': 60, '小时': 3600}[match[2]]
+        return dict(kind='automation', steps=[_action_text(match[3])],
+                    trigger=dict(type='delay', seconds=number(match[1]) * unit))
+    match = re.fullmatch(TIME + r'(.+)', value)
+    if match:
+        hour = number(match[3])
+        if ('晚' in match[1] or match[2] in ('下午', '晚上')) and 1 <= hour <= 11:
+            hour += 12
+        return dict(kind='automation', steps=[_action_text(match[5])],
+                    trigger=dict(type='local_time', day=int(match[1].startswith('明')), hour=hour,
+                                 minute=30 if match[4] == '半' else number(match[4] or '零')))
+    match = _CONDITION.fullmatch(value)
+    if match:
+        return dict(kind='control', steps=[_step(_selection(name=match[1], capability='light'), 'off')],
+                    condition={'state': 'on'})
+    match = _EVENT_RULE.fullmatch(value)
+    if match:
+        return dict(kind='automation', steps=[_action_text(match[3])],
+                    trigger=dict(type='state_event', name=match[1], opening=match[2] in ('打开', '开启')))
+    match = re.fullmatch(r'(.+?)(?:里|内|中|上)?(?:还有|有|有没有)(?:什么|哪盏|哪些)?灯(?:还)?亮着(?:吗)?', value)
+    if match:
+        return dict(kind='query', steps=[_step(_selection(area=match[1], capability='light', quantity='all'), 'read')],
+                    condition={'state': 'on'})
+    match = re.fullmatch(r'(.+?)(?:太暗(?:啦|了)?|有点暗)[，,](?:给我|帮我)?(?:再)?亮一点', value)
+    if match:
+        return dict(kind='control', steps=[_step(_selection(area=match[1], capability='light.brightness'),
+                                                 'adjust', dict(unit='percent', magnitude=10))])
+    match = re.fullmatch(r'(?:先)?(?:别碰|不要动|别动)(.+?)[，,](?:把|将)(.+?)(?:已经|还|正)?亮着的灯(?:都)?关掉', value)
+    if match:
+        areas = re.split(r'和|与|、', match[2])
+        return dict(kind='control', exclude=[{'area': match[1]}],
+                    steps=[_step(_selection(area=area, capability='light', quantity='all'), 'off') for area in areas],
+                    condition={'state': 'on'})
+    return None
+
+
+def explicit_automation(text):
+    return bool(_OTHER_AUTOMATION.search(normalize(text)))
+
+
+def _select(selector, devices, references):
+    if not isinstance(selector, dict) or set(selector) - {'area', 'name', 'capability', 'quantity', 'ref'}:
+        raise IntentError('设备选择器格式无效。')
+    for field in ('area', 'name', 'capability', 'ref'):
+        if field in selector and (not isinstance(selector[field], str) or not selector[field].strip()):
+            raise IntentError('设备选择器包含空值或非法字段。')
+    if not any(field in selector for field in ('area', 'name', 'capability', 'ref')):
+        raise IntentError('请明确房间或设备。')
+    ref = selector.get('ref')
+    if ref is not None:
+        if ref not in references:
+            raise IntentError('本次请求没有对应的设备引用。')
+        devices = [device for device in devices if device['entity_id'] == references[ref]]
+    area, name = (normalize(selector.get(key, '')) for key in ('area', 'name'))
+    domain = selector.get('capability', '').split('.')[0]
+    matches = []
+    generic = {'灯': 'light', '灯光': 'light', '窗帘': 'cover', '插座': 'switch', '风扇': 'fan', '空调': 'climate'}
+    for device in devices:
+        rooms = _room_names(device)
+        if (area and area not in rooms) or (domain and device['kind'] != domain):
+            continue
+        if name:
+            names = {normalize(v) for v in (device['name'], *device.get('aliases', ()))}
+            kinds = {label for label, kind in generic.items() if device['kind'] == kind}
+            qualified = {r + sep + n for r in rooms for sep in ('', '的', '里的') for n in names | kinds}
+            if name not in names | kinds | qualified:
+                continue
+        matches.append(device)
+    quantity = selector.get('quantity', 'one')
+    if quantity not in ('one', 'all'):
+        raise IntentError('请明确设备数量。')
+    if not matches:
+        raise IntentError('目录中找不到匹配的设备。')
+    if len(matches) > 1 and quantity == 'one':
+        raise IntentError('找到多台设备，请在列表中选择。', candidates=matches)
+    return matches
+
+
+def _make_action(device, step, state):
+    if device['access'] != 'control' or not device['available']:
+        raise IntentError(f'{device["name"]}当前不可控或离线。')
+    operation = step['operation']
+    kind = device['kind']
+    data = {}
+    if operation in ('on', 'off'):
+        if 'value' in step:
+            raise IntentError('开关操作不接受数值。')
+        if kind == 'cover':
+            service = 'cover.open_cover' if operation == 'on' else 'cover.close_cover'
+        else:
+            service = f'{kind}.turn_{operation}'
+    else:
+        value = step.get('value')
+        if operation not in ('set', 'adjust') or not isinstance(value, dict) or set(value) != {'magnitude', 'unit'}:
+            raise IntentError('请给出受支持的操作、数值和单位。')
+        magnitude = value['magnitude']
+        if type(magnitude) not in (int, float) or not -1000 <= magnitude <= 1000 or not math.isfinite(magnitude):
+            raise IntentError('数值不在允许范围内。')
+        if kind == 'light' and value['unit'] == 'percent' and type(magnitude) is int:
+            if operation == 'adjust':
+                brightness = state.get('attributes', {}).get('brightness')
+                if state.get('state') != 'on' or type(brightness) not in (int, float) or not 1 <= brightness <= 255:
+                    raise IntentError('当前无法确认灯的亮度，请指定目标百分比。')
+                magnitude = min(100, max(1, round(100 * brightness / 255) + magnitude))
+            if not 1 <= magnitude <= 100:
+                raise IntentError('请指定 1% 到 100% 的亮度。')
+            service, data = 'light.turn_on', {'brightness_pct': magnitude}
+        elif kind == 'cover' and operation == 'set' and value['unit'] == 'percent' and type(magnitude) is int:
+            service, data = 'cover.set_cover_position', {'position': magnitude}
+        elif kind == 'climate' and operation == 'set' and value['unit'] == 'celsius':
+            service, data = 'climate.set_temperature', {'temperature': magnitude}
+        else:
+            raise IntentError('此设备或操作不支持该单位。')
+    if service not in device['supported_services']:
+        raise IntentError(f'{device["name"]}不支持该动作。')
+    return {'entity_id': device['entity_id'], 'service': service, 'data': data}
+
+
+def resolve_intent(intent, inventory, controller, *, references=None, scoped=False):
+    if not isinstance(intent, dict) or set(intent) - {
+            'schema_version', 'kind', 'steps', 'exclude', 'condition', 'trigger', 'reason'}:
+        raise IntentError('意图字段不符合协议。')
+    if type(intent.get('schema_version', 1)) is not int or intent.get('schema_version', 1) != 1:
+        raise IntentError('当前网关不支持这个意图版本。')
+    kind = intent.get('kind')
+    if kind == 'clarify':
+        raise IntentError('请补充具体房间、设备、动作或数值。')
+    steps = intent.get('steps')
+    if kind not in ('control', 'query', 'automation') or not isinstance(steps, list) or not 1 <= len(steps) <= 8:
+        raise IntentError('意图或动作数量不受支持。')
+    exclusions = intent.get('exclude', [])
+    condition = intent.get('condition')
+    if (not isinstance(exclusions, list) or len(exclusions) > 25 or
+            condition not in (None, {'state': 'on'}, {'state': 'off'})):
+        raise IntentError('排除范围或即时条件不受支持。')
+    trigger = intent.get('trigger') or {'type': 'immediate'}
+    if not isinstance(trigger, dict) or (kind != 'automation' and trigger != {'type': 'immediate'}):
+        raise IntentError('即时操作与定时任务必须分开确认。')
+    all_devices = inventory.list_devices()
+    refs = references or {}
+    devices = [d for d in all_devices if d['entity_id'] in refs.values()] if scoped else all_devices
+    excluded = set()
+    for selector in exclusions:
+        if not isinstance(selector, dict):
+            raise IntentError('排除项无效。')
+        excluded.update(d['entity_id'] for d in _select({**selector, 'quantity': 'all'}, all_devices, refs))
+    actions, observations, watched, preserved, skipped = [], [], {}, {}, {}
+    seen = set()
+    for step in steps:
+        if not isinstance(step, dict) or not {'select', 'operation'} <= set(step) or set(step) - {'select', 'operation', 'value'}:
+            raise IntentError('动作格式不符合协议。')
+        if (kind == 'query') != (step['operation'] == 'read'):
+            raise IntentError('查询和控制必须使用各自的意图。')
+        for device in _select(step['select'], devices, refs):
+            eid = device['entity_id']
+            if eid in excluded:
+                preserved[eid] = dict(entity_id=eid, reason='按指令保留')
+                continue
+            if eid in seen:
+                raise IntentError('同一设备出现多次，请将动作分开。')
+            seen.add(eid)
+            if kind == 'query':
+                state = inventory.get_device_state(eid)
+                if condition is None or state.get('state') in (condition['state'], 'unknown', 'unavailable'):
+                    observations.append(dict(entity_id=eid))
+                continue
+            state = controller.snapshot([eid])[eid]
+            watched[eid] = state
+            if state.get('state') in ('unknown', 'unavailable') or state.get('read_error_type'):
+                raise IntentError(f'{device["name"]}的状态无法确认。')
+            if condition is not None and state['state'] != condition['state']:
+                skipped[eid] = dict(entity_id=eid, reason='即时条件未满足')
+                continue
+            actions.append(_make_action(device, step, state))
+    if len(actions) > 8:
+        target_ids = {action['entity_id'] for action in actions}
+        targets = [{'name': d['name'], 'room': d['room']} for d in devices if d['entity_id'] in target_ids]
+        raise IntentError('目标超过 8 台。请按下列范围分批，每批重新确认。',
+                          batches=[targets[index:index + 8] for index in range(0, len(targets), 8)])
+    message = ('已生成待确认操作。' if actions else
+               '已读取匹配设备的状态。' if observations else
+               '没有满足条件的可执行动作。')
+    candidate = dict(result_kind='proposal' if actions else 'read_only_report', actions=actions, reason=message,
+                     checklist=dict(observations=observations, preserved=list(preserved.values()),
+                                    skipped=list(skipped.values())))
+    return candidate, watched, trigger
+
+
+def resolve_observation_trigger(trigger, inventory):
+    if set(trigger) != {'type', 'name', 'opening'} or not isinstance(trigger['name'], str) or type(trigger['opening']) is not bool:
+        raise IntentError('触发器字段不受支持。')
+    device, = _select(_selection(name=trigger['name']), inventory.list_devices(), {})
+    state_values = {'binary_sensor': ('on', 'off'), 'cover': ('open', 'closed'),
+                    'light': ('on', 'off'), 'switch': ('on', 'off')}
+    states = state_values.get(device['kind'])
+    if states is None:
+        raise IntentError('当前只支持已登记的开合或开关状态触发。')
+    return {'entity_id': device['entity_id'], 'target_state': states[0 if trigger['opening'] else 1],
+            'room': device['room'], 'name': device['name']}
+
+
+def validate_control_grounding(text, actions, controller, states):
+    """Cross-check explicit rule-supported requests and bind model targets to the original utterance."""
+    if not actions:
+        return
+    catalog = controller.catalog
+    dependency_ids = set(request_dependencies(text, catalog) or extension_dependencies(text, catalog) or ())
+    missing = dependency_ids - set(states)
+    snapshots = {**states, **controller.snapshot(missing)} if missing else states
+    view = dict(request=text, catalog=catalog, states=snapshots)
+    payload = dict(result_kind='proposal', actions=actions, reason='核对云端操作')
+    baseline = catalog_rules(view)
+    expected = baseline if baseline['result_kind'] == 'proposal' else guard_model_proposal(payload, view)
+    if expected['result_kind'] != 'proposal' or expected['actions'] != actions:
+        raise IntentError('当前无法独立核实原指令中的设备、方向或数值，请明确后重试。')
+    states.update({entity: snapshots[entity] for entity in dependency_ids if entity in snapshots})
+
+
+def local_time_at(trigger, now, zone):
+    if set(trigger) != {'type', 'day', 'hour', 'minute'} or any(
+            type(trigger[key]) is not int for key in ('day', 'hour', 'minute')) or trigger['day'] not in (0, 1):
+        raise IntentError('时间格式或日期不受支持。')
+    date = (datetime.fromtimestamp(now, zone) + timedelta(days=trigger['day'])).date()
+    value = datetime(date.year, date.month, date.day, trigger['hour'], trigger['minute'], tzinfo=zone)
+    earlier, later = value.replace(fold=0), value.replace(fold=1)
+    if earlier.utcoffset() != later.utcoffset():
+        raise IntentError('该时间处在时区切换区间，请指定另一时间。')
+    return value

@@ -90,6 +90,16 @@ class LightSchedulerTests(unittest.TestCase):
         self.assertEqual(finished['status'], 'rejected')
         self.assertEqual(self.client.calls, 0)
 
+    def test_registry_reconnect_does_not_cancel_unchanged_entity(self):
+        self.controller.catalog[0]['catalog_revision'] = 1
+        draft = self.prepare()
+        self.scheduler.confirm(draft['schedule_id'], draft['digest'])
+        self.controller.catalog[0]['catalog_revision'] = 2
+        self.now += 10
+        finished, = self.reopen().run_due()
+        self.assertEqual(finished['status'], 'succeeded')
+        self.assertEqual(self.client.calls, 1)
+
     def test_restart_reuses_readback_verified_receipt(self):
         task = self.prepare()
         self.scheduler.confirm(task['schedule_id'], task['digest'])

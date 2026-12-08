@@ -278,7 +278,7 @@ class ChecklistAndMCPTests(unittest.TestCase):
             '{"outputs":{"proposal":"```json\\n{\\"result_kind\\":\\"read_only_report\\",\\"actions\\":[],'
             '\\"reason\\":\\"ok\\"}\\n```"}}'
         ).encode('utf-8')
-        with patch('agentarts.request_bytes', return_value=fenced_body):
+        with patch('agentarts.request_response', return_value=(200, {}, 'OK', fenced_body)):
             parsed = adapter(q_ro, '')
         self.assertEqual(parsed['result_kind'], 'read_only_report')
         self.assertEqual(adapter.last_trace['resolved_path'], 'outputs.proposal')
@@ -292,7 +292,7 @@ class ChecklistAndMCPTests(unittest.TestCase):
             'data: [DONE]\n\n'
         ).encode('utf-8')
         sse_adapter = AgentArtsWorkflow('https://example.com/run', 'runtime-key', result_path='outputs.0.proposal')
-        with patch('agentarts.request_bytes', return_value=sse_body):
+        with patch('agentarts.request_response', return_value=(200, {}, 'OK', sse_body)):
             sse_parsed = sse_adapter(q_ro, '')
         self.assertEqual(sse_parsed['reason'], 'sse ok')
         self.assertEqual(sse_adapter.last_trace['response_format'], 'sse')

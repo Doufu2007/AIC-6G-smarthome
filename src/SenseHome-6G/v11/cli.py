@@ -114,7 +114,18 @@ def make_planner(args):
 
 
 def make_app(args):
-    directory=Path(args.home);catalog=load(directory/'catalog.json')
+    directory=Path(args.home)
+    iotda_config=getattr(args,'iotda_config',None)
+    if iotda_config:
+        if args.ha_url or args.ha_native or args.ha_map:
+            raise ValueError('IoTDA bench and Home Assistant are separate controller instances')
+        from iotda_adapter import IoTDAAdapter
+        client=IoTDAAdapter(load(Path(iotda_config)))
+        catalog=client.catalog()
+        return Controller(directory,catalog,client,planner=make_planner(args),mode='huawei-iotda',
+                          execution_options={'verify_timeout_seconds': 8, 'poll_interval_seconds': 0.5},
+                          allow_model_proposals=getattr(args,'allow_model_proposals',False))
+    catalog=load(directory/'catalog.json')
     if args.ha_url:
         if args.ha_native and args.ha_map:raise ValueError('choose --ha-native or --ha-map')
         if args.ha_native:
@@ -138,6 +149,7 @@ def main(argv=None):
     parser.add_argument('--home',default='sensehome_v11_data',help='v11专用持久目录；不复用旧版数据库')
     parser.add_argument('--ha-url');parser.add_argument('--ha-map')
     parser.add_argument('--ha-native',action='store_true')
+    parser.add_argument('--iotda-config',help='IoTDA MQTT bench mapping JSON with credentials in the private environment')
     parser.add_argument('--model-endpoint');parser.add_argument('--model-name')
     parser.add_argument('--routes',help='双模型路由JSON配置')
     parser.add_argument('--calibration-file',help='显式模型质量校准；缺失时只走规则回退')
@@ -168,7 +180,10 @@ def main(argv=None):
                 with path.open('x',encoding='utf8') as f:json.dump(value,f,ensure_ascii=False,indent=2)
         dump(dict(initialized=True,mode='software-demo',note='目录及软件状态已准备；现有文件保留。模型提案不自动执行。'));return 0
     app=make_app(args)
-    if args.command=='status':result=dict(mode=app.mode,catalog=app.catalog,states=app.snapshot())
+    if args.command=='status':
+        result=dict(mode=app.mode,catalog=app.catalog,states=app.snapshot())
+        if app.mode=='huawei-iotda':
+            result['iotda_inventory']=app.client.read_inventory()
     elif args.command=='propose':result=app.propose(args.text)
     elif args.command=='confirm':result=app.confirm(dict(proposal_id=args.proposal_id,digest=args.digest,request_id=args.request_id,confirmed=args.confirm))
     elif args.command=='receipt':result=app.receipt(args.request_id)

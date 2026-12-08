@@ -28,7 +28,8 @@ def _run_step(name: str, cmd: list[str], *, cwd: Path = ROOT) -> dict:
     started = time.perf_counter()
     proc = subprocess.run(cmd, cwd=str(cwd), capture_output=True, text=True, encoding='utf-8', errors='replace')
     elapsed_s = round(time.perf_counter() - started, 2)
-    tail = '\n'.join((proc.stdout + '\n' + proc.stderr).strip().splitlines()[-6:])
+    lines = (proc.stdout + '\n' + proc.stderr).strip().splitlines()
+    tail = '\n'.join(lines[-(35 if proc.returncode else 6):])
     return {
         'step': name,
         'passed': proc.returncode == 0,
@@ -50,6 +51,11 @@ def main() -> int:
                 'src/SenseHome-6G/v11/controller.py',
                 'src/SenseHome-6G/v11/inventory.py',
                 'src/SenseHome-6G/v11/web_demo.py',
+                'src/SenseHome-6G/v11/household_intents.py',
+                'src/SenseHome-6G/v11/evaluate_household.py',
+                'src/SenseHome-6G/v11/ha_registry.py',
+                'src/SenseHome-6G/v11/sensing_runtime.py',
+                'src/SenseHome-6G/v11/rsi.py',
                 'agentarts_assets/run_eval.py',
                 'agentarts_assets/run_ablation.py',
                 'agentarts_assets/capture_evidence.py',
@@ -70,6 +76,10 @@ def main() -> int:
             ('ablation_v11_0_vs_v11_1', [py, '-X', 'utf8', '-B', 'agentarts_assets/run_ablation.py'], ROOT),
             ('evidence_capture_local', [
                 py, '-X', 'utf8', '-B', 'agentarts_assets/capture_evidence.py', '--output-dir', tmp_ev,
+            ], ROOT),
+            ('household_development_cases', [
+                py, '-X', 'utf8', '-B', 'src/SenseHome-6G/v11/evaluate_household.py',
+                '--output', str(Path(tmp_ev) / 'household-development.json'), '--require-all',
             ], ROOT),
         ]
 
