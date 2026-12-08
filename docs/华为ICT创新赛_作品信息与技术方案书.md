@@ -46,6 +46,9 @@ flowchart LR
 ```
 
 ### 华为云产品落地矩阵
+
+本节描述云端集成设计与仓库内的部署资产。真实 AgentArts、MaaS 与实体设备的验收进度见第五节。
+
 - **AgentArts 多智能体与工作流**：中央路由分发至 3 个专业子智能体；采用**纯只读工具 + 直返结构化候选**模式，彻底规避多跳透传随机上下文 Token 易丢包问题，并兼容 M0 三节点探针模式。
 - **AgentArts 知识库（RAG）**：预置 3 份结构化分段语料（`kb_household_rules.md` 含 `RULE-001~006`、`kb_care_sop.md` 含 `SOP-001~003`、`kb_device_manual.md`），输出中强制引用规则编号。
 - **标准最小权限 MCP 服务（`mcp_server.py`）**：零第三方依赖实现 MCP 2025-03-26 JSON-RPC 2.0 协议，同时支持 **Streamable HTTP（`POST /mcp`）** 与 **stdio**，暴露 6 个只读/提案工具（`0` 个 `confirm` / `execute` / `ack` 工具）。
@@ -64,15 +67,17 @@ flowchart LR
 
 ## 五、实证验证数据与诚实边界
 
+下表记录 2026-12-08 合并后的一次本地全量验收。
+
 | 验证项 | 实测结果 | 复现命令与真实范围声明 |
 | :--- | :---: | :--- |
-| **v11 核心单元测试** | **257 / 257 PASS** | `python -X utf8 -B -m unittest discover -s src/SenseHome-6G/v11/tests` |
-| **部署探针与评测单测** | **7 / 7 PASS** | `test_verify_gateway.py` + `test_run_eval.py`（含防重定向泄露、MCP 6 工具边界校验） |
+| **v11 本地测试** | **288 / 288 通过** | 在 `src/SenseHome-6G/v11` 目录运行 `python -X utf8 -B -m unittest discover -s tests -q` |
+| **部署与评测资产测试** | **15 / 15 通过** | 仓库根目录运行 `python -X utf8 -B scripts/verify_all.py`（含网关与 AgentArts 探针、评测、消融及取证脚本测试） |
 | **50 条冻结功能回归** | **50 / 50（100.0%）** | `python -X utf8 -B agentarts_assets/run_eval.py`（本地 `DemoApp` 软件模拟器） |
-| **真实代码路径消融对照** | **v11.0 `20/50` → v11.1 `50/50`（`+30` 例）** | `python -X utf8 -B agentarts_assets/run_ablation.py`（均为仓库真实可执行代码，零伪造基线） |
+| **真实代码路径消融对照** | **v11.0 `20/50` → v11.1 `50/50`（`+30` 例）** | `python -X utf8 -B agentarts_assets/run_ablation.py`（两条路径均由仓库代码在本地软件模拟器中执行） |
 | **6 大场景自动化取证** | **6 / 6 PASS** | `python -X utf8 -B agentarts_assets/capture_evidence.py`（支持 `--base-url` 真云端取证） |
 
-> **诚实边界声明**：以上本地自动化数据均在隔离软件模拟器测得，**尚未计入真实华为云 AgentArts/MaaS 在线调用与实体家电控制结果**；真实云端 Trace、模型版本、时延及本机 Home Assistant 实录将由团队在控制台挂接后通过 `capture_evidence.py --base-url` 补证。
+冻结回归、消融与六场景取证均来自本地软件模拟器。AgentArts/MaaS 的真实在线调用和 Home Assistant 实体设备控制待实录。华为云联调见[《华为云真实联调操作指南》](华为云真实联调操作指南.md)。
 
 ---
 

@@ -35,7 +35,8 @@ v11 会把模拟设备目录和状态随请求发到这个 endpoint，不会声�
 
 - 代码新增请求选项控制：一般后端默认仍发送原有 `seed` 和 JSON response format；MaaS 模板显式省略它们。
 - 新增 localhost HTTP 测试验证 URL、Bearer 头、请求参数、v11 真实动作格式、生产 Controller 提案—确认—软件执行闭环；另覆盖本地隐私、不匹配校准、期限、鉴权失败可见性、缺密钥及非法参数。测试没有访问公网、没有使用华为凭据，也没有调用真实 MaaS 模型。
-- 2026-11-24 的 MaaS 变更快照新增 13 项测试，当时对应的回归子集为 **211/211 通过**；该数字不是当前分支的完整测试总数。当前分支 v11 全套测试为 **257/257 通过**。首轮的 `test_slow_post_does_not_block_other_entity_or_get_retried` 曾一次返回 `unknown`，该测试随后单独复跑通过，失败原因尚未稳定复现。复测命令为 `python -X utf8 -B -m unittest discover -s tests -v`，在 v11 目录运行。
+- 2026-11-24 的 MaaS 变更快照新增 13 项测试，当时对应的回归子集为 **211/211 通过**。2026-12-06 对提交 `8858daf` 的一次全量本地验收通过，覆盖 **287 项 v11 本地测试**。
+- 后续整套复测中，慢响应并发用例出现过间歇性失败。原实现构建 HTTP 请求处理器时会提前创建 TLS 上下文并加载系统证书，占用请求的超时预算。修复后，TLS 上下文在实际建立 HTTPS 连接时创建。2026-12-08 合并后的一次本地全量验收中，**288 项 v11 本地测试和 15 项部署与评测资产测试均通过**。在仓库根目录运行 `python -X utf8 -B scripts/verify_all.py` 可复测。
 - 本机未找到 `MAAS_API_KEY`、`HUAWEI_MAAS_API_KEY` 或 `SENSEHOME_MODEL_KEY` 环境变量，所以真实云端调用尚未完成。设置好 `MAAS_API_KEY` 后可用上面的命令试跑，再记录实际模型响应、模型 ID、耗时与失败情况。
 - 已通过现有 HTTP 传输向官方接口发送不含密钥、用户信息或设备数据的合成测试请求。公网接口可达，返回 HTTP 400、`ModelArts.81002` / `Failed to get the authorization header.`；这只证明到了鉴权入口，未发生成功模型推理。记录在 `docs/verification/maas_endpoint_check.json`。
 - 这一步只接通 MaaS 推理入口；没有修改 Home Assistant 适配器、没有接入 IoTDA，也没有把 openvela Agent 与 Python Runtime 宣称为已集成。

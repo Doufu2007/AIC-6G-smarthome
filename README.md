@@ -59,7 +59,7 @@ python -X utf8 -B -m unittest discover -s tests -v
 
 一键验收报告会给出当前 v11 单元测试与部署探针的实际结果。`agentarts_assets/run_eval.py` 的 50/50 结果与 `agentarts_assets/run_ablation.py` 的真实代码消融对照（v11.0 严格规则 `20/50` → v11.1 检查单护栏 `50/50`，净增 `+30` 例）均来自本地软件模拟器验证，不调用 AgentArts 或 MaaS，也不连接真实设备。AgentArts、MCP 和 MaaS 的本地接口测试不代表华为云实例已经部署。联调步骤见[华为云真实联调操作指南](docs/华为云真实联调操作指南.docx)。
 
-- 华为云与 AgentArts 上云指引：[华为云主机与 AgentArts 部署教程](docs/华为云主机与AgentArts部署教程.md) · [AgentArts 云边协同部署手册](agentarts_assets/workflow_architecture.md) · [Linux 安全部署包](agentarts_assets/deploy/linux/README.md)
+- 华为云与 AgentArts 上云指引：[华为云真实联调操作指南（最新）](docs/华为云真实联调操作指南.md) · [华为云主机与 AgentArts 部署教程](docs/华为云主机与AgentArts部署教程.md) · [AgentArts 云边协同部署手册](agentarts_assets/workflow_architecture.md) · [Linux 安全部署包](agentarts_assets/deploy/linux/README.md)
 - 参赛申报与路演材料：[作品信息与技术方案书](docs/华为ICT创新赛_作品信息与技术方案书.md) · [12 页路演 PPT 生成器](docs/build_pitch_deck.py) · [演示视频分镜脚本](docs/华为ICT演示视频分镜脚本.md) · [赛前取证检查清单](docs/赛前提交与云端取证检查清单.md)
 - 其他基线文档：[AgentArts 实施手册](docs/AgentArts与全屋照护实施手册.md) · [MaaS 接入记录](docs/MaaS接入记录.md) · [CSI、WM 和 RSI 离线试验](src/SenseHome-6G/v11/SENSING_TRIAL.md)
 

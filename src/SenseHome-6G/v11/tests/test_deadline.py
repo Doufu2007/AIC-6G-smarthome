@@ -4,6 +4,7 @@ import importlib.util
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import socket
+import ssl
 import sys
 import threading
 import time
@@ -176,7 +177,10 @@ class HTTPDeadlineTests(unittest.TestCase):
 
     def test_success_and_response_size_limit(self):
         mod = deadline_module(self)
-        self.assertEqual(mod.request_bytes(Request(self.url + '/ok'), timeout=.3, max_bytes=5), b'hello')
+        with patch.object(ssl, '_create_default_https_context',
+                          wraps=ssl._create_default_https_context) as create_context:
+            self.assertEqual(mod.request_bytes(Request(self.url + '/ok'), timeout=.3, max_bytes=5), b'hello')
+        create_context.assert_not_called()
         with self.assertRaisesRegex(ValueError, 'large|size'):
             mod.request_bytes(Request(self.url + '/ok'), timeout=.3, max_bytes=4)
 

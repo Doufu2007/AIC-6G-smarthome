@@ -214,8 +214,14 @@ def _request_response(request, budget, max_bytes):
             return self.do_open(Connection, req)
 
     class SecureHandler(urllib.request.HTTPSHandler):
+        def __init__(self):
+            # Let HTTPSConnection create its default TLS context on demand.
+            # HTTPSHandler itself can load system certificates even for HTTP.
+            urllib.request.AbstractHTTPHandler.__init__(
+                self, debuglevel=http.client.HTTPSConnection.debuglevel)
+
         def https_open(self, req):
-            return self.do_open(SecureConnection, req, context=self._context)
+            return self.do_open(SecureConnection, req)
 
     class StatusHandler(urllib.request.HTTPErrorProcessor):
         def http_response(self, req, response):
