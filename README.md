@@ -4,14 +4,14 @@
 
 ## 当前功能
 
-- 中文可视化控制台，支持可溯源动态检查单（拟执行 / 自动跳过 / 规则保留 / 只读观测）、多智能体轨迹追踪、人工显式确认、独立状态读回、确认前状态漂移演练、定时灯光、照护应急协同与 MCP 规则审计。
+- 中文可视化控制台，支持动态检查单、规划来源与调用追踪、人工确认、独立状态读回、一次性定时与状态触发、大范围操作分批确认、照护协同和 MCP 规则审计。
 - 标准最小权限 MCP 服务（`mcp_server.py`，同时支持 Streamable HTTP `POST /mcp` 与 `stdio`），仅暴露只读查询与非执行提案校验工具（0 执行工具）。
-- Home Assistant 灯、窗帘、开关和适用空调的能力校验与确认执行，门磁、温湿度和摄像头在线状态可查询。
-- 华为云 AgentArts 多智能体客户端、知识库语料包（`agentarts_assets/`）、50 条冻结评测基准与 CSI、WM、RSI 离线试验。
+- Home Assistant 区域注册表和事件同步，支持灯、窗帘、开关、风扇和适用空调的确认执行。门磁、温湿度和摄像头在线状态可查询。IoTDA 台架可通过独立 CLI 配置接入。
+- 华为云 AgentArts 的隔离模拟网关和家庭专用出站工作流，包含知识库资产、发布说明和本地与云端对照评测入口。
 - SQLite 持久化执行记录、重复请求幂等处理、含跳过设备的确认前状态漂移拦截、超时后状态核验和未知结果恢复。
 - 可选的华为云 MaaS OpenAI 兼容模型提案配置。模型输出仍经过本地护栏，不直接控制设备。
 - Home Assistant SOS 传感器边沿监视和 SQLite 去重；通知写入演示收件箱，短脉冲信号需由传感器锁存。
-- ESP-CSI 串口采集与按批次隔离的窗帘状态离线评测；采集依赖 pyserial，合成数据不代表实采结果。
+- ESP-CSI 串口实时采集、HA 窗帘事件对时、独立位置传感器查证和按批次隔离的离线评测。RSI 提供候选评估、审批准入、版本监测与回滚。
 - openvela 家居 Agent、命令白名单、QEMU 运行材料及原始许可证。
 
 ## 本地运行 v11
@@ -62,7 +62,7 @@ python -X utf8 -B -m unittest discover -s tests -v
 - 华为云与 AgentArts 上云指引：[华为云真实联调操作指南（最新）](docs/华为云真实联调操作指南.md) · [华为云主机与 AgentArts 部署教程](docs/华为云主机与AgentArts部署教程.md) · [AgentArts 云边协同部署手册](agentarts_assets/workflow_architecture.md) · [Linux 安全部署包](agentarts_assets/deploy/linux/README.md)
 - 参赛申报与路演材料：[作品信息与技术方案书](docs/华为ICT创新赛_作品信息与技术方案书.md) · [12 页路演 PPT 生成器](docs/build_pitch_deck.py) · [演示视频分镜脚本](docs/华为ICT演示视频分镜脚本.md) · [赛前取证检查清单](docs/赛前提交与云端取证检查清单.md)
 - 其他基线文档：[AgentArts 实施手册](docs/AgentArts与全屋照护实施手册.md) · [MaaS 接入记录](docs/MaaS接入记录.md) · [CSI、WM 和 RSI 离线试验](src/SenseHome-6G/v11/SENSING_TRIAL.md)
-- 本轮实施与环境证据见 [验收记录](docs/verification/sensehome_execution_20261208.md)。
+- 本轮实施证据和现场操作见 [验收记录](docs/verification/sensehome_execution_20261208.md)及[现场联调入口](docs/verification/site-readiness.md)。
 
 ## 目录
 

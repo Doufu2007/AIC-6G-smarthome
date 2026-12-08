@@ -38,8 +38,9 @@ from inventory import DeviceInventory, demo_household, entity_metadata
 from mcp_server import SenseHomeMCPServer
 from native_ha_adapter import NativeHAAdapter
 from platform_execution import HAClient, HAError
+from proposal import canonical, state_identity
 from scheduler import LightScheduler
-from sensing_runtime import sensing_report
+from sensing_runtime import PositionVerifier, sensing_report
 
 
 LOG = logging.getLogger(__name__)
@@ -51,7 +52,8 @@ STUDY_SCENE = frozenset(('我想在书房看书', '我要在书房看书', '我�
 
 class DemoApp:
     def __init__(self, directory, operator_key, tool_key, *, workflow=None, ha_url=None, ha_token=None, csi_csv=None,
-                 csi_room=None, csi_observations=None, csi_versions=None):
+                 csi_room=None, csi_observations=None, csi_versions=None, csi_position_sensors=None,
+                 csi_auto_rollback=False):
         self.directory = Path(directory)
         self.directory.mkdir(parents=True, exist_ok=True)
         if not operator_key or not tool_key or operator_key == tool_key:
@@ -61,6 +63,12 @@ class DemoApp:
         self.csi_room = csi_room
         self.csi_observations = csi_observations
         self.csi_versions = csi_versions
+        self.csi_position_verifier = None
+        self.csi_auto_rollback = csi_auto_rollback
+        if csi_auto_rollback and csi_position_sensors is None:
+            raise ValueError('CSI automatic rollback requires independent position sensors')
+        if csi_position_sensors is not None and (not ha_url or csi_observations is None or csi_versions is None):
+            raise ValueError('CSI position verification requires Home Assistant, live observations and model versions')
         self.contexts = {}
         self.context_lock = threading.Lock()
         self.ha_client = None
@@ -69,12 +77,17 @@ class DemoApp:
         self.db_path = self.directory / 'web.sqlite'
         with self.db() as db:
             db.execute('CREATE TABLE IF NOT EXISTS web_owners (kind TEXT, id TEXT, owner TEXT, PRIMARY KEY(kind,id))')
+            db.execute('''CREATE TABLE IF NOT EXISTS web_batches (
+                id TEXT PRIMARY KEY, owner TEXT NOT NULL, created REAL NOT NULL, plan TEXT NOT NULL
+            )''')
         catalog_file = self.directory / 'catalog.json'
         if ha_url:
             if not ha_token:
                 raise ValueError('Set SENSEHOME_HA_TOKEN for Home Assistant mode')
             ha = HAClient(ha_url, ha_token)
             self.ha_client = ha
+            if csi_position_sensors is not None:
+                self.csi_position_verifier = PositionVerifier(csi_position_sensors, ha.get_state_with_timeout)
             rooms_file = self.directory / 'rooms.json'
             rooms = load(rooms_file) if rooms_file.is_file() else {}
             registry_file = self.directory / 'ha_registry.json'
@@ -88,7 +101,7 @@ class DemoApp:
                                 for value in control_entities)):
                     raise ValueError('Home Assistant control_entities must be a list of entity IDs')
                 try:
-                    from websockets.sync import client as _ws_client
+                    HomeAssistantRegistry.require_dependency()
                 except ImportError as exc:
                     raise ValueError('Home Assistant registry requires websockets >= 15, < 17') from exc
                 self.ha_registry = HomeAssistantRegistry(ha_url, ha_token)
@@ -261,9 +274,12 @@ class DemoApp:
         try:
             candidate, expected, trigger = resolve_intent(
                 intent, self.inventory, self.controller, references=references, scoped=references is not None,
+                allow_batches=not untrusted and source == 'local-intent' and intent.get('kind') == 'control',
             )
             if untrusted:
                 validate_control_grounding(text, candidate['actions'], self.controller, expected)
+            elif len(candidate['actions']) > 8:
+                return self.prepare_batches(text, owner, candidate, expected)
             if intent['kind'] == 'automation':
                 if source != 'local-intent' or len(candidate['actions']) != 1:
                     raise IntentError('请在本地确认一个明确的定时动作。')
@@ -305,6 +321,106 @@ class DemoApp:
             if isinstance(exc, IntentError) and exc.batches:
                 result['batches'] = exc.batches
             return result
+
+    def prepare_batches(self, text, owner, candidate, expected):
+        if not 9 <= len(candidate['actions']) <= 64:
+            raise IntentError('同一组最多操作 64 台设备，请按区域拆分。')
+        key = secrets.token_hex(16)
+        actions = candidate['actions']
+        groups = [actions[index:index + 8] for index in range(0, len(actions), 8)]
+        plan = dict(text=text, groups=groups, snapshot=expected, catalog=self.controller.catalog,
+                    checklist=candidate['checklist'], cards={}, requests={}, confirmed=[])
+        with self.db() as db:
+            db.execute('DELETE FROM web_batches WHERE created<=?', (time.time() - 600,))
+            db.execute('INSERT INTO web_batches VALUES (?,?,?,?)', (key, owner, time.time(), canonical(plan)))
+        return dict(status='batch_review', batch_id=key, source='local-intent',
+                    reason=f'已规划 {len(groups)} 批。每一批都需单独确认。',
+                    batches=[self.describe_batch(group) for group in groups],
+                    checklist={'preserved': self.describe_batch(candidate['checklist']['preserved'])}, actions=[])
+
+    def describe_batch(self, actions):
+        catalog = {entry['entity_id']: entry for entry in self.controller.catalog}
+        return [{**action, 'room': catalog[action['entity_id']]['room'], 'name': catalog[action['entity_id']]['name']}
+                for action in actions if action['entity_id'] in catalog]
+
+    @staticmethod
+    def _find_batch(db, key, owner):
+        row = db.execute('SELECT created,plan FROM web_batches WHERE id=? AND owner=?', (key, owner)).fetchone()
+        if row is None:
+            raise KeyError(key)
+        if time.time() - row[0] >= 600:
+            raise ValueError('分批计划已过期，请重新生成。')
+        return json.loads(row[1])
+
+    def open_batch(self, key, index, owner):
+        with self.db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            plan = self._find_batch(db, key, owner)
+            if index != len(plan['confirmed']) or index >= len(plan['groups']):
+                raise ValueError('请按顺序逐批确认。')
+            if str(index) in plan['requests']:
+                raise ValueError('这一批已开始确认。请使用原请求重试或核对设备状态。')
+            if canonical(self.controller.catalog) != canonical(plan['catalog']):
+                raise ValueError('设备目录发生变化，请重新生成分批计划。')
+            checked = {entity for entity in plan['snapshot'] if entity not in
+                       {action['entity_id'] for group in plan['groups'][:index] for action in group}}
+            fresh = self.controller.snapshot(checked)
+            if state_identity(fresh) != state_identity({entity: plan['snapshot'][entity] for entity in checked}):
+                raise ValueError('尚未执行的设备状态发生变化，请重新生成分批计划。')
+            # The same batch may be reopened, but only the most recent card is eligible for confirmation.
+            candidate = dict(result_kind='proposal', actions=plan['groups'][index], reason=f'确认第 {index + 1} 批。',
+                             checklist=plan['checklist'])
+            card = evaluate_cloud_candidate(plan['text'], candidate, self.controller, self.inventory,
+                                            source='local-intent', expected_dependencies=fresh)
+            if card.get('status') == 'awaiting_confirmation':
+                plan['cards'][str(index)] = card['proposal_id']
+                db.execute('UPDATE web_batches SET plan=? WHERE id=?', (canonical(plan), key))
+        if card.get('status') == 'awaiting_confirmation':
+            card.update(batch_id=key, batch_index=index, total_batches=len(plan['groups']))
+        return card
+
+    def confirm_batch(self, key, index, body, owner):
+        if (set(body) != {'proposal_id', 'digest', 'request_id', 'confirmed'} or body['confirmed'] is not True
+                or not isinstance(body['request_id'], str) or not 0 < len(body['request_id']) <= 128):
+            raise ValueError('explicit confirmation required')
+        slot = str(index)
+        with self.db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            plan = self._find_batch(db, key, owner)
+            if plan['cards'].get(slot) != body['proposal_id'] or index > len(plan['confirmed']):
+                raise ValueError('请打开当前批次并核对最新检查单。')
+            if slot in plan['requests'] and plan['requests'][slot] != [body['request_id'], body['digest']]:
+                raise ValueError('该批次已绑定原确认请求。')
+            if index < len(plan['confirmed']):
+                receipt = self.controller.receipt(body['request_id'])
+                if receipt is None:
+                    raise ValueError('该批次回执暂不可用。')
+                receipt = {**receipt, 'duplicate': True}
+            else:
+                with closing(sqlite3.connect(self.controller.proposals.path)) as proposals:
+                    card = proposals.execute('SELECT digest FROM proposals WHERE id=?', (body['proposal_id'],)).fetchone()
+                if card != (body['digest'],):
+                    raise ValueError('批次检查单摘要不匹配。')
+                db.execute('INSERT OR IGNORE INTO web_owners VALUES (?,?,?)', ('receipt', body['request_id'], owner))
+                row = db.execute('SELECT owner FROM web_owners WHERE kind=? AND id=?',
+                                 ('receipt', body['request_id'])).fetchone()
+                if row != (owner,):
+                    raise PermissionError('receipt belongs to another session')
+                plan['requests'][slot] = [body['request_id'], body['digest']]
+                db.execute('UPDATE web_batches SET plan=? WHERE id=?', (canonical(plan), key))
+                receipt = None
+        if receipt is None:
+            receipt = self.controller.confirm(body)
+            with self.db() as db:
+                db.execute('BEGIN IMMEDIATE')
+                plan = self._find_batch(db, key, owner)
+                if receipt['status'] == 'succeeded' and len(plan['confirmed']) == index:
+                    plan['confirmed'].append(body['request_id'])
+                    db.execute('UPDATE web_batches SET plan=? WHERE id=?', (canonical(plan), key))
+        next_index = len(plan['confirmed'])
+        return {**receipt, 'batch_id': key, 'batch_index': index, 'total_batches': len(plan['groups']),
+                'batches_completed': next_index, 'next_batch_index': (
+                    next_index if receipt['status'] == 'succeeded' and next_index < len(plan['groups']) else None)}
 
     def _save_clarification(self, owner, text, intent, options, source):
         with self.context_lock:
@@ -375,6 +491,21 @@ class DemoApp:
         if local_intent is None and explicit_automation(text):
             return self.clarify('needs_clarification', '请明确一次性时间和动作，或重述可立即核对的状态条件。')
         if self.workflow is not None and not local_only:
+            cloud_trace = None
+
+            def with_origin(card, origin):
+                card = {**card, 'planning_origin': origin}
+                runtime = cloud_provenance(cloud_trace)
+                if runtime:
+                    trace = card.get('trace')
+                    if trace is None:
+                        trace = self._local_trace(text, privacy, 'agentarts', 'agentarts-workflow',
+                                                  card.get('status'), started=started)
+                        trace['timing_ms']['cloud_ms'] = cloud_trace.get('elapsed_ms', 0.0)
+                    card['trace'] = {**trace, 'agentarts_session_id': cloud_trace.get('session_id'),
+                                     'agentarts_session_origin': 'sensehome_client', 'agentarts_runtime': runtime}
+                return card
+
             try:
                 with self.workflow_context(owner, text) as context:
                     household = getattr(self.workflow, 'mode', 'gateway') == 'household'
@@ -392,21 +523,25 @@ class DemoApp:
                     cloud_trace = getattr(self.workflow, 'last_trace', None)
                     if local_intent is not None and (local_intent['kind'] == 'query' or 'condition' in local_intent):
                         # The user-specified state predicate and scope are evaluated locally for all cloud formats.
-                        return self.resolve_household_intent(text, owner, local_intent, source='agentarts',
+                        card = self.resolve_household_intent(text, owner, local_intent, source='agentarts',
                                                              cloud_trace=cloud_trace)
+                        return with_origin(card, 'local_intent')
                     read_intent = self._explicit_read_intent(value)
                     if read_intent is not None:
-                        return self.resolve_household_intent(
+                        card = self.resolve_household_intent(
                             text, owner, read_intent, source='agentarts', cloud_trace=cloud_trace,
                         )
+                        return with_origin(card, 'local_intent')
                     cloud_intent = response.get('intent') if 'intent' in response else response
                     if isinstance(cloud_intent, dict) and 'schema_version' in cloud_intent:
-                        return self.resolve_household_intent(
+                        card = self.resolve_household_intent(
                             text, owner, cloud_intent, source='agentarts', cloud_trace=cloud_trace, references=references,
                             untrusted=True,
                         )
+                        return with_origin(card, 'agentarts_intent')
                     if household:
-                        return self.clarify('invalid_candidate', '家庭工作流必须返回版本化意图。', 'agentarts')
+                        card = self.clarify('invalid_candidate', '家庭工作流必须返回版本化意图。', 'agentarts')
+                        return with_origin(card, 'none')
                     if response.get('status') == 'awaiting_confirmation':
                         card = {**self.owned_proposal(response['proposal_id'], owner, context=context), 'source': 'agentarts'}
                         if isinstance(cloud_trace, dict) and cloud_trace.get('session_id') and 'trace' not in card:
@@ -427,7 +562,7 @@ class DemoApp:
                                      'detail': '已绑定原句与会话，等待人工确认'},
                                 ],
                             }
-                        return card
+                        return with_origin(card, 'gateway_local_tool')
                     if response.get('result_kind') in ('proposal', 'clarification', 'read_only_report'):
                         if self._is_structured_candidate(response):
                             expected = self._ground_cloud_checklist(text, response)
@@ -437,23 +572,18 @@ class DemoApp:
                             )
                             if card.get('status') == 'awaiting_confirmation':
                                 self.bind('proposal', card['proposal_id'], owner)
-                            return card
+                            return with_origin(card, 'agentarts_gateway')
                         card = self.propose({'text': text, 'candidate': response}, owner=owner)
-                        if cloud_trace:
-                            card['trace'] = {
-                                **self._local_trace(text, privacy, 'agentarts', 'agentarts-workflow',
-                                                    card.get('status'), started=started),
-                                'agentarts_session_id': cloud_trace.get('session_id'),
-                                'agentarts_session_origin': 'sensehome_client',
-                                'agentarts_runtime': cloud_provenance(cloud_trace),
-                            }
-                        return card
+                        return with_origin(card, 'local_intent' if card.get('source') == 'local-scene'
+                                           else 'agentarts_gateway')
                     if response.get('status') == 'clarification':
-                        return self.clarify(response.get('code') or 'needs_clarification',
+                        card = self.clarify(response.get('code') or 'needs_clarification',
                                             str(response.get('reason') or '请明确房间和设备。'), 'agentarts')
+                        return with_origin(card, 'agentarts_gateway')
                     raise ValueError('unexpected AgentArts workflow output')
             except IntentError as exc:
-                return self.clarify('guardrail_semantic_mismatch', str(exc), 'local-guardrail')
+                return with_origin(self.clarify('guardrail_semantic_mismatch', str(exc), 'local-guardrail'),
+                                   'local_intent')
             except (OSError, ValueError, KeyError, PermissionError, TypeError) as exc:
                 cloud_trace = getattr(self.workflow, 'last_trace', None) or {}
                 LOG.warning(
@@ -608,9 +738,12 @@ class DemoApp:
             self.bind('workflow_proposal', card['proposal_id'], body['context'])
         return card
 
-    def sensing_report(self):
+    def sensing_report(self, *, verify_position=False, runtime_rollback=False):
         return sensing_report(replay=self.csi_csv, replay_area=self.csi_room, observations=self.csi_observations,
-                              versions=self.csi_versions, demo=self.controller.mode == 'software-demo')
+                              versions=self.csi_versions,
+                              position_verifier=self.csi_position_verifier if verify_position else None,
+                              runtime_rollback=runtime_rollback,
+                              demo=self.controller.mode == 'software-demo')
 
     def advise_care_incident(self, incident_id):
         incident = self.care.get_incident(incident_id)
@@ -738,7 +871,7 @@ class DemoApp:
                 raise ValueError('operator proposal requires text and optional local_only')
             catalog = self.controller.catalog
             reply = self.operator_proposal(body['text'], owner, local_only=body.get('local_only', False))
-            if reply.get('status') == 'awaiting_confirmation' and self.controller.catalog is not catalog:
+            if reply.get('status') in ('awaiting_confirmation', 'batch_review') and self.controller.catalog is not catalog:
                 if reply.get('schedule_id'):
                     self.scheduler.cancel(reply['schedule_id'])
                 return self.clarify('catalog_changed', '设备目录刚刚更新，请重新生成操作。')
@@ -755,6 +888,14 @@ class DemoApp:
             return self.apply_demo_preset(body)
         if method == 'POST' and path == '/api/v1/confirm':
             return self.confirm(body, owner=owner)
+        batch = re.fullmatch(r'/api/v1/batches/([0-9a-f]{32})/(\d{1,2})(/confirm)?', path)
+        if method == 'POST' and batch:
+            index = int(batch[2])
+            if batch[3]:
+                return self.confirm_batch(batch[1], index, body, owner)
+            if body:
+                raise ValueError('batch selection does not accept action overrides')
+            return self.open_batch(batch[1], index, owner)
         receipt = re.fullmatch(r'/api/v1/receipts/([^/]+)', path)
         if method == 'GET' and receipt:
             request_id = receipt.group(1)
@@ -794,7 +935,7 @@ class DemoApp:
                 raise KeyError(path)
             return result
         if method == 'GET' and path == '/api/v1/sensing':
-            return self.sensing_report()
+            return self.sensing_report(verify_position=True)
         raise KeyError(path)
 
     def background(self, stop):
@@ -805,7 +946,16 @@ class DemoApp:
             except Exception as exc:
                 LOG.error('Background task failed: %s', type(exc).__name__)
 
+    def background_sensing(self, stop):
+        while not stop.wait(0.5):
+            try:
+                self.sensing_report(verify_position=True, runtime_rollback=True)
+            except (OSError, ValueError, sqlite3.Error) as exc:
+                LOG.warning('CSI position monitoring failed: %s', type(exc).__name__)
+
     def background_state_rules(self, stop):
+        if self.ha_registry is not None:
+            return
         self.scheduler.reset_observation_baselines()
         while not stop.wait(0.5):
             try:
@@ -844,6 +994,14 @@ class DemoApp:
         adapter.publish_catalog(catalog, snapshot['revision'])
 
     def background_registry(self, stop):
+        def observe(previous, current):
+            observed_at = self.ha_registry.update_time(current)
+            try:
+                self.scheduler.observe_transition(previous, {**current, 'observed_at': observed_at})
+            except (OSError, ValueError, sqlite3.Error) as exc:
+                LOG.warning('State rule event failed: %s', type(exc).__name__)
+
+        self.ha_registry.on_state_change = observe
         self.ha_registry.run(stop, self.refresh_home_catalog,
                              lambda error: LOG.warning('Home Assistant registry unavailable: %s', error))
 
@@ -971,7 +1129,14 @@ def main():
     parser.add_argument('--csi-room', help='Room ID for replay without a capture manifest')
     parser.add_argument('--csi-observations', type=Path, help='Local CSI observation JSON file or directory')
     parser.add_argument('--csi-versions', type=Path, help='Local SQLite sensing-model version store')
+    parser.add_argument('--csi-position-sensors', type=Path, help='Local JSON map from CSI room to HA position sensor')
+    parser.add_argument('--csi-auto-rollback', action='store_true',
+                        help='Rollback an approved sensing model after three verified position conflicts')
     args = parser.parse_args()
+    try:
+        csi_position_sensors = load(args.csi_position_sensors) if args.csi_position_sensors else None
+    except (OSError, ValueError) as exc:
+        parser.error(f'Unable to read CSI position sensor configuration: {exc}')
     operator_key = os.environ.get('SENSEHOME_OPERATOR_KEY')
     tool_key = os.environ.get('SENSEHOME_TOOL_KEY')
     if args.ha_url:
@@ -1008,7 +1173,8 @@ def main():
         print('Local operator key: ' + operator_key, flush=True)
     app = DemoApp(args.home, operator_key, tool_key or secrets.token_urlsafe(24), workflow=workflow,
                   ha_url=args.ha_url, ha_token=os.environ.get('SENSEHOME_HA_TOKEN'), csi_csv=args.csi_csv,
-                  csi_room=args.csi_room, csi_observations=args.csi_observations, csi_versions=args.csi_versions)
+                  csi_room=args.csi_room, csi_observations=args.csi_observations, csi_versions=args.csi_versions,
+                  csi_position_sensors=csi_position_sensors, csi_auto_rollback=args.csi_auto_rollback)
     stop = threading.Event()
     with ThreadingHTTPServer((args.bind, args.port), DemoHandler) as server:
         server.app = app
@@ -1020,6 +1186,8 @@ def main():
             workers.append(threading.Thread(target=app.background_registry, args=(stop,), daemon=True))
         if app.care_monitor is not None:
             workers.append(threading.Thread(target=app.background_care, args=(stop,), daemon=True))
+        if app.csi_auto_rollback:
+            workers.append(threading.Thread(target=app.background_sensing, args=(stop,), daemon=True))
         for worker in workers:
             worker.start()
         print(f'SenseHome demo: http://{args.bind}:{server.server_port}/', flush=True)

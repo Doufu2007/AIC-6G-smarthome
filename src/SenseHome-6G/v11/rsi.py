@@ -219,6 +219,36 @@ class ModelRegistry:
             self._record(db, area, 'rollback', active['prior'], revision,
                          {'operator': operator, 'reason': reason, 'rolled_back': active['version']})
 
+    def record_runtime_check(self, area, version, observation_id, result):
+        """Retire an approved candidate after three consecutive verified conflicts."""
+        _approval(observation_id, 'observation')
+        if result not in ('conflict', 'corroborated'):
+            raise ValueError('Runtime checks require an independent position result')
+        with self._db(write=True) as db:
+            active = self._active(db, area)
+            if active is None or active['version'] != version or active['prior'] is None:
+                return False
+            latest = db.execute(
+                '''SELECT detail FROM sensing_events WHERE area=? AND operation='runtime_position_check'
+                   AND revision=? ORDER BY id DESC LIMIT 1''',
+                (area, active['revision']),
+            ).fetchone()
+            previous = json.loads(latest['detail']) if latest else {}
+            if observation_id <= previous.get('observation_id', ''):
+                return False
+            streak = previous.get('conflict_streak', 0) + 1 if result == 'conflict' else 0
+            self._record(db, area, 'runtime_position_check', version, active['revision'],
+                         dict(observation_id=observation_id, status=result, conflict_streak=streak))
+            if streak < 3:
+                return False
+            revision = active['revision'] + 1
+            db.execute('UPDATE sensing_active SET version=?,prior=NULL,revision=? WHERE area=?',
+                       (active['prior'], revision, area))
+            self._record(db, area, 'rollback', active['prior'], revision,
+                         {'operator': 'local-position-monitor', 'reason': 'three_verified_position_conflicts',
+                          'rolled_back': version})
+            return True
+
     def predict(self, area, state, action, csi_status, *, window_seconds=None, expected_version=None):
         with self._db() as db:
             active = self._active(db, area)

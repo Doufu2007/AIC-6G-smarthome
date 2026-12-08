@@ -74,6 +74,14 @@ def _flush_table(doc: Document, rows: list[list[str]]):
     table = doc.add_table(rows=len(rows), cols=cols)
     table.alignment = WD_TABLE_ALIGNMENT.CENTER
     _set_table_borders(table)
+    width_fractions = {2: (0.24, 0.76), 3: (0.22, 0.23, 0.55)}.get(cols)
+    if width_fractions:
+        section = doc.sections[-1]
+        content_width = section.page_width - section.left_margin - section.right_margin
+        widths = [int(content_width * fraction) for fraction in width_fractions]
+        table.autofit = False
+        for column, width in zip(table.columns, widths):
+            column.width = width
     for r_idx, row_cells in enumerate(rows):
         row = table.rows[r_idx]
         tr_pr = row._tr.get_or_add_trPr()
@@ -82,6 +90,8 @@ def _flush_table(doc: Document, rows: list[list[str]]):
             tr_pr.append(OxmlElement('w:tblHeader'))
         for c_idx in range(cols):
             cell = row.cells[c_idx]
+            if width_fractions:
+                cell.width = widths[c_idx]
             val = row_cells[c_idx] if c_idx < len(row_cells) else ''
             p = cell.paragraphs[0]
             p.paragraph_format.space_before = Pt(3)
@@ -161,12 +171,14 @@ def build_docx(source_md: Path = SOURCE_MD, output_path: Path = DEFAULT_OUT) -> 
             _set_run_font(rsub, size=10.5, bold=False, color=TEAL)
         elif stripped.startswith('## '):
             p = doc.add_paragraph()
+            p.paragraph_format.keep_with_next = True
             p.paragraph_format.space_before = Pt(10)
             p.paragraph_format.space_after = Pt(4)
             run = p.add_run(stripped[3:].strip())
             _set_run_font(run, size=13.5, bold=True, color=NAVY)
         elif stripped.startswith('### '):
             p = doc.add_paragraph()
+            p.paragraph_format.keep_with_next = True
             p.paragraph_format.space_before = Pt(7)
             p.paragraph_format.space_after = Pt(3)
             run = p.add_run(stripped[4:].strip())
@@ -189,6 +201,7 @@ def build_docx(source_md: Path = SOURCE_MD, output_path: Path = DEFAULT_OUT) -> 
             _add_rich_runs(p, item_text, size=10.5, base_color=INK)
         else:
             p = doc.add_paragraph()
+            p.paragraph_format.keep_with_next = stripped.endswith('：')
             p.paragraph_format.space_before = Pt(2)
             p.paragraph_format.space_after = Pt(4)
             _add_rich_runs(p, stripped, size=10.5, base_color=INK)

@@ -52,8 +52,21 @@ class WebDemoTests(unittest.TestCase):
         card = self.app.operator_proposal('打开书房阅读灯', 'alice')
         self.assertEqual(card['status'], 'awaiting_confirmation')
         self.assertEqual(card['source'], 'agentarts')
+        self.assertEqual(card['planning_origin'], 'gateway_local_tool')
         self.app.workflow = lambda text, context: card
         self.assertEqual(self.app.operator_proposal('打开客厅顶灯', 'alice')['code'], 'model_unavailable')
+
+    def test_agentarts_transport_does_not_claim_locally_resolved_plan(self):
+        self.app.workflow = Mock(return_value={'status': 'clarification'})
+        self.app.workflow.last_trace = {'status': 'ok', 'http_status': 200, 'transport': 'https_response'}
+        card = self.app.operator_proposal('阳台上还有灯亮着吗', 'alice')
+        self.app.workflow.assert_called_once()
+        self.assertEqual(card['status'], 'read_only_report')
+        self.assertEqual(card['planning_origin'], 'local_intent')
+        self.assertEqual(card['trace']['agentarts_runtime']['http_status'], 200)
+        clarification = self.app.operator_proposal('能帮我安排一下吗', 'alice')
+        self.assertEqual(clarification['planning_origin'], 'agentarts_gateway')
+        self.assertEqual(clarification['trace']['agentarts_runtime']['http_status'], 200)
 
     def test_workflow_runtime_payload_and_response(self):
         import json

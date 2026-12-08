@@ -92,7 +92,8 @@ class RegistryTests(unittest.TestCase):
             def get_state(self, entity):
                 return FAN_STATE
 
-        with TemporaryDirectory() as home, patch('web_demo.HAClient', REST):
+        with TemporaryDirectory() as home, patch('web_demo.HAClient', REST), patch.object(
+                HomeAssistantRegistry, 'require_dependency'):
             config = Path(home) / 'ha_registry.json'
             config.write_text('{"control_entities": ["fan.hall"]}', encoding='utf8')
             app = DemoApp(home, 'operator-secret', 'tool-secret',

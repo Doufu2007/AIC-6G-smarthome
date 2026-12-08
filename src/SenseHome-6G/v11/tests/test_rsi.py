@@ -50,6 +50,21 @@ class ModelRegistryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'eligible'):
             self.registry.promote('study', 'candidate2', operator='reviewer')
 
+    def test_runtime_rollback_requires_distinct_consecutive_verified_conflicts(self):
+        self.assertTrue(self.evaluate('candidate')['eligible'])
+        self.registry.promote('study', 'candidate', operator='reviewer')
+        self.assertFalse(self.registry.record_runtime_check('study', 'candidate', '01', 'conflict'))
+        self.assertFalse(self.registry.record_runtime_check('study', 'candidate', '01', 'conflict'))
+        self.assertFalse(self.registry.record_runtime_check('study', 'candidate', '02', 'corroborated'))
+        self.assertFalse(self.registry.record_runtime_check('study', 'candidate', '03', 'conflict'))
+        restarted = ModelRegistry(self.path)
+        self.assertFalse(restarted.record_runtime_check('study', 'candidate', '04', 'conflict'))
+        self.assertTrue(restarted.record_runtime_check('study', 'candidate', '05', 'conflict'))
+        summary = restarted.report()['areas']['study']
+        self.assertEqual(summary['active_version'], 'baseline')
+        self.assertEqual(summary['history'][-1]['operation'], 'rollback')
+        self.assertFalse(restarted.record_runtime_check('study', 'candidate', '06', 'conflict'))
+
     def test_rejects_same_batch_across_splits_and_safety_regression(self):
         fixed = [trial('different-sample', 'motion', 'open', batch='train1')]
         with self.assertRaisesRegex(ValueError, 'batch'):

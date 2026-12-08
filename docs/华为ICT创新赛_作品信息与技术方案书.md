@@ -67,17 +67,21 @@ flowchart LR
 
 ## 五、实证验证数据与诚实边界
 
-下表记录 2026-12-08 合并后的一次本地全量验收。
+下表记录 2026-12-09（北京时间）的本地全量验收。
 
 | 验证项 | 实测结果 | 复现命令与真实范围声明 |
 | :--- | :---: | :--- |
-| **v11 本地测试** | **288 / 288 通过** | 在 `src/SenseHome-6G/v11` 目录运行 `python -X utf8 -B -m unittest discover -s tests -q` |
-| **部署与评测资产测试** | **15 / 15 通过** | 仓库根目录运行 `python -X utf8 -B scripts/verify_all.py`（含网关与 AgentArts 探针、评测、消融及取证脚本测试） |
-| **50 条冻结功能回归** | **50 / 50（100.0%）** | `python -X utf8 -B agentarts_assets/run_eval.py`（本地 `DemoApp` 软件模拟器） |
+| **v11 本地测试** | **344 / 344 通过** | 在 `src/SenseHome-6G/v11` 目录运行 `python -X utf8 -B -m unittest discover -s tests -q` |
+| **部署与评测资产测试** | **19 / 19 通过** | 仓库根目录运行 `python -X utf8 -B scripts/verify_all.py`（含网关与 AgentArts 探针、评测、消融及取证脚本测试） |
+| **50 条冻结功能回归** | **50 / 50 通过** | `python -X utf8 -B agentarts_assets/run_eval.py`（本地 `DemoApp` 软件模拟器） |
 | **真实代码路径消融对照** | **v11.0 `20/50` → v11.1 `50/50`（`+30` 例）** | `python -X utf8 -B agentarts_assets/run_ablation.py`（两条路径均由仓库代码在本地软件模拟器中执行） |
 | **6 大场景自动化取证** | **6 / 6 PASS** | `python -X utf8 -B agentarts_assets/capture_evidence.py`（支持 `--base-url` 真云端取证） |
+| **家庭指令开发集** | **30 / 30 符合预期** | 一键验收的 `household_development_cases` 步骤检查本地提案、澄清、只读查询和自动化意图 |
+| **开发集的即时提案** | **14 / 14 通过，错误模拟派发 0 次** | 同一步骤在隔离软件模拟器检查确认、状态读回和幂等重放 |
 
-冻结回归、消融与六场景取证均来自本地软件模拟器。AgentArts/MaaS 的真实在线调用和 Home Assistant 实体设备控制待实录。华为云联调见[《华为云真实联调操作指南》](华为云真实联调操作指南.md)。
+冻结回归、消融、六场景取证和家庭指令开发集均在本地软件模拟器运行。家庭口语泛化效果待独立盲测。已有 Home Assistant 2026.11.3 的隔离虚拟灯证据，AgentArts/MaaS 在线调用、家庭实体设备和 IoTDA 台架、CSI 实采及 RSI 多轮现场验证待取证。[现场联调与验收入口](verification/site-readiness.md) · [华为云真实联调操作指南](华为云真实联调操作指南.md)
+
+CSI 软件链路支持串口观测与 CSV 回放，按房间和时效取观测。已批准的 RSI 模型可根据动作窗口给出窗帘状态预测，并与独立位置传感器读数核对。现场验收需要记录原始帧、动作时间与独立位置，再按批次划分训练和留出数据。[CSI 与 RSI 试验说明](../src/SenseHome-6G/v11/SENSING_TRIAL.md)
 
 ---
 

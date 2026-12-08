@@ -79,7 +79,7 @@ def main() -> int:
             ], ROOT),
             ('household_development_cases', [
                 py, '-X', 'utf8', '-B', 'src/SenseHome-6G/v11/evaluate_household.py',
-                '--output', str(Path(tmp_ev) / 'household-development.json'), '--require-all',
+                '--output', str(Path(tmp_ev) / 'household-development.json'), '--require-all', '--confirm-simulated',
             ], ROOT),
         ]
 

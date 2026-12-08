@@ -107,6 +107,13 @@ def parse_local_intent(text):
         return dict(kind='control', exclude=[{'area': match[1]}],
                     steps=[_step(_selection(area=area, capability='light', quantity='all'), 'off') for area in areas],
                     condition={'state': 'on'})
+    match = re.fullmatch(
+        r'(?:请)?(?:帮我)?(?:把|将)?全屋(?:里|的)?(?:所有|全部)?(?:的)?灯(?:光)?(?:一起|都)?(?:关闭|关掉|关上|关)'
+        r'(?:[,，](.+?)(?:别动|保持原样))?', value,
+    )
+    if match:
+        return dict(kind='control', steps=[_step(_selection(capability='light', quantity='all'), 'off')],
+                    exclude=[{'area': match[1]}] if match[1] else [])
     return None
 
 
@@ -192,7 +199,7 @@ def _make_action(device, step, state):
     return {'entity_id': device['entity_id'], 'service': service, 'data': data}
 
 
-def resolve_intent(intent, inventory, controller, *, references=None, scoped=False):
+def resolve_intent(intent, inventory, controller, *, references=None, scoped=False, allow_batches=False):
     if not isinstance(intent, dict) or set(intent) - {
             'schema_version', 'kind', 'steps', 'exclude', 'condition', 'trigger', 'reason'}:
         raise IntentError('意图字段不符合协议。')
@@ -248,7 +255,7 @@ def resolve_intent(intent, inventory, controller, *, references=None, scoped=Fal
                 skipped[eid] = dict(entity_id=eid, reason='即时条件未满足')
                 continue
             actions.append(_make_action(device, step, state))
-    if len(actions) > 8:
+    if len(actions) > 8 and not allow_batches:
         target_ids = {action['entity_id'] for action in actions}
         targets = [{'name': d['name'], 'room': d['room']} for d in devices if d['entity_id'] in target_ids]
         raise IntentError('目标超过 8 台。请按下列范围分批，每批重新确认。',

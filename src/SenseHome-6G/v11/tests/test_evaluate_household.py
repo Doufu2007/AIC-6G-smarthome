@@ -1,0 +1,100 @@
+import contextlib
+import io
+import json
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+from agentarts import AgentArtsWorkflow
+from evaluate_household import evaluate, main, read_cases
+
+
+KITCHEN_ON = dict(entity_id='light.kitchen', service='light.turn_on', data={})
+
+
+def case(case_id, text, status, **expected):
+    return dict(id=case_id, category='test', text=text, status=status, **expected)
+
+
+def household_response(request, timeout, **kwargs):
+    inputs = json.loads(request.data)['inputs']
+    if inputs['query'] == '打开厨房的灯':
+        candidate = json.loads(inputs['home_context'])['candidates'][0]
+        intent = dict(schema_version=1, kind='control', steps=[
+            {'select': {'ref': candidate['ref']}, 'operation': 'on'},
+        ])
+    else:
+        intent = dict(schema_version=1, kind='clarify')
+    return 200, {}, 'OK', json.dumps({'proposal': intent}).encode()
+
+
+class HouseholdEvaluationTests(unittest.TestCase):
+    def test_transport_success_does_not_turn_local_decisions_into_model_decisions(self):
+        workflow = AgentArtsWorkflow('https://example.invalid/run', 'test', mode='household')
+        cases = [
+            case('control', '打开厨房的灯', 'awaiting_confirmation', actions=[KITCHEN_ON]),
+            case('schedule', '五分钟后关掉厨房的灯', 'awaiting_confirmation', actions=[
+                dict(entity_id='light.kitchen', service='light.turn_off', data={}),
+            ]),
+            case('query', '查看客厅温度', 'read_only_report', observations=['sensor.living_temperature']),
+        ]
+        with patch('agentarts.request_response', side_effect=household_response):
+            report = evaluate(cases, workflow)
+        self.assertEqual(report['correct'], 3)
+        self.assertEqual(report.get('agentarts_runtime_attempts'), 2)
+        self.assertEqual(report['agentarts_https_successes'], 2)
+        self.assertEqual(report['verified_model_planning'], {'cases': 1, 'correct': 1})
+        self.assertEqual(report['by_planning_origin']['local_intent']['cases'], 1)
+        self.assertEqual(report['by_planning_origin']['local']['cases'], 1)
+        self.assertFalse(report['rows'][1]['agentarts_runtime_attempted'])
+        self.assertTrue(report['rows'][2]['agentarts_runtime_attempted'])
+
+    def test_household_mode_uses_home_runtime_with_simulated_inputs(self):
+        cases = [case('control', '打开厨房的灯', 'awaiting_confirmation', actions=[KITCHEN_ON])]
+        with TemporaryDirectory() as work:
+            path = Path(work) / 'cases.jsonl'
+            out = Path(work) / 'report.json'
+            path.write_text(json.dumps(cases[0]), encoding='utf-8')
+            env = {'AGENTARTS_HOME_WORKFLOW_URL': 'https://example.invalid/run',
+                   'AGENTARTS_HOME_RUNTIME_KEY': 'test'}
+            with (patch.dict(os.environ, env, clear=True),
+                  patch('agentarts.request_response', side_effect=household_response),
+                  contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO())):
+                try:
+                    status = main(['--with-agentarts', '--agentarts-mode', 'household', '--cases', str(path),
+                                   '--output', str(out), '--require-all'])
+                except SystemExit as error:
+                    status = error.code
+            self.assertEqual(status, 0)
+            report = json.loads(out.read_text(encoding='utf-8'))
+            self.assertEqual(report['agentarts']['workflow_mode'], 'household')
+            self.assertEqual(report['agentarts']['agentarts_https_successes'], 1)
+
+    def test_batch_case_scores_each_target_and_batch_size_without_dispatch(self):
+        catalog = [dict(entity_id=f'light.custom_{index}', name=f'灯{index}', room='试验房',
+                        kind='light', aliases=[], available=True) for index in range(10)]
+        actions = [dict(entity_id=device['entity_id'], service='light.turn_off', data={}) for device in catalog]
+        catalog.extend(dict(entity_id=f'light.{key}', name=f'保留灯{key}', room='保留区',
+                            kind='light', aliases=[], available=True)
+                       for key in ['patio', 'bedroom', 'kitchen', 'bathroom', 'entry'])
+        states = {device['entity_id']: dict(state='on', attributes={}, last_updated='initial') for device in catalog}
+        batch = case('batch', '全屋的灯一起关闭，保留区别动', 'batch_review', actions=actions, batch_sizes=[8, 2],
+                     fixture_catalog=catalog, fixture_states=states)
+        with TemporaryDirectory() as work:
+            path = Path(work) / 'cases.jsonl'
+            path.write_text(json.dumps(batch), encoding='utf-8')
+            try:
+                cases, _ = read_cases(path)
+            except ValueError:
+                self.fail('the corpus should accept a valid batch_review case')
+        report = evaluate(cases, confirm_simulated=True)
+        self.assertEqual(report['correct'], 1)
+        self.assertEqual(report['rows'][0]['batch_sizes'], [8, 2])
+        self.assertEqual(report['service_calls'], 0)
+        self.assertEqual(report['confirmations'], 0)
+
+
+if __name__ == '__main__':
+    unittest.main()

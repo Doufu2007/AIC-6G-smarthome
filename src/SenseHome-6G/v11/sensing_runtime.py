@@ -1,16 +1,105 @@
 """Room-scoped, read-only CSI observations for the web and MCP interfaces."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
 import math
 from pathlib import Path
+import re
 import sqlite3
+import threading
+import time
 
+from platform_execution import HAError
 from rsi import ModelRegistry
 from sensing import observe_csi, run_demo
 
 
 MAX_OBSERVATION_AGE_SECONDS = 30
+POSITION_READ_BUDGET_SECONDS = 0.5
+POSITION_WINDOW_GRACE_SECONDS = 2
+MIN_POSITION_CONFIDENCE = 0.8
+POSITION_STATES = ('open', 'closed', 'partial')
+
+
+class PositionVerifier:
+    """Read a distinct physical position sensor once per room and observation."""
+
+    def __init__(self, sensors, read_state):
+        if not isinstance(sensors, dict) or not sensors or not all(
+                isinstance(area, str) and 0 < len(area.strip()) <= 160 and area == area.strip()
+                and isinstance(entity, str) and re.fullmatch(r'sensor\.[a-z0-9_]+', entity)
+                for area, entity in sensors.items()):
+            raise ValueError('Position sensors must map CSI room IDs to HA sensor entity IDs')
+        if len(set(sensors.values())) != len(sensors):
+            raise ValueError('Use a distinct position sensor for each CSI room')
+        self._sensors = dict(sensors)
+        self._read_state = read_state
+        self._cache = {}
+        self._lock = threading.Lock()
+
+    @staticmethod
+    def _read_position(state, sensor, not_before, not_after):
+        if not isinstance(state, dict) or state.get('entity_id') != sensor:
+            return None
+        attributes = state.get('attributes')
+        if not isinstance(attributes, dict) or attributes.get('unit_of_measurement') != '%':
+            return None
+        reported = _utc(state.get('last_reported') or state.get('last_updated'))
+        if reported is None or not not_before <= reported <= not_after:
+            return None
+        try:
+            position = float(state['state'])
+        except (TypeError, ValueError, KeyError, OverflowError):
+            return None
+        if not isinstance(state['state'], (str, float, int)) or isinstance(state['state'], bool) or not 0 <= position <= 100:
+            return None
+        measured = 'closed' if position == 0 else 'open' if position == 100 else 'partial'
+        return {'reference_state': measured, 'position_pct': position, 'reference_observed_at': reported.isoformat()}
+
+    def verify(self, prediction, *, now=None, deadline=None):
+        area = prediction.get('area_id')
+        if prediction.get('source') != 'live' or area not in self._sensors:
+            return None
+        sensor = self._sensors[area]
+        observed_at = _utc(prediction.get('observed_at'))
+        started = now or datetime.now(timezone.utc)
+        if observed_at is None or not 0 <= (started - observed_at).total_seconds() <= MAX_OBSERVATION_AGE_SECONDS:
+            return None
+        missing = {'status': 'reference_unavailable', 'source': 'home_assistant_position_sensor'}
+        window_end = observed_at + timedelta(seconds=POSITION_WINDOW_GRACE_SECONDS)
+        if not self._lock.acquire(blocking=False):
+            return dict(missing, status='reference_busy')
+        try:
+            cached = self._cache.get(area)
+            if cached is not None and cached[0] > observed_at:
+                return missing
+            if (cached is None or cached[0] != observed_at
+                    or (cached[1] is None and cached[2] < window_end)):
+                timeout = POSITION_READ_BUDGET_SECONDS
+                if deadline is not None:
+                    timeout = min(timeout, deadline - time.monotonic())
+                if timeout <= 0:
+                    return dict(missing, status='reference_budget_exhausted')
+                try:
+                    state = self._read_state(sensor, timeout)
+                    latest = min(now or datetime.now(timezone.utc), window_end)
+                    reference = self._read_position(state, sensor, observed_at, latest)
+                except (HAError, OSError, ValueError):
+                    reference = None
+                self._cache[area] = observed_at, reference, started
+            else:
+                reference = cached[1]
+        finally:
+            self._lock.release()
+        if reference is None:
+            return missing
+        prediction_state = prediction.get('predicted_state')
+        confidence = prediction.get('confidence')
+        agrees = prediction_state == reference['reference_state'] if prediction_state in POSITION_STATES else None
+        status = 'reference_only'
+        if agrees is not None and type(confidence) in (int, float) and MIN_POSITION_CONFIDENCE <= confidence <= 1:
+            status = 'corroborated' if agrees else 'conflict'
+        return {**reference, 'status': status, 'prediction_agrees': agrees, 'source': missing['source']}
 
 
 def _utc(value):
@@ -91,9 +180,10 @@ def _post_action_context(observation):
     return context if abs(elapsed - window) <= 0.05 else None
 
 
-def sensing_report(*, replay=None, replay_area=None, observations=None, versions=None, demo=False):
+def sensing_report(*, replay=None, replay_area=None, observations=None, versions=None, position_verifier=None,
+                   runtime_rollback=False, demo=False):
     """Read configured local CSI inputs, or show the isolated synthetic fixture."""
-    if demo and replay is None and observations is None and versions is None:
+    if demo and replay is None and observations is None and versions is None and position_verifier is None:
         return run_demo()
     report = {
         'mode': 'software_replay' if demo else 'local_sensing',
@@ -118,6 +208,7 @@ def sensing_report(*, replay=None, replay_area=None, observations=None, versions
             registry = ModelRegistry(versions, readonly=True)
             report['rsi'] = registry.report()
             predictions = []
+            deadline = time.monotonic() + POSITION_READ_BUDGET_SECONDS
             for area in sorted(areas):
                 observation = select_observation(report, area, now=now)
                 context = _post_action_context(observation) if observation['status'] in ('motion', 'quiet') else None
@@ -127,9 +218,20 @@ def sensing_report(*, replay=None, replay_area=None, observations=None, versions
                                                   observation['status'], window_seconds=context['window_seconds'],
                                                   expected_version=area_model['active_version'])
                     if prediction is not None:
-                        predictions.append(dict(prediction, source='live', area_id=area,
-                                                observed_at=observation['observed_at'],
-                                                scope='post_action_state_inference'))
+                        measurement = dict(prediction, source='live', area_id=area,
+                                           observed_at=observation['observed_at'],
+                                           scope='post_action_state_inference')
+                        if position_verifier is not None:
+                            reference = position_verifier.verify(measurement, deadline=deadline)
+                            if reference is not None:
+                                measurement['position_verification'] = reference
+                                if runtime_rollback and reference['status'] in ('corroborated', 'conflict'):
+                                    observation_id = _utc(observation['observed_at']).isoformat(timespec='microseconds')
+                                    if ModelRegistry(versions).record_runtime_check(
+                                            area, area_model['active_version'], observation_id, reference['status']):
+                                        measurement['runtime_rollback'] = True
+                                        report['rsi'] = registry.report()
+                        predictions.append(measurement)
             report['wm']['predictions'] = predictions
         except (ValueError, OSError, sqlite3.Error):
             report['rsi']['status'] = 'unavailable'

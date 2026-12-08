@@ -165,6 +165,8 @@ class LightScheduler:
         with self._db() as db:
             db.execute("UPDATE light_schedules SET status='expired' WHERE status='awaiting_confirmation' AND expires_at<=?",
                        (now,))
+            db.execute("UPDATE light_schedules SET status='expired' WHERE status='armed' AND rule_expires_at<=?",
+                       (now,))
             ids = db.execute("""SELECT schedule_id FROM light_schedules WHERE status='running'
                              OR (status='scheduled' AND execute_at<=?) ORDER BY execute_at""", (now,)).fetchall()
         finished = []
@@ -201,7 +203,22 @@ class LightScheduler:
         with self._db() as db:
             db.execute("UPDATE light_schedules SET last_signal=NULL,last_token=NULL WHERE status='armed'")
 
-    def _observe_rule(self, task, observation):
+    def observe_transition(self, previous, observation):
+        """Accept a new edge from the synchronized HA stream, without replaying a snapshot."""
+        entity = observation.get('entity_id')
+        old_signal = previous.get('state')
+        if (not isinstance(entity, str) or previous.get('entity_id') != entity
+                or old_signal not in ('on', 'off', 'open', 'closed')):
+            return
+        with self._db() as db:
+            armed = [self._get(db, row['schedule_id']) for row in db.execute(
+                "SELECT schedule_id FROM light_schedules WHERE status='armed'"
+            ).fetchall()]
+        for task in armed:
+            if task['trigger']['entity_id'] == entity:
+                self._observe_rule(task, observation, previous_signal=old_signal)
+
+    def _observe_rule(self, task, observation, *, previous_signal=None):
         signal = observation.get('state')
         token = observation.get('last_updated')
         observed_at = observation.get('observed_at')
@@ -218,8 +235,12 @@ class LightScheduler:
             if row['rule_expires_at'] <= self.now():
                 db.execute("UPDATE light_schedules SET status='expired' WHERE schedule_id=?", (task['schedule_id'],))
                 return
-            changed = (signal is not None and row['last_signal'] is not None and
-                       token != row['last_token'] and signal != row['last_signal'])
+            baseline = previous_signal if previous_signal is not None else row['last_signal']
+            if previous_signal is not None and (
+                    signal is None or observed_at < row['rule_expires_at'] - self.max_delay_seconds):
+                return
+            changed = (signal is not None and baseline is not None and token != row['last_token']
+                       and signal != baseline)
             if changed and signal == task['trigger']['target_state']:
                 request_id = 'schedule-' + task['schedule_id'] + '-' + digest(token)[:16]
                 db.execute("UPDATE light_schedules SET status='scheduled',execute_at=?,last_signal=?,last_token=?,"

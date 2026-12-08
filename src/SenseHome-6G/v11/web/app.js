@@ -30,6 +30,7 @@ let confirming = false;
 const careAdvisories = new Map();
 
 const statuses = {
+  batch_review: '待分批确认',
   awaiting_confirmation: '待人工确认',
   read_only_report: '只读核查完成（无需执行）',
   clarification: '待补充信息 / 已拦截',
@@ -279,7 +280,13 @@ function renderReply(reply) {
 
   const meta = node('div', '', 'proposal-meta');
   meta.append(tag(reply.status));
-  const origin = originLabel(reply.source || reply.planner || reply.mode);
+  const planningOrigins = {
+    local_intent: '本地意图解析',
+    agentarts_intent: 'AgentArts 意图 · 本地校验',
+    agentarts_gateway: 'AgentArts 候选 · 本地校验',
+    gateway_local_tool: 'AgentArts 调用本地规划工具',
+  };
+  const origin = planningOrigins[reply.planning_origin] || originLabel(reply.source || reply.planner || reply.mode);
   if (origin) meta.append(node('span', origin, 'tag info'));
   if (reply.duplicate) meta.append(node('span', '幂等命中原回执 · 零重复派发', 'tag good'));
   for (const ruleId of (reply.rule_refs || reply.checklist?.rule_refs || [])) {
@@ -297,6 +304,13 @@ function renderReply(reply) {
   for (const [index, batch] of (reply.batches || []).entries()) {
     const labels = batch.map((device) => `${device.room} · ${device.name}`);
     output.append(node('p', `第 ${index + 1} 批　${labels.join('、')}`, 'detail'));
+  }
+  if (reply.batch_id && (reply.status === 'batch_review' || reply.next_batch_index != null)) {
+    const index = reply.next_batch_index ?? 0;
+    const next = button(`查看第 ${index + 1} 批检查单`, () => busy(next, 'command-feedback', async () => {
+      renderReply(await api(`/batches/${reply.batch_id}/${index}`, {}));
+    }));
+    output.append(next);
   }
 
   const checklist = reply.checklist || reply.metadata?.checklist;
@@ -388,12 +402,19 @@ async function confirmCurrent() {
         request_id: card.requestId,
         confirmed: true,
       };
-      reply = await api('/confirm', payload);
-      lastConfirmedPayload = payload;
+      reply = await api(card.batch_id ? `/batches/${card.batch_id}/${card.batch_index}/confirm` : '/confirm', payload);
+      lastConfirmedPayload = card.batch_id ? null : payload;
     }
     if (proposal === card) {
       renderReply(reply);
-      descriptions('command-feedback', reply.duplicate ? '已返回原 SQLite 回执，未重复派发。' : '执行完成并通过独立读回核验。');
+      let feedback = reply.reason || '请核对回执状态。';
+      if (reply.duplicate) feedback = '已返回原 SQLite 回执，未重复派发。';
+      else if (card.schedule_id && ['armed', 'scheduled'].includes(reply.status)) feedback = '任务已授权，等待触发。';
+      else if (reply.status === 'succeeded') {
+        feedback = card.batch_id ? `已完成 ${reply.batches_completed}/${reply.total_batches} 批。`
+          : '执行完成并通过独立读回核验。';
+      }
+      descriptions('command-feedback', feedback);
     }
     await loadDevices();
     if (card.schedule_id) await loadSchedules();
@@ -682,6 +703,20 @@ async function loadSensing() {
     if (typeof prediction.confidence === 'number') {
       const source = originLabel(prediction.source || 'synthetic_fixture');
       article.append(node('p', `${source} · 状态模型样本频率 ${Math.round(prediction.confidence * 100)}%`, 'detail'));
+    }
+    const verification = prediction.position_verification;
+    if (verification) {
+      const labels = {
+        conflict: 'CSI 推断与独立位置读回冲突',
+        corroborated: '独立位置读回支持 CSI 推断',
+        reference_only: 'CSI 置信不足，仅显示独立位置',
+        reference_unavailable: '未获得同一动作窗口的独立位置',
+        reference_busy: '独立位置正在复核',
+        reference_budget_exhausted: '本次复核时间预算已用完',
+      };
+      article.append(node('p', [labels[verification.status], typeof verification.position_pct === 'number'
+        && ('位置 ' + verification.position_pct + '%'), displayTime(verification.reference_observed_at)]
+        .filter(Boolean).join(' · '), 'detail'));
     }
     wm.append(article);
   }

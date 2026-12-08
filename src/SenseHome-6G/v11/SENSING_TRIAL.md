@@ -65,7 +65,32 @@ python -X utf8 -B web_demo.py --csi-observations C:\captures\live
 python -X utf8 -B stream_csi.py --port COM7 --area 书房 --output C:\captures\live\study.json --window-seconds 2 --once --initial-state open --action close
 ```
 
-需要自动对时时，可让本地采集器将同一时间基准的动作开始信号接入窗口采集。字段为 `initial_state`、`action`、`started_at`（带时区）和 `window_seconds`。窗结束时间由摘要的 `observed_at` 提供，输入窗口需与当前版本的训练窗相符。独立位置读数保留在试验标签或现场复核。
+支持上报 `opening` 或 `closing` 的 HA 窗帘可以自动对时。先在本地设置 `SENSEHOME_HA_TOKEN`，将命令中的串口、HA 地址、实体和窗长换成现场值。`--once` 在写入首个窗口后退出，可去掉以持续监听。
+
+```powershell
+python -m pip install pyserial "websockets>=15,<17"
+python -X utf8 -B stream_csi.py --port COM7 --area 书房 --output C:\captures\live\study.json --window-seconds 2 --ha-url http://127.0.0.1:8123 --cover-entity cover.study_curtain --once
+```
+
+采集器清除旧串口缓冲，按 HA 动作开始时间对齐，摘要记录实际采集延迟。两台主机应保持时间同步。超过 250 毫秒或窗长十分之一的事件会跳过，以两者中较短的限制为准。窗结束时间由 `observed_at` 提供，窗长需与当前版本的训练窗相符。若设备只上报最终开合状态，可使用人工标记命令。
+
+### 用独立位置传感器复核实时推断
+
+将编码器、行程传感器或其网关以独立 HA `sensor.*` 实体接入，状态为 0 至 100 的百分比，单位为 `%`。0 表示完全关闭，100 表示完全打开，中间数值表示部分开合。校准实际终点。传感器须更新窗结束后两秒内的实测位置，即使位置数值没变也需要上报。复核优先读取 HA `last_reported`，兼容旧版的 `last_updated`。用位置编码器直接测量窗帘行程，保持位置读数来源独立于窗帘控制服务的目标值。
+
+将放在本地的 `C:\captures\position-sensors.json` 写成 JSON 映射，房间名和 CSI 摘要中的 `area_id` 一致。
+
+```json
+{"书房":"sensor.study_curtain_encoder"}
+```
+
+```powershell
+python -X utf8 -B web_demo.py --ha-url http://127.0.0.1:8123 --csi-observations C:\captures\live --csi-versions C:\captures\models.sqlite --csi-position-sensors C:\captures\position-sensors.json
+```
+
+从操作员网页打开感知页刷新。对新鲜同房间动作窗，网页通过 HA GET 查证，每次页面请求的附加查询总预算为 0.5 秒。有合格读数后，同一动作窗复用该读数。位置尚未上报时可在时间窗内重试。模型样本频率至少为 80% 时，页面分别显示「独立位置读回支持 CSI 推断」或「CSI 推断与独立位置读回冲突」。置信不足时显示独立参考位置。位置过期、异常或缺测时显示相应状态。查证结果仅用于感知页和模型版本审计。
+
+现场核对独立位置读回后，可在 `web_demo.py` 启动命令末尾追加 `--csi-auto-rollback`。后台每 0.5 秒检查一次最新窗口。已批准候选版本连续三次出现有独立读数佐证的高置信冲突时，回到上一批准版本并写入审计记录。同一窗口只计一次。该功能仅切换推断模型版本。
 
 ## 随机分批和主动查证复评
 

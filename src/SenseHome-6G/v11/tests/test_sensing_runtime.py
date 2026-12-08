@@ -3,8 +3,9 @@ from pathlib import Path
 import json
 import tempfile
 import unittest
+from unittest.mock import patch
 
-from sensing_runtime import sensing_report, select_observation
+from sensing_runtime import PositionVerifier, sensing_report, select_observation
 from test_sensing import sample
 from test_rsi import trial
 from rsi import ModelRegistry
@@ -73,5 +74,98 @@ class SensingRuntimeTests(unittest.TestCase):
         report = app.sensing_report()
         self.assertEqual(report['wm']['predictions'][0]['model_version'], 'candidate')
         self.assertEqual(report['wm']['predictions'][0]['predicted_state'], 'closed')
+        with patch('web_demo.HAClient') as mocked:
+            client = mocked.return_value
+            client.get_states.return_value = []
+            client.get_state_with_timeout.return_value = {
+                'entity_id': 'sensor.study_encoder', 'state': '100', 'last_updated': now.isoformat(),
+                'attributes': {'unit_of_measurement': '%'},
+            }
+            local = DemoApp(self.root / 'ha', 'operator', 'tool', ha_url='http://127.0.0.1:8123',
+                            ha_token='fixture', csi_observations=observation_file, csi_versions=store,
+                            csi_position_sensors={'study': 'sensor.study_encoder'})
+            mcp = local.dispatch('POST', '/mcp', {}, {
+                'jsonrpc': '2.0', 'id': 1, 'method': 'tools/call',
+                'params': {'name': 'sensehome_get_sensing_status', 'arguments': {}},
+            }, 'tool', 'tool')
+            client.get_state_with_timeout.assert_not_called()
+            self.assertNotIn('position_verification',
+                             mcp['result']['structuredContent']['wm']['predictions'][0])
+            report = local.dispatch('GET', '/api/v1/sensing', {}, {}, 'operator', 'operator')
+            verification = report['wm']['predictions'][0]['position_verification']
+            self.assertEqual(verification['status'], 'conflict')
+            client.get_state_with_timeout.assert_called_once()
+            client.call_service.assert_not_called()
         registry.rollback('study', operator='reviewer', reason='trial done')
         self.assertEqual(app.sensing_report()['wm']['predictions'][0]['model_version'], 'baseline')
+
+    def test_physical_position_conflict_is_read_only_and_not_queried_again(self):
+        now = datetime(2026, 12, 9, 9, tzinfo=timezone.utc)
+        captured = (now - timedelta(seconds=1)).isoformat()
+        calls = []
+
+        def get_position(entity_id, timeout):
+            calls.append((entity_id, timeout))
+            return {'entity_id': entity_id, 'state': '100', 'last_updated': now.isoformat(),
+                    'attributes': {'unit_of_measurement': '%'}}
+
+        verifier = PositionVerifier({'study': 'sensor.study_encoder'}, get_position)
+        result = {'source': 'live', 'area_id': 'study', 'observed_at': captured,
+                  'predicted_state': 'closed', 'confidence': 0.9}
+        first = verifier.verify(result, now=now)
+        self.assertEqual(first['status'], 'conflict')
+        self.assertEqual(first['reference_state'], 'open')
+        self.assertEqual(verifier.verify(result, now=now), first)
+        self.assertEqual(calls, [('sensor.study_encoder', 0.5)])
+        self.assertNotIn('entity_id', first)
+        self.assertEqual(result['predicted_state'], 'closed')
+
+    def test_low_confidence_uses_only_fresh_independent_reference(self):
+        now = datetime(2026, 12, 9, 9, tzinfo=timezone.utc)
+        captured = (now - timedelta(seconds=1)).isoformat()
+        reading = {'entity_id': 'sensor.study_encoder', 'state': '24',
+                   'last_updated': (now - timedelta(seconds=2)).isoformat(),
+                   'attributes': {'unit_of_measurement': '%'}}
+
+        def get_position(_entity_id, _timeout):
+            return reading
+
+        result = {'source': 'live', 'area_id': 'study', 'observed_at': captured,
+                  'predicted_state': 'open', 'confidence': 0.55}
+        stale = PositionVerifier({'study': 'sensor.study_encoder'}, get_position).verify(result, now=now)
+        self.assertEqual(stale['status'], 'reference_unavailable')
+        reading['last_updated'] = now.isoformat()
+        verifier = PositionVerifier({'study': 'sensor.study_encoder'}, get_position)
+        fresh = verifier.verify(result, now=now)
+        self.assertEqual((fresh['status'], fresh['reference_state']), ('reference_only', 'partial'))
+        self.assertIsNone(verifier.verify(dict(result, area_id='bedroom'), now=now))
+        self.assertIsNone(verifier.verify(dict(result, source='replay'), now=now))
+
+    def test_position_verification_requires_independent_sensor_contract(self):
+        with self.assertRaises(ValueError):
+            PositionVerifier({'study': 'binary_sensor.study'}, lambda *_: {})
+        with self.assertRaises(ValueError):
+            PositionVerifier({'study': 'sensor.same', 'bedroom': 'sensor.same'}, lambda *_: {})
+
+    def test_reference_can_arrive_after_first_poll_within_the_window(self):
+        end = datetime(2026, 12, 9, 9, tzinfo=timezone.utc)
+        reading = {'entity_id': 'sensor.study_encoder', 'state': '100',
+                   'last_reported': (end + timedelta(seconds=1)).isoformat(),
+                   'attributes': {'unit_of_measurement': '%'}}
+        verifier = PositionVerifier({'study': 'sensor.study_encoder'}, lambda *_: reading)
+        result = {'source': 'live', 'area_id': 'study', 'observed_at': end.isoformat(),
+                  'predicted_state': 'closed', 'confidence': 0.9}
+        self.assertEqual(verifier.verify(result, now=end)['status'], 'reference_unavailable')
+        self.assertEqual(verifier.verify(result, now=end + timedelta(seconds=1))['status'], 'conflict')
+
+    def test_sensing_status_does_not_run_rollback_and_background_does(self):
+        app = DemoApp(self.root, 'operator', 'tool')
+        app.csi_auto_rollback = True
+        with patch('web_demo.sensing_report', return_value={}) as report:
+            app.dispatch('GET', '/api/v1/sensing', {}, {}, 'operator', 'operator')
+            self.assertFalse(report.call_args.kwargs['runtime_rollback'])
+            with patch('threading.Event.wait', side_effect=[False, True]) as stop_wait:
+                from threading import Event
+                app.background_sensing(Event())
+            self.assertEqual(stop_wait.call_count, 2)
+            self.assertTrue(report.call_args.kwargs['runtime_rollback'])

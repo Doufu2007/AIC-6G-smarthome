@@ -1,5 +1,6 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
+import json
 import unittest
 
 from web_demo import DemoApp
@@ -153,3 +154,45 @@ class HouseholdIntentTests(unittest.TestCase):
                 result = self.propose(text)
                 self.assertEqual(result['status'], 'read_only_report')
                 self.assertEqual([item['entity_id'] for item in result['checklist']['observations']], expected)
+
+    def test_whole_home_batches_must_be_opened_and_confirmed_separately(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            rows = [
+                dict(entity_id=f'light.custom_{index}', room='试验房', name=f'灯{index}',
+                     kind='light', aliases=[], available=True)
+                for index in range(10)
+            ]
+            (root / 'catalog.json').write_text(json.dumps(rows), encoding='utf-8')
+            states = {row['entity_id']: dict(state='on', attributes={}, last_updated='initial') for row in rows}
+            (root / 'software_states.json').write_text(json.dumps(states), encoding='utf-8')
+            app = DemoApp(root, 'operator', 'tool')
+            plan = app.dispatch('POST', '/api/v1/proposals', {}, {'text': '全屋的灯一起关闭'}, 'operator', 'owner')
+            self.assertEqual(plan['status'], 'batch_review')
+            self.assertEqual(app.controller.client.calls, 0)
+            path = '/api/v1/batches/' + plan['batch_id']
+            with self.assertRaises(KeyError):
+                app.dispatch('POST', path + '/0', {}, {}, 'operator', 'other')
+            with self.assertRaises(ValueError):
+                app.dispatch('POST', path + '/1', {}, {}, 'operator', 'owner')
+            first = app.dispatch('POST', path + '/0', {}, {}, 'operator', 'owner')
+            self.assertEqual(len(first['actions']), 8)
+            request = dict(proposal_id=first['proposal_id'], digest=first['digest'],
+                           request_id='batch-test-request', confirmed=True)
+            with self.assertRaises(PermissionError):
+                app.dispatch('POST', '/api/v1/confirm', {}, request, 'operator', 'owner')
+            receipt = app.dispatch('POST', path + '/0/confirm', {}, request, 'operator', 'owner')
+            self.assertEqual(receipt['status'], 'succeeded')
+            self.assertEqual(receipt['next_batch_index'], 1)
+            replay = app.dispatch('POST', path + '/0/confirm', {}, request, 'operator', 'owner')
+            self.assertTrue(replay['duplicate'])
+            self.assertEqual(app.controller.client.calls, 8)
+            second = app.dispatch('POST', path + '/1', {}, {}, 'operator', 'owner')
+            self.assertEqual(second['status'], 'awaiting_confirmation')
+            self.assertGreater(len(second['actions']), 0)
+            app.controller.client.call_service(second['actions'][0]['entity_id'], 'light.turn_on', {'brightness_pct': 45})
+            changed = dict(proposal_id=second['proposal_id'], digest=second['digest'],
+                           request_id='batch-test-second', confirmed=True)
+            with self.assertRaisesRegex(ValueError, 'state changed'):
+                app.dispatch('POST', path + '/1/confirm', {}, changed, 'operator', 'owner')
+            self.assertEqual(app.controller.client.calls, 9)

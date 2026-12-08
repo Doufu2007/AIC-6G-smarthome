@@ -1,6 +1,6 @@
 # SenseHome 实施手册
 
-`web_demo.py` 已提供升级版中文可视化控制台、可溯源动态检查单（`checklist.py`）、标准最小权限 MCP 服务（`mcp_server.py`，支持 `POST /mcp` 与 `stdio`）、确认接口、定时灯光、照护应急协同研判和感知回放。AgentArts 客户端支持 M0 探针回调与 M1/M2 纯只读工具直返结构化检查单两种模式；可直接导入华为云控制台的 3 套知识库、多智能体提示词与 50 条冻结评测集位于仓库根目录 `agentarts_assets/`（详见 [云边协同部署与编排手册](../agentarts_assets/workflow_architecture.md)）。默认使用软件模拟设备。
+`web_demo.py` 提供中文控制台、动态检查单、MCP 服务、设备执行确认、一次性定时与状态触发、照护研判和 CSI 感知。AgentArts 支持模拟网关和家庭专用出站工作流。三份知识库、多智能体提示词与 50 条冻结用例位于 `agentarts_assets/`。默认使用软件模拟设备。首次实地验收见[现场联调入口](verification/site-readiness.md)和[云边协同编排手册](../agentarts_assets/workflow_architecture.md)。
 
 ## 1. 先跑通 AgentArts
 
@@ -55,7 +55,7 @@ Invoke-RestMethod -Uri $env:AGENTARTS_WORKFLOW_URL -Method Post -Headers $header
 ## 2. 扩展到全屋
 
 1. 安装 Home Assistant，在设置里创建书房、卧室、阳台、门口等区域。按具体设备型号加原生、Matter、Zigbee、MQTT 或 ONVIF 集成，再给设备分配区域和好理解的名称。先在 HA 界面独立验证设备在线、状态变化和支持的动作。普通家具可登记位置，接了传感器或执行器后再补状态或控制能力。
-2. v11 可发现灯、窗帘、开关和空调。用 `--ha-url` 启动网页服务时自动发现，也可把审阅后的 `catalog` 数组以 UTF-8 保存到运行目录的 `catalog.json`，使用指定设备。可在运行目录放 `rooms.json`，例如 `{"light.study":"书房","camera.entry":{"room":"门口","room_aliases":["玄关"]}}`，补充房间和房间别名。`SENSEHOME_HA_TOKEN` 由启动服务的环境提供。
+2. v11 可发现灯、窗帘、开关、风扇、适配的空调和只读传感器。运行目录可用 `ha_registry.json` 开启 HA WebSocket 发现，并显式列出允许控制的实体。先设置 `{"control_entities":[]}` 盘点，再逐个授权。静态房间和名称补充也可使用 `catalog.json`、`rooms.json`。`SENSEHOME_HA_TOKEN` 由启动服务的环境提供。
 
 ```powershell
 # 将示例地址换成实际的 Home Assistant 局域网地址。
@@ -64,9 +64,9 @@ python -X utf8 -B cli.py --home ha_test --ha-url $senseHomeHaUrl --ha-native dis
 python -X utf8 -B web_demo.py --home ha_test --ha-url $senseHomeHaUrl --port 8766
 ```
 
-3. 网页按房间查询设备目录。门磁、温湿度、人体存在和独立门铃事件实体可以读取，摄像头仅返回在线状态。当前使用 REST 读取状态。高频事件接入可在后续通过 HA `state_changed` 订阅实现。摄像头按型号接 ONVIF 或厂商集成，视频由授权用户在 HA 侧查看。
+3. 网页按房间查询设备目录，执行前后可通过 REST 独立读回。门磁、温湿度、人体存在和独立门铃事件实体可以读取。摄像头仅返回在线状态，视频由授权用户在 HA 侧查看。开启 HA WebSocket 后，注册表通过 `state_changed` 同步可用状态。
 4. 阳台插座支持开关，客厅空调支持在制冷或制热模式下设定绝对摄氏温度。适配器检查设定范围和步长，执行后核验设定值及模式。可试用「打开阳台插座」和「把客厅空调调到24.5摄氏度」。扩展新设备类型时需同时定义能力、提案约束和读回判据。
-5. 网页已支持「10 秒后打开阅读灯」一类持久化一次性任务。用户确认后才开始计时，可以查询和取消。到期时验证设备配置、能力与状态，错过执行窗口时任务过期。由 HA 事件触发的通用条件自动化仍需开发。
+5. 网页支持持久化一次性任务，例如「10 秒后打开阅读灯」，也支持等待指定状态变化后执行一次的规则。用户确认后才启用，可查询或取消。使用 HA WebSocket 时从实时事件监听变化，初始与重连快照只用于同步。派发前再次核对当前状态和已授权动作，错过执行窗口时任务过期。
 
 网页区分 `needs_clarification`、`device_not_found`、`device_offline`、`unsupported_action` 和 `model_unavailable` 等结果。执行状态不确定时显示原回执中的 `unknown`。控制结果以网关读回为准。
 

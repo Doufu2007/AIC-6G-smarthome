@@ -1,6 +1,7 @@
 """Read-only Home Assistant registry and event cache; device writes remain REST."""
 
 import copy
+from datetime import datetime
 import json
 import threading
 import time
@@ -38,6 +39,12 @@ def _aliases(row):
 
 
 class HomeAssistantRegistry:
+    @staticmethod
+    def require_dependency():
+        from websockets.sync.client import connect
+
+        return connect
+
     def __init__(self, base_url, token):
         self.url = websocket_url(base_url)
         self._token = token
@@ -47,6 +54,7 @@ class HomeAssistantRegistry:
         self._entities = {}
         self._states = {}
         self._request_id = 0
+        self.on_state_change = None
 
     def snapshot(self):
         with self._lock:
@@ -108,13 +116,23 @@ class HomeAssistantRegistry:
             self._revision += 1
             self._fresh = True
         for event in events:
-            self.handle_event(event)
+            self.handle_event(event, notify=False)
 
-    def handle_event(self, message):
+    @staticmethod
+    def update_time(state):
+        raw = state.get('last_updated')
+        try:
+            parsed = datetime.fromisoformat(raw.replace('Z', '+00:00'))
+            return parsed.timestamp() if parsed.utcoffset() is not None else None
+        except (AttributeError, TypeError, ValueError, OverflowError, OSError):
+            return None
+
+    def handle_event(self, message, *, notify=True):
         event = message.get('event')
         if not isinstance(event, dict):
             return
         kind = event.get('event_type')
+        transition = None
         with self._lock:
             if kind in _UPDATES:
                 self._fresh = False
@@ -128,15 +146,30 @@ class HomeAssistantRegistry:
             current = self._states.get(entity_id)
             old = data.get('old_state')
             if isinstance(state, dict) and state.get('entity_id') == entity_id:
-                if current is None or state.get('last_updated', '') >= current.get('last_updated', ''):
-                    self._states[entity_id] = state
+                stamp = self.update_time(state)
+                latest = self.update_time(current) if current is not None else None
+                if current is not None and stamp is not None and latest is not None and stamp <= latest:
+                    return
+                if current is not None and (stamp is None or latest is None):
+                    if state.get('last_updated', '') <= current.get('last_updated', ''):
+                        return
+                self._states[entity_id] = state
+                if (notify and self.on_state_change is not None and current is not None
+                        and stamp is not None and latest is not None and isinstance(old, dict)
+                        and old.get('entity_id') == entity_id and self.update_time(old) == latest
+                        and old.get('state') == current.get('state')
+                        and state.get('state') != current.get('state')
+                        and not self._entities.get(entity_id, {}).get('disabled', False)):
+                    transition = (copy.deepcopy(current), copy.deepcopy(state))
             elif state is None and isinstance(old, dict) and current is not None:
                 if current.get('last_updated') == old.get('last_updated'):
                     self._states.pop(entity_id, None)
+        if transition is not None:
+            self.on_state_change(*transition)
 
     def run(self, stop, on_snapshot, on_error):
-        from websockets.sync.client import connect
         from websockets.exceptions import WebSocketException
+        connect = self.require_dependency()
 
         while not stop.is_set():
             try:

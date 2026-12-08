@@ -343,8 +343,8 @@ def build(template_path: Path | None = None, output_path: Path = DEFAULT_OUTPUT,
     bullet_list(s, 7.02, 2.82, 5.32, [
         '非侵入式感知：避免在卧室/书房安装摄像头；原始 CSI IQ 严守本地边缘，仅输出脱敏状态摘要（运动/静止/缺测）。',
         '动作条件世界模型（WM）：面向视觉被遮挡的智能窗帘，结合动作与 CSI 预测窗帘开合到位状态。',
-        '受约束递归自我改进（RSI）：离线回归验证 → 灰度启用 → 异常回滚；只调感知参数，永不改安全授权策略。',
-        '诚实边界：当前网页展示合成样本与本地 ESP-CSI CSV 回放接口；硬件双板实采列为下一阶段。',
+        '受约束 RSI 支持感知候选离线评测、人工审批、启用与回滚。启用后，网页可使用独立位置传感器核对预测。',
+        '软件已接通串口、回放及房间近期观测。双板实采、独立留出与 RSI 多轮现场效果待验证。',
     ], size=12.5, gap=0.80, bullet_color=COBALT)
 
     # 7. Huawei Cloud AgentArts Multi-Agent, KB, MaaS & Linux Secure Deploy
@@ -373,10 +373,10 @@ def build(template_path: Path | None = None, output_path: Path = DEFAULT_OUTPUT,
     # 8. Local Engineering Verification & Real Code Ablation
     s = new_slide(prs, '工程实证：全量测试与真实代码路径消融对照', '07 · 验证与消融数据', 8, use_template=use_template)
     metrics = [
-        ('288 / 288', 'v11 本地测试通过\n另有 15 / 15 项部署与评测测试', TEAL),
+        ('344 / 344', 'v11 本地测试通过\n另有 19 / 19 项部署与评测测试', TEAL),
         ('50 / 50', '冻结用例本地通过', TEAL),
         ('+30 例', '本地消融增加通过数\n20/50 → 50/50', COBALT),
-        ('待验证', '真实云端调用与实体设备', AMBER),
+        ('30 / 30', '家庭指令开发用例符合预期', TEAL),
     ]
     for i, (value, caption, fg) in enumerate(metrics):
         x = 0.76 + i * 3.00
@@ -399,7 +399,11 @@ def build(template_path: Path | None = None, output_path: Path = DEFAULT_OUTPUT,
         text(s, 4.00, y + 0.06, 2.25, 0.34, old_s, size=12, fill=MUTED)
         text(s, 6.32, y + 0.06, 2.38, 0.34, new_s, size=12, fill=TEAL, bold=True)
         text(s, 8.76, y + 0.06, 3.60, 0.34, desc, size=11.5, fill=INK)
-    text(s, 0.76, 6.36, 11.80, 0.34, '2026-12-08 本地验收。冻结用例与消融均在软件模拟器中执行。',
+    text(s, 0.76, 6.27, 11.80, 0.26,
+         '2026-12-09 本地验收。冻结用例、消融和家庭指令开发集均在软件模拟器中执行。',
+         size=11, fill=MUTED)
+    text(s, 0.76, 6.56, 11.80, 0.26,
+         '即时提案模拟确认、读回及幂等重放 14/14，错误模拟派发 0 次。云端调用与实体设备待验。',
          size=11, fill=MUTED)
 
     # 9. AgentArts integration checks and evidence
@@ -470,9 +474,9 @@ def build(template_path: Path | None = None, output_path: Path = DEFAULT_OUTPUT,
         s = new_slide(prs, '演进路线：从可信软件闭环迈向云边实物协同', '11 · 演进路线与致谢', 12, use_template=False)
 
     milestones = [
-        ('阶段一（已完成）', '可信边缘底座与本地闭环', '本地验收通过 288 项 v11 测试和 15 项部署与评测测试。50 条冻结用例通过。', TEAL, PALE_TEAL),
+        ('阶段一（已完成）', '可信边缘底座与本地闭环', '本地验收通过 344 项 v11 测试和 19 项部署与评测测试，50 条冻结用例通过。', TEAL, PALE_TEAL),
         ('阶段二（当前推进）', '华为云 AgentArts 真云端实录', '导入知识库与多智能体工作流，挂接 MaaS 与公网 HTTPS MCP，完成 APM/AOM 链路追踪取证与初赛录屏。', AMBER, PALE_AMBER),
-        ('阶段三（决赛拓展）', 'IoTDA 实物与 ESP-CSI 实采', '新增华为云 IoTDA MQTT 适配器对接低压灯具/门磁/SOS 硬件，补齐双板 ESP32-C6 CSI 真实遮挡采集。', COBALT, PALE_BLUE),
+        ('阶段三（决赛拓展）', 'IoTDA 实物与 ESP-CSI 实采', '用 IoTDA 台架验证低压灯具与传感器，使用双板 ESP32-C6 采集 CSI 并开展 RSI 多轮评测。', COBALT, PALE_BLUE),
     ]
     for i, (stage, head, desc, fg, bg) in enumerate(milestones):
         y = 1.66 + i * 1.24
