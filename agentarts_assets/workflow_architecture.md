@@ -1,16 +1,14 @@
 # SenseHome × 华为云 AgentArts（智果）云边协同部署与编排手册
 
-本手册面向华为 ICT 大赛创新赛（赛题 2），采用**“M0 15分钟探针验证 → M1/M2 多智能体 + 知识库 + 纯只读 MCP/HTTP + 边缘安全护栏”**两阶段落地路线，规避多跳 `context` 透传丢失、单工作流僵化与云端越权风险。
+本手册面向华为 ICT 大赛创新赛（赛题 2），采用**“M0 单 Agent 端到端探针 → M1/M2 多智能体 + 知识库 + 只读 MCP + 边缘安全护栏”**两阶段落地路线，规避多跳 `context` 透传丢失、单工作流僵化与云端越权风险。
 
 ---
 
 ## 一、架构对比：为什么从 M0 升级为“纯只读工具 + 直返结构化候选”
 
-- **M0 探针阶段（仅用于首轮连通性验收，约 15 分钟）**：
-  `开始(query, context) → HTTP POST /api/v1/proposals → 结束(proposal)`
-  仅验证华为云 AgentArts 入站 API Key、公网 HTTPS 回调、`SENSEHOME_TOOL_KEY` Bearer 鉴权与 `AGENTARTS_RESULT_PATH`。
+- **M0 探针阶段**：先发布一个最小 AgentArts 工作流，由 SenseHome 使用 `AGENTARTS_WORKFLOW_URL` 和 `AGENTARTS_RUNTIME_KEY` 发起 HTTPS 请求；工作流按需经 MCP 查询模拟网关，最后返回一个结构化候选 JSON。SenseHome 再解析候选并运行本地护栏。此阶段验证真实 Runtime 鉴权、网络连通、MCP 工具调用和 `AGENTARTS_RESULT_PATH`，不经过 `/api/v1/proposals` HTTP 工具路径。
 - **M1/M2 正式参赛架构（强烈推荐）**：
-  1. **云端工具 100% 收敛为只读（Read-Only）**：AgentArts 只需调用 `GET /api/v1/devices`、`GET /api/v1/devices/{id}/state`、`GET /api/v1/care/incidents/{id}`，或直接挂载本仓库内置的 **Streamable HTTP MCP 端点 `POST /mcp`**（携带 `Authorization: Bearer <SENSEHOME_TOOL_KEY>`）。
+  1. **云端工具采用只读查询边界**：AgentArts 注册本仓库内置的 **Streamable HTTP MCP 端点 `POST /mcp`**（携带 `Authorization: Bearer <SENSEHOME_TOOL_KEY>`）。MCP 提供设备、家庭约定、照护事件、感知状态查询和候选校验，不提供确认或设备执行工具。
   2. **多智能体分工清晰**：
      - **中央路由多智能体（Router）**：按意图分发至 3 个专业子智能体/子工作流：
        - **子 Agent 1 (`leave-home-agent`)**：离家动态检查单与家庭约定控制（绑定知识库 `kb_household_rules.md` + `kb_device_manual.md`，调用子工作流/MCP 查设备实时状态）
@@ -26,7 +24,7 @@ flowchart LR
     Router --> A2["全屋巡检诊断 Agent"]
     Router --> A3["居家照护应急 Agent"]
     A1 & A3 <--> KB["AgentArts 知识库<br/>(家庭约定 + 照护SOP + 设备手册)"]
-    A1 & A2 & A3 <-->|"3. 只读 MCP (POST /mcp) 或 GET REST"| Edge
+    A1 & A2 & A3 <-->|"3. 只读 MCP (POST /mcp)"| Edge
     A1 & A2 & A3 -->|"4. 直返结构化候选 + checklist + rule_refs"| Edge
     Edge -->|"5. 边缘护栏复核 + 30s确认卡"| Web
     Web -->|"6. 人工显式确认(Request ID)"| Edge
@@ -86,20 +84,16 @@ Linux 部署完成后可运行 [`deploy/linux/verify_gateway.py`](deploy/linux/v
 
 按二级标题 `##` 分段并做命中测试：输入“室友还在客厅按平时离家约定检查”，确认 Top-3 召回 `RULE-001`、`RULE-002`、`RULE-003`。
 
-### 步骤 3：接入只读工具（推荐直接注册自定义 MCP，或配置 HTTP 节点）
-- **方式 A（推荐，加分项）：Streamable HTTP MCP 接入**
-  在 AgentArts「工具 / MCP 管理」注册远程 MCP 服务：
-  - URL：`https://demo.your-domain.com/mcp`
-  - 鉴权 Header：`Authorization: Bearer <SENSEHOME_TOOL_KEY>`
-  - 自动发现 6 个标准工具（`sensehome_list_devices`、`sensehome_get_device_state`、`sensehome_get_household_rules`、`sensehome_get_care_incidents`、`sensehome_get_sensing_status`、`sensehome_validate_proposal`）。
-- **方式 B（低代码工作流 HTTP 节点）**：
-  - `GET https://demo.your-domain.com/api/v1/devices`
-  - `GET https://demo.your-domain.com/api/v1/devices/{entity_id}/state`
-  - `GET https://demo.your-domain.com/api/v1/care/incidents/{id}`
-  - 统一配置 Header：`Authorization: Bearer <SENSEHOME_TOOL_KEY>`
+### 步骤 3：接入只读工具（使用 Streamable HTTP MCP）
+在 AgentArts「工具 / MCP 管理」注册远程 MCP 服务：
+- URL：`https://demo.your-domain.com/mcp`
+- 鉴权 Header：`Authorization: Bearer <SENSEHOME_TOOL_KEY>`
+- 确认工具清单包含五个只读查询工具与一个非执行候选校验工具：`sensehome_list_devices`、`sensehome_get_device_state`、`sensehome_get_household_rules`、`sensehome_get_care_incidents`、`sensehome_get_sensing_status`、`sensehome_validate_proposal`。
+
+首轮不使用单独的 REST HTTP 节点代替 MCP。部分 REST 路径需要操作员权限，Tool Key 无法访问；MCP 是三个 Agent 共用的受支持工具边界。
 
 ### 步骤 4：编排多智能体并部署运行时
-1. 按 [prompts/multi_agent_prompts.md](prompts/multi_agent_prompts.md) 配置主控多智能体与 3 个子智能体的系统提示词与输出 JSON Schema。
+1. 按 [prompts/multi_agent_prompts.md](prompts/multi_agent_prompts.md) 配置主控多智能体与 3 个子智能体的系统提示词和结构化 JSON 输出约束。仓库提供合法输出示例，不是可直接上传的正式 JSON Schema；若控制台要求 Schema，按字段类型与枚举约束在控制台配置并运行校验。
 2. 结束节点输出变量命名为 `proposal`（内容为结构化 JSON 对象）。
 3. 点击「提交版本 → 部署至实例」，入站鉴权选 `API Key`，并开启**运行数据上报至 APM / AOM**。
 4. 将运行时调用 URL 与 API Key 注入本地/云端 `web_demo.py` 环境并重启：

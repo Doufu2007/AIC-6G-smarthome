@@ -23,8 +23,8 @@ HTTP 服务复用 `controller.py` 的业务方法和 SQLite 回执。首次云�
 | `GET /api/v1/devices?room=书房` | 网页、AgentArts | 返回该房间已授权设备的 ID、别名、能力和在线状态 |
 | `GET /api/v1/devices/{id}/state` | 网页、AgentArts | 调 `Controller.snapshot([id])`，返回该实体状态和时间 |
 | `POST /api/v1/proposals` | 网页、AgentArts | 网页传 `text`。工具传 `text`，正常网页云端链路还传 `context`，按需加 `candidate` |
-| `POST /api/v1/confirm` | 已登录的网页用户 | 校验用户与提案归属后调用 `Controller.confirm(body)` |
-| `GET /api/v1/receipts/{id}` | 已登录的网页用户 | 校验归属后用 `Controller.receipt(id)` 查询回执 |
+| `POST /api/v1/confirm` | 持操作员密钥的网页用户 | 校验会话与提案归属后调用 `Controller.confirm(body)` |
+| `GET /api/v1/receipts/{id}` | 持操作员密钥的网页用户 | 校验会话归属后用 `Controller.receipt(id)` 查询回执 |
 
 AgentArts 的工具 Key 只允许查询与生成提案。网页由持有共享操作员密钥的人员使用，浏览器生成会话标识 `X-SenseHome-Session`，服务端以此绑定提案和回执。确认请求使用 `proposal_id`、`digest`、`request_id`、`confirmed: true`，由网页为一次确认生成一个请求 ID，重试使用同一 ID。v11 默认给提案 30 秒有效期，网页读取 `expires_at` 并显示倒计时。展示卡片和动作回执时，只渲染网关返回的结构化字段。
 
@@ -80,11 +80,15 @@ python -X utf8 -B web_demo.py --home ha_test --ha-url $senseHomeHaUrl --port 876
 | --- | --- |
 | `POST /api/v1/care/events` | 接收 `event_id` 和可选 `area_id`。服务写入 `type=sos`、`source=simulated`，以事件 ID 去重 |
 | `GET /api/v1/care/incidents/{id}` | 返回事件、来源、时间线、通知投递状态和确认结果 |
-| `POST /api/v1/care/incidents/{id}/ack` | 已授权的测试联系人确认 |
+| `POST /api/v1/care/incidents/{id}/ack` | 网页操作员模拟家属确认 |
 
 流程为 `新事件 → 通知待确认 → 已确认或超时升级`。SQLite 保存事件和到期时间。确认与升级采用同一事件状态的原子更新。网页显示演示收件箱投递与测试家属确认两类记录。重复 SOS 只产生一个事件，正常确认停止升级，无确认只升级一次，服务重启后继续处理待确认事件。
 
-基础求助由本地规则触发，AgentArts 工作流可以通过只读接口获取指定事件以生成摘要。当前通知全部写入演示收件箱。实物 SOS 按钮和感知复核可以在后续接入。
+HA 实例启动后，可先在「设置 → 设备与服务 → 辅助元素」创建一个切换开关 `input_boolean.bedroom_sos`。在 v11 目录执行 `New-Item -ItemType Directory -Force ha_test`，再把 [照护配置样例](../src/SenseHome-6G/v11/examples/care_sources.example.json) 复制到 `ha_test/care_sources.json`。把样例中的实体名改成 HA 的实际实体，`active_state` 保留 `on`。按上一节启动 HA 模式，先保持开关关闭，再打开一次，检查照护页中的在线状态、事件来源和实体名。刷新或重启 SenseHome 后，保持同一次触发应只有一条记录。关闭再打开，等页面读取后应出现第二条。随后可把测试开关替换成锁存式 SOS 按钮。
+
+每轮读取完成后等待两秒再读取，HA 响应慢或实体多时，单个传感器的实际采样间隔会更长。短脉冲可能落在两次读取之间。HA 可以把真实按钮事件锁存为 `input_boolean` 的 `on` 状态，直到照护员手动复位。首次读取到已经触发的实体会创建事件，持续处于同一次触发时按 `last_changed` 去重。HA 重启后若为恢复的触发态赋予了新的 `last_changed`，可能再生成一条事件。SOS 来源、实体和去重游标保存在本地 SQLite。页面显示上次成功读取时间和读取故障。
+
+来自网页按钮和 HA 的事件均投递到演示收件箱。手机短信、电话和家属 IM 需要选定正式渠道和测试联系人。云端演示可从模拟事件的只读接口生成摘要。[Home Assistant 安装](https://www.home-assistant.io/installation/) · [HA 切换开关](https://www.home-assistant.io/integrations/input_boolean/)
 
 [粤安芯公开产品介绍](https://yaxgroup.com/)
 
@@ -94,9 +98,9 @@ python -X utf8 -B web_demo.py --home ha_test --ha-url $senseHomeHaUrl --port 876
 
 ### CSI 实采
 
-网页默认展示合成数据。用 `python -X utf8 -B web_demo.py --csi-csv 'C:\captures\window.csv'` 可把本地 ESP-CSI CSV 的一段观测加入同页，回放结果会显示独立来源。窗帘预测和候选版本演示仍使用合成样本。数据要求见 [离线试验说明](../src/SenseHome-6G/v11/SENSING_TRIAL.md)。
+网页的模型演示默认使用合成样本。用 `python -X utf8 -B web_demo.py --csi-csv 'C:\captures\round-01\study-open-001.csv'` 可把一段 ESP-CSI 文件回放加到同页。串口采集、动作和真值标记以及离线评测命令见 [CSI 试验说明](../src/SenseHome-6G/v11/SENSING_TRIAL.md)。
 
-1. 准备两块支持 CSI 的 ESP32 开发板和两根数据线，例如按官方入门示例选 C5/C6。用 ESP-IDF 分别构建和烧录 ESP-CSI 的 `csi_send` 与 `csi_recv`。选固定的同一频道和板位，串口先确认接收端连续输出 CSI。关闭 `idf.py monitor` 后再用官方串口解析脚本读取 Windows `COMx`。型号会影响 CSV 字段，先按官方样例检查记录完整性。
+1. 准备两块支持 CSI 的 ESP32 开发板和两根数据线，例如按官方入门示例选 C5/C6。用 ESP-IDF 分别构建和烧录 ESP-CSI 的 `csi_send` 与 `csi_recv`。选固定的同一频道和板位，串口先确认接收端连续输出 CSI。关闭 `idf.py monitor` 后再用 `capture_csi.py` 读取 Windows 的实际 `COMx`。型号会影响 CSV 字段，先按官方样例检查记录完整性。
 2. 在书房固定收发板。同步采集 CSI 时间、序号、频道、RSSI 和子载波 IQ，另外记录窗帘动作、视觉是否遮挡、独立行程或位置真值。按轮次采开、关、保持与正常中途停止。固定并记录板位，另留一批换位数据测试迁移。单房间先确认 CSI 是否能区分运动与静止，再尝试判断开合到位。
 3. 在本地对滑动窗口提取幅度变化和丢包率等特征，先训练简单基线。软件端可以先通过回放联调事件，页面标明 `replay`。实采后输出 `area_id`、`event_type`、`observed_at`、`sensor_id`、`confidence` 和 `signal_quality`，再进入设备状态或照护复核支路。原始 IQ 留在本地。传感器未上报时记录缺测，和感知到静止分开。
 

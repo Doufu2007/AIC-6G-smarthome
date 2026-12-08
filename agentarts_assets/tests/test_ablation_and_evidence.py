@@ -3,6 +3,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 
 ASSETS_DIR = Path(__file__).resolve().parents[1]
@@ -47,6 +48,60 @@ class AblationAndEvidenceTests(unittest.TestCase):
             self.assertNotIn('evidence-local-tool', raw_text)
             parsed = json.loads(json_path.read_text(encoding='utf-8'))
             self.assertTrue(parsed['all_passed'])
+
+    def test_live_capture_does_not_mistake_gateway_success_for_real_cloud_or_devices(self):
+        confirm_calls = 0
+
+        def reply(_base_url, path, *_args, **_kwargs):
+            nonlocal confirm_calls
+            if path == '/api/v1/devices?include_states=1':
+                return 200, {'mode': 'software-demo', 'workflow': 'local'}
+            if path == '/api/v1/demo/preset':
+                return 200, {}
+            if path == '/api/v1/proposals':
+                return 200, {'status': 'awaiting_confirmation', 'source': 'local-rules',
+                             'proposal_id': 'proposal-1', 'digest': 'digest-1', 'trace': {}}
+            if path == '/api/v1/confirm':
+                confirm_calls += 1
+                return 200, {'status': 'succeeded', 'duplicate': confirm_calls == 2}
+            if path == '/api/v1/mcp/manifest':
+                return 200, {'security_posture': {'actuator_execution_tools': 0}}
+            raise AssertionError(path)
+
+        with patch.object(capture_evidence, '_http_call', side_effect=reply):
+            bundle = capture_evidence.capture_live('https://example.com', 'op-key')
+
+        self.assertTrue(bundle['gateway_scenarios_passed'])
+        self.assertFalse(bundle['agentarts_invoked'])
+        self.assertFalse(bundle['physical_devices'])
+        self.assertFalse(bundle['all_passed'])
+
+    def test_live_capture_passes_when_agentarts_trace_is_present(self):
+        confirm_calls = 0
+
+        def reply(_base_url, path, *_args, **_kwargs):
+            nonlocal confirm_calls
+            if path == '/api/v1/devices?include_states=1':
+                return 200, {'mode': 'home-assistant', 'workflow': 'agentarts'}
+            if path == '/api/v1/proposals':
+                return 200, {'status': 'awaiting_confirmation', 'source': 'agentarts',
+                             'proposal_id': 'proposal-1', 'digest': 'digest-1',
+                             'trace': {'agentarts_session_id': 'session-1'}}
+            if path == '/api/v1/confirm':
+                confirm_calls += 1
+                return 200, {'status': 'succeeded', 'duplicate': confirm_calls == 2}
+            if path == '/api/v1/mcp/manifest':
+                return 200, {'security_posture': {'actuator_execution_tools': 0}}
+            raise AssertionError(path)
+
+        with patch.object(capture_evidence, '_http_call', side_effect=reply):
+            bundle = capture_evidence.capture_live('https://example.com', 'op-key')
+
+        self.assertTrue(bundle['gateway_scenarios_passed'])
+        self.assertTrue(bundle['agentarts_invoked'])
+        self.assertTrue(bundle['home_assistant_connected'])
+        self.assertFalse(bundle['physical_devices'])
+        self.assertTrue(bundle['all_passed'])
 
     def test_live_capture_rejects_remote_http(self):
         with self.assertRaises(ValueError):

@@ -1,5 +1,7 @@
 import sys
 import tempfile
+import sqlite3
+from contextlib import closing
 import threading
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -114,6 +116,19 @@ class CareStoreTests(unittest.TestCase):
         self.assertEqual(store.list_incidents(), [])
         self.assertIsNone(store.acknowledge('missing'))
         self.assertIsNone(store.get_incident('missing'))
+
+    def test_existing_incident_database_migrates_and_preserves_simulated_source(self):
+        with closing(sqlite3.connect(self.db_path)) as db:
+            with db:
+                db.execute('''CREATE TABLE incidents (
+                    id TEXT PRIMARY KEY, area_id TEXT NOT NULL, occurred_at REAL NOT NULL,
+                    created_at REAL NOT NULL, deadline_at REAL NOT NULL, status TEXT NOT NULL,
+                    acknowledged_at REAL, escalated_at REAL)''')
+                db.execute("INSERT INTO incidents VALUES ('old-sos', 'bedroom', 98, 100, 110, 'pending_ack', NULL, NULL)")
+        incident = self.store().get_incident('old-sos')
+        self.assertEqual(incident['source'], 'simulated')
+        self.assertIsNone(incident['source_entity_id'])
+        self.assertEqual(incident['status'], 'pending_ack')
 
 
 if __name__ == '__main__':

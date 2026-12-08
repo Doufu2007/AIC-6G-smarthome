@@ -173,7 +173,7 @@ def build(template_path: Path | None = None, output_path: Path = DEFAULT_OUTPUT,
     text(s, 0.92, 0.86, 8.2, 0.34, '第十一届华为 ICT 大赛创新赛 · 赛题 2（AgentArts）', size=14, fill=TEAL, bold=True)
     text(s, 0.92, 1.48, 6.8, 1.25, 'SenseHome\n智算家护协同体', size=36, fill=NAVY, bold=True)
     text(s, 0.94, 2.98, 6.5, 0.72, '面向物理世界的可信执行多智能体系统\n云端认知编排 × 边缘安全护栏', size=19, fill=INK)
-    text(s, 0.94, 4.02, 6.5, 0.45, team_meta, size=13, fill=MUTED)
+    text(s, 0.94, 4.02, 6.5, 0.65, team_meta, size=13, fill=MUTED)
     label(s, 0.94, 4.78, 1.72, '青绿：本地已验证', PALE_TEAL, TEAL)
     label(s, 2.82, 4.78, 1.85, '琥珀：云端待实录', PALE_AMBER, AMBER)
     text(s, 0.94, 5.45, 6.4, 0.80,
@@ -259,7 +259,7 @@ def build(template_path: Path | None = None, output_path: Path = DEFAULT_OUTPUT,
     ], size=12, gap=0.44, bullet_color=AMBER)
 
     rect(s, 6.76, 4.02, 5.80, 1.98, PALE_TEAL, line_color=TEAL, rounded=True)
-    text(s, 6.98, 4.18, 5.36, 0.34, 'SenseHome v11 边缘可信层（本地已实现并通过 257 项单测）', size=14, fill=TEAL, bold=True)
+    text(s, 6.98, 4.18, 5.36, 0.34, 'SenseHome v11 边缘可信层（本地已实现）', size=14, fill=TEAL, bold=True)
     bullet_list(s, 6.98, 4.60, 5.36, [
         '本地隐私旁路：含“不要上传/离线”指令零上云，SQLite 保留原句与 no_upload 审计。',
         '边缘硬护栏：确定性拦截否定违例、保留房间越权、只读设备控制与离家反向开灯。',
@@ -373,10 +373,10 @@ def build(template_path: Path | None = None, output_path: Path = DEFAULT_OUTPUT,
     # 8. Local Engineering Verification & Real Code Ablation
     s = new_slide(prs, '工程实证：全量测试与真实代码路径消融对照', '07 · 验证与消融数据', 8, use_template=use_template)
     metrics = [
-        ('258 / 258', 'v11 核心单元测试\n(+13 项探针/评测单测)', TEAL),
+        ('288 / 288', 'v11 本地测试通过\n另有 15 / 15 项部署与评测测试', TEAL),
         ('50 / 50', '冻结用例本地通过', TEAL),
-        ('+30 例', '真实代码消融净增量\n(v11.0 20→v11.1 50)', COBALT),
-        ('0 次 / 0 台', '真实云端 / 真机调用\n（待下步实录）', AMBER),
+        ('+30 例', '本地消融增加通过数\n20/50 → 50/50', COBALT),
+        ('待验证', '真实云端调用与实体设备', AMBER),
     ]
     for i, (value, caption, fg) in enumerate(metrics):
         x = 0.76 + i * 3.00
@@ -387,10 +387,10 @@ def build(template_path: Path | None = None, output_path: Path = DEFAULT_OUTPUT,
     rect(s, 0.76, 3.38, 11.80, 2.82, WHITE, line_color=LINE, rounded=True)
     text(s, 0.98, 3.52, 11.36, 0.34, '仓库真实可执行代码路径消融明细（agentarts_assets/run_ablation.py 可一键复现）', size=14, fill=NAVY, bold=True)
     ablation_rows = [
-        ('复合离家 & 家庭约定（10例）', 'v11.0 严格规则：0 / 10', 'v11.1 检查单护栏：10 / 10', '支持亮灯动态筛选、排除保留、门磁只读与规则编号'),
+        ('复合离家 & 家庭约定（10例）', 'v11.0 严格规则：0 / 10', 'v11.1 检查单护栏：10 / 10', '筛选亮灯、保留指定房间、只读门磁'),
         ('只读巡检 & 模糊澄清（12例）', 'v11.0 严格规则：4 / 12', 'v11.1 检查单护栏：12 / 12', '补齐传感器多设备巡检与场景化房间追问'),
-        ('隐私旁路 & 跳过项漂移（7例）', 'v11.0 严格规则：1 / 7', 'v11.1 检查单护栏：7 / 7', '支持 no_upload 原句成卡审计 + 跳过灯状态漂移拦截'),
-        ('照护 SOS & 场景安全（21例）', 'v11.0 严格规则：15 / 21', 'v11.1 检查单护栏：21 / 21', '保留全部否定拦截，新增照护 SOP 研判与定时灯光'),
+        ('隐私旁路 & 跳过项漂移（7例）', 'v11.0 严格规则：1 / 7', 'v11.1 检查单护栏：7 / 7', '保留隐私审计，拦截跳过灯状态漂移'),
+        ('照护 SOS & 场景安全（21例）', 'v11.0 严格规则：15 / 21', 'v11.1 检查单护栏：21 / 21', '保留否定拦截，新增照护研判和定时灯光'),
     ]
     for i, (dim, old_s, new_s, desc) in enumerate(ablation_rows):
         y = 3.98 + i * 0.52
@@ -399,29 +399,28 @@ def build(template_path: Path | None = None, output_path: Path = DEFAULT_OUTPUT,
         text(s, 4.00, y + 0.06, 2.25, 0.34, old_s, size=12, fill=MUTED)
         text(s, 6.32, y + 0.06, 2.38, 0.34, new_s, size=12, fill=TEAL, bold=True)
         text(s, 8.76, y + 0.06, 3.60, 0.34, desc, size=11.5, fill=INK)
-    text(s, 0.76, 6.36, 11.80, 0.34, '诚实声明：以上为本地软件模拟器真实代码消融数据，不含云端模型准确率或实体设备成功率。',
+    text(s, 0.76, 6.36, 11.80, 0.34, '2026-12-08 本地验收。冻结用例与消融均在软件模拟器中执行。',
          size=11, fill=MUTED)
 
-    # 9. Cloud Evidence Capture Checklist (Slot for Real Screenshots)
-    s = new_slide(prs, '云端实录与端到端取证位（真实截图替换区）', '08 · 华为云实录位', 9, use_template=use_template)
+    # 9. AgentArts integration checks and evidence
+    s = new_slide(prs, 'AgentArts 联调与取证计划', '08 · 华为云联调', 9, use_template=use_template)
     text(s, 0.76, 1.56, 11.80, 0.36,
-         '本页严格预留给真实华为云控制台与公网网关运行截图；配套 capture_evidence.py --base-url 可一键导出脱敏证据包。',
+         '华为云工作流待联调。四项验收将通过 AgentArts 控制台和隔离软件模拟网关记录。',
          size=13.5, fill=AMBER, bold=True)
     slots = [
-        ('证据位 1 · AgentArts 多智能体 Trace', '展示中央路由 → 离家/巡检/照护子 Agent 节点调用轨迹与真实耗时'),
-        ('证据位 2 · 知识库召回与 MaaS 模型', '展示 RULE-001~003 / SOP-001 命中片段、真实模型标识与版本号'),
-        ('证据位 3 · 端到端 ID 关联与确认读回', '展示 Session ID ↔ Proposal ID ↔ Request ID 与执行前后状态读回'),
-        ('证据位 4 · 安全护栏拒绝与漂移演练', '展示确认前状态漂移拦截（400 state_drift_blocked）与幂等重复防派发'),
+        ('AgentArts 工作流 Trace', '执行离家、巡检和照护场景，记录中央路由选择的节点、工具调用与实际耗时。'),
+        ('知识库命中与模型版本', '核对 RULE-001 至 RULE-003 和 SOP-001 的召回片段，记录 MaaS 模型名称与版本。'),
+        ('确认、回执与状态读回', '关联会话、提案与请求 ID，核对显式确认前后的设备状态和执行回执。'),
+        ('状态漂移与重复请求', '在确认前改变被跳过设备的状态，检查旧提案被拦截，并核对同一请求 ID 的重复提交结果。'),
     ]
     for i, (head, sub) in enumerate(slots):
         row, col = divmod(i, 2)
         x, y = 0.76 + col * 6.02, 2.12 + row * 1.98
         rect(s, x, y, 5.78, 1.72, WHITE, line_color=AMBER, rounded=True)
-        label(s, x + 4.46, y + 0.16, 1.12, '待补真图', PALE_AMBER, AMBER)
         text(s, x + 0.22, y + 0.18, 4.15, 0.36, head, size=15, fill=NAVY, bold=True)
         text(s, x + 0.22, y + 0.68, 5.34, 0.84, sub, size=12.5, fill=INK)
-    text(s, 0.76, 6.26, 11.80, 0.34, '严守学术与赛事规范：不以本地合成轨迹冒充云端 Trace，不以架构示意图冒充调用截图。',
-         size=11.5, fill=RED, bold=True)
+    text(s, 0.76, 6.26, 11.80, 0.34, '云端 Trace、模型调用与实体设备验证结果将在实测后更新。',
+         size=11.5, fill=MUTED)
 
     # 10. Application Value & Commercialization (40% Weight)
     s = new_slide(prs, '应用价值、推广路径与商业落地模式', '09 · 应用与商业价值（40%）', 10, use_template=use_template)
@@ -471,7 +470,7 @@ def build(template_path: Path | None = None, output_path: Path = DEFAULT_OUTPUT,
         s = new_slide(prs, '演进路线：从可信软件闭环迈向云边实物协同', '11 · 演进路线与致谢', 12, use_template=False)
 
     milestones = [
-        ('阶段一（已完成）', '可信边缘底座与本地闭环', '271 项自动化单测 + 50 例消融 100% 通过；标准 MCP 服务、可视化控制台与 Linux 安全部署包就绪。', TEAL, PALE_TEAL),
+        ('阶段一（已完成）', '可信边缘底座与本地闭环', '本地验收通过 288 项 v11 测试和 15 项部署与评测测试。50 条冻结用例通过。', TEAL, PALE_TEAL),
         ('阶段二（当前推进）', '华为云 AgentArts 真云端实录', '导入知识库与多智能体工作流，挂接 MaaS 与公网 HTTPS MCP，完成 APM/AOM 链路追踪取证与初赛录屏。', AMBER, PALE_AMBER),
         ('阶段三（决赛拓展）', 'IoTDA 实物与 ESP-CSI 实采', '新增华为云 IoTDA MQTT 适配器对接低压灯具/门磁/SOS 硬件，补齐双板 ESP32-C6 CSI 真实遮挡采集。', COBALT, PALE_BLUE),
     ]

@@ -27,6 +27,7 @@ from checklist import (
 )
 from cli import DEFAULT_CATALOG, DEFAULT_STATES, load
 from controller import Controller, SoftwareClient
+from home_assistant_care_monitor import HomeAssistantCareMonitor
 from inventory import DeviceInventory, demo_household
 from mcp_server import SenseHomeMCPServer
 from native_ha_adapter import NativeHAAdapter
@@ -52,6 +53,7 @@ class DemoApp:
         self.csi_csv = csi_csv
         self.contexts = {}
         self.context_lock = threading.Lock()
+        self.ha_client = None
         self.db_path = self.directory / 'web.sqlite'
         with self.db() as db:
             db.execute('CREATE TABLE IF NOT EXISTS web_owners (kind TEXT, id TEXT, owner TEXT, PRIMARY KEY(kind,id))')
@@ -60,6 +62,7 @@ class DemoApp:
             if not ha_token:
                 raise ValueError('Set SENSEHOME_HA_TOKEN for Home Assistant mode')
             ha = HAClient(ha_url, ha_token)
+            self.ha_client = ha
             rooms_file = self.directory / 'rooms.json'
             rooms = load(rooms_file) if rooms_file.is_file() else {}
             adapter = NativeHAAdapter(ha, rooms={key: value if isinstance(value, str) else value['room']
@@ -75,6 +78,12 @@ class DemoApp:
             self.inventory = DeviceInventory(self.controller, extra_states=extra)
         self.scheduler = LightScheduler(self.directory / 'schedules.sqlite', self.controller)
         self.care = CareStore(self.directory / 'care.sqlite')
+        self.care_monitor = None
+        care_sources_file = self.directory / 'care_sources.json'
+        if self.ha_client is not None and care_sources_file.is_file():
+            self.care_monitor = HomeAssistantCareMonitor(
+                self.directory / 'care-monitor.sqlite', self.care, self.ha_client,
+                load(care_sources_file))
         self.mcp = SenseHomeMCPServer(self)
 
     @contextmanager
@@ -556,7 +565,8 @@ class DemoApp:
                 return self.scheduler.confirm(key, body['digest'])
             return self.scheduler.cancel(key)
         if method == 'GET' and path == '/api/v1/care/incidents':
-            return dict(incidents=self.care.list_incidents())
+            return dict(incidents=self.care.list_incidents(),
+                        care_monitor=self.care_monitor.health() if self.care_monitor else [])
         if method == 'POST' and path == '/api/v1/care/events':
             if set(body) - {'event_id', 'area_id'} or 'event_id' not in body:
                 raise ValueError('provide an event ID and optional area')
@@ -585,6 +595,14 @@ class DemoApp:
                 self.care.expire_due()
             except Exception as exc:
                 LOG.error('Background task failed: %s', type(exc).__name__)
+
+    def background_care(self, stop):
+        while not stop.is_set():
+            try:
+                self.care_monitor.poll_once(stop=stop)
+            except Exception as exc:
+                LOG.error('SOS sensor polling failed: %s', type(exc).__name__)
+            stop.wait(2)
 
 
 class DemoHandler(BaseHTTPRequestHandler):
@@ -725,8 +743,11 @@ def main():
     stop = threading.Event()
     with ThreadingHTTPServer((args.bind, args.port), DemoHandler) as server:
         server.app = app
-        worker = threading.Thread(target=app.background, args=(stop,), daemon=True)
-        worker.start()
+        workers = [threading.Thread(target=app.background, args=(stop,), daemon=True)]
+        if app.care_monitor is not None:
+            workers.append(threading.Thread(target=app.background_care, args=(stop,), daemon=True))
+        for worker in workers:
+            worker.start()
         print(f'SenseHome demo: http://{args.bind}:{server.server_port}/', flush=True)
         try:
             server.serve_forever()
@@ -734,7 +755,8 @@ def main():
             pass
         finally:
             stop.set()
-            worker.join()
+            for worker in workers:
+                worker.join()
 
 
 if __name__ == '__main__':

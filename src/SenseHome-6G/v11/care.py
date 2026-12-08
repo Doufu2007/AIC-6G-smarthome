@@ -26,9 +26,16 @@ class CareStore:
                     deadline_at REAL NOT NULL,
                     status TEXT NOT NULL CHECK (status IN ('pending_ack', 'acked', 'escalated')),
                     acknowledged_at REAL,
-                    escalated_at REAL
+                    escalated_at REAL,
+                    source TEXT NOT NULL DEFAULT 'simulated',
+                    source_entity_id TEXT
                 )
             ''')
+            columns = {row['name'] for row in db.execute('PRAGMA table_info(incidents)')}
+            if 'source' not in columns:
+                db.execute("ALTER TABLE incidents ADD COLUMN source TEXT NOT NULL DEFAULT 'simulated'")
+            if 'source_entity_id' not in columns:
+                db.execute('ALTER TABLE incidents ADD COLUMN source_entity_id TEXT')
             db.execute('''CREATE INDEX IF NOT EXISTS incident_deadlines
                           ON incidents(deadline_at) WHERE status='pending_ack' ''')
 
@@ -75,11 +82,20 @@ class CareStore:
             at = incident['escalated_at']
             timeline.append({'kind': 'escalation_notice', 'at': at})
             notices.append(cls._notice(event_id, 'escalation', at))
-        return {**incident, 'event_id': event_id, 'source': 'simulated', 'type': 'sos',
+        return {**incident, 'event_id': event_id, 'type': 'sos',
                 'timeline': timeline, 'notifications': notices}
 
-    def create_event(self, event_id, *, area_id='bedroom', occurred_at=None):
+    def create_event(self, event_id, *, area_id='bedroom', occurred_at=None,
+                     source='simulated', source_entity_id=None):
         self._check_id(event_id)
+        if source not in ('simulated', 'home_assistant'):
+            raise ValueError('invalid SOS source')
+        if source_entity_id is not None:
+            if (source != 'home_assistant' or not isinstance(source_entity_id, str)
+                    or not re.fullmatch(r'[a-z_]+\.[a-z0-9_]+', source_entity_id)):
+                raise ValueError('invalid source entity ID')
+        elif source == 'home_assistant':
+            raise ValueError('Home Assistant events require a source entity ID')
         if (not isinstance(area_id, str) or not 0 < len(area_id.strip()) <= 80
                 or not all(character.isprintable() for character in area_id)):
             raise ValueError('invalid room ID')
@@ -92,14 +108,16 @@ class CareStore:
             self._expire(db, now)
             prior = db.execute('SELECT * FROM incidents WHERE id=?', (event_id,)).fetchone()
             if prior is not None:
-                if prior['area_id'] != area_id or (occurred_at is not None and prior['occurred_at'] != occurred_at):
+                if (prior['area_id'] != area_id or prior['source'] != source
+                        or prior['source_entity_id'] != source_entity_id
+                        or (occurred_at is not None and prior['occurred_at'] != occurred_at)):
                     raise ValueError('event ID already exists with a different payload')
                 return self._result(prior)
             db.execute('''INSERT INTO incidents
-                          (id, area_id, occurred_at, created_at, deadline_at, status)
-                          VALUES (?, ?, ?, ?, ?, 'pending_ack')''',
+                          (id, area_id, occurred_at, created_at, deadline_at, status, source, source_entity_id)
+                          VALUES (?, ?, ?, ?, ?, 'pending_ack', ?, ?)''',
                        (event_id, area_id, now if occurred_at is None else occurred_at,
-                        now, now + self.ack_timeout_seconds))
+                        now, now + self.ack_timeout_seconds, source, source_entity_id))
             return self._result(db.execute('SELECT * FROM incidents WHERE id=?', (event_id,)).fetchone())
 
     def get_incident(self, event_id):

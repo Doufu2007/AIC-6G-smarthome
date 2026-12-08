@@ -1,0 +1,187 @@
+"""Compare curtain state predictions using completed CSI trial captures."""
+
+import argparse
+import csv
+import hashlib
+from itertools import zip_longest
+import json
+import math
+from pathlib import Path
+
+from sensing import ActionStateModel, OfflineModelTrial, Transition, observe_csi
+
+
+_STATES = {'open', 'closed', 'partial'}
+_ACTIONS = {'open', 'close', 'hold', 'stop'}
+_TIMING_COLUMNS = ['frame_index', 'sequence', 'captured_at_utc', 'elapsed_seconds', 'phase']
+
+
+def _sidecar(manifest, name):
+    if (not isinstance(name, str) or not name or Path(name).name != name
+            or Path(name).suffix.lower() != '.csv'):
+        raise ValueError('Expected a sibling CSV filename')
+    path = (manifest.parent / name).resolve()
+    if path.parent != manifest.parent:
+        raise ValueError('Expected a sibling CSV filename')
+    return path
+
+
+def _elapsed(value):
+    if type(value) not in (int, float) or not math.isfinite(value) or value < 0:
+        raise ValueError('Invalid elapsed time')
+    return value
+
+
+def _load_transition(manifest, window_seconds):
+    try:
+        metadata = json.loads(manifest.read_text(encoding='utf-8-sig'))
+        if (metadata['capture_status'] != 'complete' or metadata['label_status'] != 'complete'
+                or metadata['source'] != 'esp_csi_serial'):
+            raise ValueError('Capture or ESP-CSI labels are incomplete')
+        trial = metadata['trial']
+        trial_id = trial['trial_id']
+        initial, action, truth = trial['initial_state'], trial['action'], trial['ground_truth_state']
+        if not isinstance(trial_id, str) or not trial_id.strip():
+            raise ValueError('Expected a trial ID')
+        if initial not in _STATES or action not in _ACTIONS or truth not in _STATES:
+            raise ValueError('Expected known curtain states and a supported action')
+        events = metadata['events']
+        start = [event for event in events if event['kind'] == 'action_started']
+        observed = [event for event in events if event['kind'] == 'ground_truth_observed']
+        if len(start) != 1 or len(observed) != 1:
+            raise ValueError('Expected one action marker and one ground truth marker')
+        if observed[0].get('state') != truth:
+            raise ValueError('The ground truth marker differs from the trial label')
+        begin = _elapsed(start[0]['elapsed_seconds'])
+        observed_at = _elapsed(observed[0]['elapsed_seconds'])
+        duration = _elapsed(metadata['duration_seconds'])
+        end = round(begin + window_seconds, 6)
+        if not begin < end <= observed_at <= duration:
+            raise ValueError('Independent ground truth must be recorded at or after the action window ends, within capture')
+        raw_path = _sidecar(manifest, metadata['raw_csv'])
+        timing_path = _sidecar(manifest, metadata['timestamps_csv'])
+        if raw_path == timing_path:
+            raise ValueError('Expected distinct raw and timestamp CSV files')
+        frame_count = metadata['frame_count']
+        if type(frame_count) is not int or frame_count < 0:
+            raise ValueError('Invalid manifest frame count')
+        if frame_count == 0:
+            raise ValueError('Capture contains no CSI frames')
+
+        window = []
+        previous = count = 0
+        raw_sha256 = hashlib.sha256()
+        with raw_path.open(encoding='utf-8-sig') as raw, \
+                timing_path.open(encoding='utf-8-sig', newline='') as timings:
+            timestamps = csv.DictReader(timings, strict=True)
+            if timestamps.fieldnames != _TIMING_COLUMNS:
+                raise ValueError('Unexpected timestamp CSV columns')
+            for count, (raw_line, timing) in enumerate(zip_longest(raw, timestamps), 1):
+                if raw_line is None or timing is None:
+                    raise ValueError('Raw and timestamp row counts differ')
+                raw_sha256.update(raw_line.encode('utf-8'))
+                parts = next(csv.reader([raw_line]))
+                if (len(parts) < 2 or parts[0] != 'CSI_DATA' or None in timing
+                        or timing['frame_index'] != str(count) or timing['sequence'] != parts[1]):
+                    raise ValueError('Frame index or sequence does not match the raw CSV')
+                at = _elapsed(float(timing['elapsed_seconds']))
+                if not previous <= at <= duration:
+                    raise ValueError('Frame times are out of order or outside capture')
+                previous = at
+                if begin <= at <= end:
+                    window.append(raw_line)
+        if count != frame_count:
+            raise ValueError('CSV row count differs from the manifest frame count')
+    except (csv.Error, OSError, KeyError, TypeError, ValueError) as exc:
+        raise ValueError(f'{manifest}: {exc}') from exc
+
+    observation = observe_csi(window)
+    transition = Transition(trial_id, initial, action, observation['status'], truth)
+    return transition, {
+        'trial_id': trial_id, 'manifest': str(manifest), 'batch': str(manifest.parent),
+        'raw_csi_sha256': raw_sha256.hexdigest(),
+        'source': metadata['source'], 'visibility': trial.get('visibility'),
+        'initial_state': initial, 'action': action, 'ground_truth_state': truth,
+        'action_window_seconds': [begin, end], 'ground_truth_observed_at_seconds': observed_at,
+        'window_frames': len(window),
+        'csi_status': observation['status'], 'csi_quality': observation['quality'],
+    }
+
+
+def _model_report(model, samples):
+    predictions = []
+    correct = abstain = 0
+    for row in samples:
+        prediction = model.predict(row.state, row.action, row.csi_status)
+        predicted = prediction['predicted_state']
+        correct += predicted == row.next_state
+        abstain += predicted == 'unknown'
+        predictions.append({'trial_id': row.sample_id, **prediction})
+    return {'correct': correct, 'total': len(samples), 'abstain': abstain,
+            'accuracy': correct / len(samples), 'predictions': predictions}
+
+
+def evaluate_captures(train_manifests, holdout_manifests, *, window_seconds=2.0):
+    if not 0.000001 <= _elapsed(window_seconds) <= 600:
+        raise ValueError('Action window must be between one microsecond and 600 seconds')
+    window_seconds = round(window_seconds, 6)
+    train_paths = [Path(path).resolve() for path in train_manifests]
+    holdout_paths = [Path(path).resolve() for path in holdout_manifests]
+    if not train_paths or not holdout_paths:
+        raise ValueError('Both train and holdout require capture manifests')
+    if {path.parent for path in train_paths} & {path.parent for path in holdout_paths}:
+        raise ValueError('A capture batch directory cannot appear in both splits')
+
+    splits, transitions = {}, {}
+    seen = set()
+    seen_captures = set()
+    for split, manifests in (('train', train_paths), ('holdout', holdout_paths)):
+        rows, details = [], []
+        for path in manifests:
+            row, detail = _load_transition(path, window_seconds)
+            if row.sample_id in seen:
+                raise ValueError(f'Duplicate trial ID: {row.sample_id}')
+            capture_hash = detail['raw_csi_sha256']
+            if capture_hash in seen_captures:
+                raise ValueError(f'The same raw CSI content appears in multiple trials: {path}')
+            seen.add(row.sample_id)
+            seen_captures.add(capture_hash)
+            rows.append(row)
+            details.append(detail)
+        transitions[split] = rows
+        splits[split] = {'trials': len(rows), 'usable_csi': sum(row.csi_status != 'missing' for row in rows),
+                         'samples': details}
+
+    train, holdout = transitions['train'], transitions['holdout']
+    baseline = ActionStateModel('state_action', train, use_csi=False)
+    candidate = ActionStateModel('state_action_csi', train)
+    trial = OfflineModelTrial(baseline, holdout)
+    result = trial.evaluate_candidate(candidate)
+    if result['eligible']:
+        trial.promote(candidate.version)
+        trial.rollback()
+    return {
+        'mode': 'offline_capture_evaluation', 'prediction_scope': 'post_action_state_inference',
+        'window_seconds': window_seconds, 'splits': splits,
+        'models': {model.version: _model_report(model, holdout) for model in (baseline, candidate)},
+        'rsi': {'scope': 'offline_version_trial', 'history': trial.history,
+                'active_version': trial.active_version},
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--train', nargs='+', type=Path, required=True, help='training manifest files')
+    parser.add_argument('--holdout', nargs='+', type=Path, required=True, help='holdout manifest files')
+    parser.add_argument('--window-seconds', type=float, default=2.0,
+                        help='fixed CSI window after the action marker (default: 2 seconds)')
+    args = parser.parse_args()
+    try:
+        report = evaluate_captures(args.train, args.holdout, window_seconds=args.window_seconds)
+    except ValueError as exc:
+        parser.error(str(exc))
+    print(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False))
+
+
+if __name__ == '__main__':
+    main()

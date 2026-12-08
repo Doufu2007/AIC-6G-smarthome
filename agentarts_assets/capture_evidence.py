@@ -261,15 +261,19 @@ def capture_live(base_url: str, operator_key: str) -> dict:
         })
 
     st_m, manifest = _http_call(base_url, '/api/v1/mcp/manifest', operator_key, session_id)
+    gateway_scenarios_passed = all(s['passed'] for s in scenarios)
+    agentarts_invoked = workflow_mode == 'agentarts' and any(s.get('agentarts_session_id') for s in scenarios)
     return {
         'captured_at': datetime.now(timezone.utc).isoformat(),
         'mode': f"live_gateway ({info.get('mode')})",
         'gateway_origin': f'{parsed.scheme}://{parsed.netloc}',
         'workflow': workflow_mode,
-        'agentarts_invoked': workflow_mode == 'agentarts' and any(s.get('agentarts_session_id') for s in scenarios),
-        'physical_devices': info.get('mode') != 'software-demo',
+        'gateway_scenarios_passed': gateway_scenarios_passed,
+        'agentarts_invoked': agentarts_invoked,
+        'home_assistant_connected': info.get('mode') == 'home-assistant',
+        'physical_devices': False,
         'mcp_security_posture': manifest.get('security_posture') if st_m == 200 else {},
-        'all_passed': all(s['passed'] for s in scenarios),
+        'all_passed': gateway_scenarios_passed and agentarts_invoked,
         'scenarios': scenarios,
     }
 
@@ -285,7 +289,10 @@ def write_bundle(bundle: dict, output_dir: Path) -> tuple[Path, Path]:
         f"- 采集时间（UTC）：`{bundle['captured_at']}`",
         f"- 运行模式：`{bundle['mode']}`",
         f"- 是否调用真实 AgentArts：`{bundle['agentarts_invoked']}`",
-        f"- 是否连接实体家电：`{bundle['physical_devices']}`",
+        f"- Home Assistant 已连接：`{bundle.get('home_assistant_connected', False)}`",
+        f"- 实体设备已独立验证：`{bundle['physical_devices']}`",
+        f"- 网关场景通过：`{bundle.get('gateway_scenarios_passed', bundle['all_passed'])}`",
+        f"- 本次验收通过：`{bundle['all_passed']}`",
         f"- MCP 安全边界：`{json.dumps(bundle.get('mcp_security_posture', {}), ensure_ascii=False)}`",
         '',
         '| 编号 | 场景 | 结果 | 关键追踪标识 |',
@@ -322,6 +329,7 @@ def main(argv=None) -> int:
     print(json.dumps({
         'mode': bundle['mode'],
         'agentarts_invoked': bundle['agentarts_invoked'],
+        'gateway_scenarios_passed': bundle.get('gateway_scenarios_passed', bundle['all_passed']),
         'all_passed': bundle['all_passed'],
         'json': str(json_path),
         'markdown': str(md_path),

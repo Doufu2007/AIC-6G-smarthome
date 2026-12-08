@@ -36,6 +36,7 @@ def _set_run_font(run, *, name='Microsoft YaHei', size=10.5, bold=False, color=I
 
 def _add_rich_runs(paragraph, text: str, *, size=10.5, base_color=INK):
     cleaned = re.sub(r'`([^`]+)`', r'\1', text)
+    cleaned = re.sub(r'\[([^\]]+)\]\([^)]+\)', r'\1', cleaned)
     parts = re.split(r'(\*\*[^*]+\*\*)', cleaned)
     for part in parts:
         if not part:
@@ -76,6 +77,7 @@ def _flush_table(doc: Document, rows: list[list[str]]):
     for r_idx, row_cells in enumerate(rows):
         row = table.rows[r_idx]
         tr_pr = row._tr.get_or_add_trPr()
+        tr_pr.append(OxmlElement('w:cantSplit'))
         if r_idx == 0:
             tr_pr.append(OxmlElement('w:tblHeader'))
         for c_idx in range(cols):
@@ -149,7 +151,8 @@ def build_docx(source_md: Path = SOURCE_MD, output_path: Path = DEFAULT_OUT) -> 
             p.alignment = WD_ALIGN_PARAGRAPH.CENTER
             p.paragraph_format.space_before = Pt(4)
             p.paragraph_format.space_after = Pt(6)
-            run = p.add_run(stripped[2:].strip())
+            heading = stripped[2:].strip().replace('）作品信息', '）\n作品信息', 1)
+            run = p.add_run(heading)
             _set_run_font(run, size=18, bold=True, color=NAVY)
             sub = doc.add_paragraph()
             sub.alignment = WD_ALIGN_PARAGRAPH.CENTER

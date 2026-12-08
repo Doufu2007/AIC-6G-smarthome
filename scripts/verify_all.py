@@ -2,7 +2,7 @@
 
 Runs every automated check in the repository from a single command:
   1. Python syntax compilation check on all key modules
-  2. v11 unit & integration test suite (257 tests)
+  2. v11 unit & integration test suite
   3. AgentArts asset tests (run_eval, run_ablation, capture_evidence, verify_gateway)
   4. 50-case frozen local regression & real v11.0-vs-v11.1 code-path ablation
   5. Local 6-scenario evidence capture verification

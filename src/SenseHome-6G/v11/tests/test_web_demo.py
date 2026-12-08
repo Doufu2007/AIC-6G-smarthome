@@ -1,6 +1,9 @@
 import tempfile
+import json
+import threading
 import unittest
-from unittest.mock import patch
+from pathlib import Path
+from unittest.mock import Mock, patch
 
 from agentarts import AgentArtsWorkflow
 
@@ -12,6 +15,9 @@ class WebDemoTests(unittest.TestCase):
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
         self.app = DemoApp(self.directory.name, 'operator-secret', 'tool-secret')
+
+    def test_software_demo_has_no_home_assistant_care_monitor(self):
+        self.assertIsNone(self.app.care_monitor)
 
     def test_agent_tool_cannot_confirm_and_duplicate_is_replayed(self):
         card = self.app.propose({'text': '打开书房阅读灯'}, owner='alice')
@@ -60,6 +66,68 @@ class WebDemoTests(unittest.TestCase):
         self.assertEqual(outgoing.get_header('Authorization'), 'Bearer runtime-key')
         self.assertTrue(outgoing.get_header('X-hw-agentarts-session-id'))
         self.assertEqual(json.loads(outgoing.data), {'inputs': {'query': '打开灯', 'context': 'one-context'}})
+
+    def test_home_assistant_care_sources_create_real_source_incidents(self):
+        class FixtureHA:
+            def __init__(self, *args, **kwargs):
+                self.states = {
+                    'light.test': dict(entity_id='light.test', state='off', attributes={},
+                                       last_updated='2026-11-26T10:00:00+00:00'),
+                    'binary_sensor.bedroom_sos': dict(entity_id='binary_sensor.bedroom_sos', state='on',
+                                                      attributes={}, last_updated='2026-11-26T10:01:00+00:00',
+                                                      last_changed='2026-11-26T10:01:00+00:00'),
+                }
+
+            def get_state(self, entity_id):
+                return self.states[entity_id]
+
+            def get_states(self):
+                return list(self.states.values())
+
+        folder = Path(self.directory.name) / 'ha-home'
+        folder.mkdir()
+        (folder / 'catalog.json').write_text(json.dumps([
+            dict(entity_id='light.test', kind='light', room='卧室', name='床头灯', aliases=[], available=True)
+        ]), encoding='utf8')
+        (folder / 'care_sources.json').write_text(json.dumps({
+            'binary_sensor.bedroom_sos': {'area_id': 'bedroom'}
+        }), encoding='utf8')
+        with patch('web_demo.HAClient', FixtureHA):
+            app = DemoApp(folder, 'operator-secret', 'tool-secret', ha_url='http://127.0.0.1:8123', ha_token='token')
+        care_monitor = getattr(app, 'care_monitor', None)
+        self.assertIsNotNone(care_monitor, 'Home Assistant SOS sources are not wired into the web service')
+        incidents = care_monitor.poll_once()
+        self.assertEqual(len(incidents), 1)
+        self.assertEqual(incidents[0]['source'], 'home_assistant')
+        self.assertEqual(incidents[0]['source_entity_id'], 'binary_sensor.bedroom_sos')
+        response = app.dispatch('GET', '/api/v1/care/incidents', {}, {}, 'operator', 'operator-session')
+        self.assertEqual(response['care_monitor'][0]['status'], 'ok')
+
+    def test_background_schedule_does_not_wait_for_home_assistant_poll(self):
+        stop = threading.Event()
+        poll_started = threading.Event()
+        release_poll = threading.Event()
+        scheduler_ran = threading.Event()
+
+        def slow_poll(**kwargs):
+            poll_started.set()
+            release_poll.wait(5)
+
+        self.app.care_monitor = Mock(poll_once=slow_poll)
+        self.app.scheduler.run_due = scheduler_ran.set
+        care_worker = threading.Thread(target=self.app.background_care, args=(stop,))
+        schedule_worker = threading.Thread(target=self.app.background, args=(stop,))
+        care_worker.start()
+        try:
+            self.assertTrue(poll_started.wait(2))
+            schedule_worker.start()
+            self.assertTrue(scheduler_ran.wait(2))
+        finally:
+            stop.set()
+            release_poll.set()
+            care_worker.join()
+            if schedule_worker.ident is not None:
+                schedule_worker.join()
 
 
 if __name__ == '__main__':
