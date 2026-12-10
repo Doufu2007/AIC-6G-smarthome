@@ -59,6 +59,12 @@ class NativeHAAdapter:
             raise HAError('invalid_native_state')
         state = copy.deepcopy(value)
         attrs = state.setdefault('attributes', {})
+        # HA templates can serialize integer percentages as floats. Keep
+        # action validation exact and normalize only integral observations.
+        percent_attribute = {'cover': 'current_position', 'fan': 'percentage'}.get(kind)
+        percent = attrs.get(percent_attribute)
+        if type(percent) is float and 0 <= percent <= 100 and percent.is_integer():
+            attrs[percent_attribute] = int(percent)
         services = []
         brightness = False
         if kind in ('light', 'switch'):

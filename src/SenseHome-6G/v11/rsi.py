@@ -88,6 +88,11 @@ class ModelRegistry:
                     version TEXT NOT NULL, revision INTEGER NOT NULL, detail TEXT NOT NULL,
                     recorded_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                 );
+                CREATE TABLE IF NOT EXISTS sensing_shadow_windows (
+                    area TEXT NOT NULL, candidate TEXT NOT NULL, revision INTEGER NOT NULL,
+                    observed_at TEXT NOT NULL, detail TEXT NOT NULL,
+                    PRIMARY KEY (area, candidate, revision, observed_at)
+                );
             """)
 
     @contextmanager
@@ -258,6 +263,78 @@ class ModelRegistry:
         if window_seconds is not None and spec['window_seconds'] != window_seconds:
             return None
         return _model(active['version'], spec).predict(state, action, csi_status)
+
+    def shadow_pair(self, area, candidate):
+        """Freeze model versions for an evaluated candidate and the current baseline."""
+        with self._db() as db:
+            active = self._active(db, area)
+            if active is None or active['version'] == candidate:
+                raise ValueError('Shadow monitoring requires a candidate distinct from the active version')
+            evaluated = db.execute(
+                """SELECT 1 FROM sensing_events WHERE area=? AND version=? AND revision=?
+                   AND operation='evaluate' LIMIT 1""",
+                (area, candidate, active['revision']),
+            ).fetchone()
+            if evaluated is None:
+                raise ValueError('Evaluate the shadow candidate against the current active revision first')
+            baseline_spec = self._spec(db, area, active['version'])
+            candidate_spec = self._spec(db, area, candidate)
+        return (active['revision'], baseline_spec['window_seconds'], _model(active['version'], baseline_spec),
+                _model(candidate, candidate_spec))
+
+    def record_shadow_window(self, area, candidate, revision, detail):
+        """Keep a paired window only while its baseline revision is current."""
+        with self._db(write=True) as db:
+            active = self._active(db, area)
+            if active is None or active['revision'] != revision:
+                return False
+            result = db.execute(
+                'INSERT OR IGNORE INTO sensing_shadow_windows VALUES(?,?,?,?,?)',
+                (area, candidate, revision, detail['observed_at'], _encoded(detail)),
+            )
+            return bool(result.rowcount)
+
+    def shadow_report(self, area, candidate, *, include_windows=False):
+        summaries = {}
+        with self._db() as db:
+            if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sensing_shadow_windows'").fetchone() is None:
+                return []
+            windows = db.execute(
+                """SELECT revision, detail FROM sensing_shadow_windows
+                   WHERE area=? AND candidate=? ORDER BY revision, observed_at""",
+                (area, candidate),
+            )
+            for window in windows:
+                row = json.loads(window['detail'])
+                revision = window['revision']
+                if revision not in summaries:
+                    summaries[revision] = {
+                        'revision': revision, 'baseline_version': row['baseline']['model_version'],
+                        'candidate_version': candidate, 'windows': 0, 'labeled': 0, 'missing_reference': 0,
+                        'missing_csi': 0,
+                        'baseline_correct': 0, 'candidate_correct': 0, 'baseline_only_correct': 0,
+                        'candidate_only_correct': 0, 'baseline_unknown': 0, 'candidate_unknown': 0,
+                    }
+                    if include_windows:
+                        summaries[revision]['rows'] = []
+                report = summaries[revision]
+                report['windows'] += 1
+                report['missing_csi'] += row['baseline']['csi_status'] == 'missing'
+                truth = row['reference'].get('reference_state')
+                report['missing_reference'] += truth is None
+                if truth is not None:
+                    baseline = row['baseline']['predicted_state']
+                    proposed = row['candidate']['predicted_state']
+                    report['labeled'] += 1
+                    report['baseline_correct'] += baseline == truth
+                    report['candidate_correct'] += proposed == truth
+                    report['baseline_only_correct'] += baseline == truth and proposed != truth
+                    report['candidate_only_correct'] += proposed == truth and baseline != truth
+                    report['baseline_unknown'] += baseline == 'unknown'
+                    report['candidate_unknown'] += proposed == 'unknown'
+                if include_windows:
+                    report['rows'].append(row)
+        return list(summaries.values())
 
     def report(self, *, audit=False):
         with self._db() as db:

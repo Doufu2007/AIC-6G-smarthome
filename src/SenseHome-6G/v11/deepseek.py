@@ -1,4 +1,4 @@
-"""Ask DeepSeek for a household intent with no access to the local inventory."""
+"""Ask a language model for a household intent without passing device inventory."""
 
 import json
 import os
@@ -44,41 +44,34 @@ class DeepSeekError(ValueError):
         self.http_status = http_status
 
 
-class DeepSeekPlanner:
-    def __init__(self, key, *, model=DEFAULT_MODEL, timeout=20):
-        if not isinstance(key, str) or not key.strip() or not key.isascii() or not key.isprintable():
-            raise ValueError('Set a valid DEEPSEEK_API_KEY')
-        if not isinstance(model, str) or not MODEL_NAME.fullmatch(model) or key in model:
-            raise ValueError('DEEPSEEK_MODEL contains invalid characters')
+class _IntentModel:
+    def __init__(self, *, endpoint, model, timeout, key=None):
+        if not isinstance(model, str) or not MODEL_NAME.fullmatch(model) or (key and key in model):
+            raise ValueError('Model name contains invalid characters')
         if type(timeout) not in (int, float) or not 0 < timeout <= 120:
-            raise ValueError('DEEPSEEK_TIMEOUT must be a number within (0, 120]')
+            raise ValueError('Model timeout must be a number within (0, 120]')
+        self.endpoint = endpoint
+        self.remote = endpoint == ENDPOINT
         self._key = key
         self.model = model
         self.timeout = timeout
-
-    @classmethod
-    def from_env(cls):
-        try:
-            timeout = float(os.environ.get('DEEPSEEK_TIMEOUT', '20'))
-        except ValueError:
-            raise ValueError('DEEPSEEK_TIMEOUT must be a number within (0, 120]') from None
-        return cls(os.environ.get('DEEPSEEK_API_KEY'),
-                   model=os.environ.get('DEEPSEEK_MODEL', DEFAULT_MODEL), timeout=timeout)
 
     def __call__(self, text):
         started = time.perf_counter()
         payload = {
             'model': self.model,
             'messages': [{'role': 'system', 'content': SYSTEM_PROMPT}, {'role': 'user', 'content': text}],
-            'thinking': {'type': 'disabled'},
             'response_format': {'type': 'json_object'},
             'temperature': 0,
             'max_tokens': 1200,
             'stream': False,
         }
-        request = Request(ENDPOINT, method='POST', headers={'Content-Type': 'application/json'},
+        if self.remote:
+            payload['thinking'] = {'type': 'disabled'}
+        request = Request(self.endpoint, method='POST', headers={'Content-Type': 'application/json'},
                           data=json.dumps(payload, ensure_ascii=False).encode('utf-8'))
-        request.add_unredirected_header('Authorization', 'Bearer ' + self._key)
+        if self._key is not None:
+            request.add_unredirected_header('Authorization', 'Bearer ' + self._key)
         try:
             status, headers, _, raw = request_response(request, self.timeout, max_bytes=65536)
         except (OSError, ValueError):
@@ -96,13 +89,42 @@ class DeepSeekPlanner:
         except (ValueError, KeyError, IndexError, TypeError):
             raise DeepSeekError('invalid_response', status) from None
         runtime = {
-            'transport': 'https_response',
+            'transport': 'https_response' if self.remote else 'loopback_http_response',
             'http_status': status,
             'model': self.model,
             'elapsed_ms': round((time.perf_counter() - started) * 1000, 2),
         }
         response_headers = {name.lower(): value for name, value in headers.items()}
         request_id = response_headers.get('x-request-id', '')
-        if REQUEST_ID.fullmatch(request_id) and self._key not in request_id:
+        if REQUEST_ID.fullmatch(request_id) and (self._key is None or self._key not in request_id):
             runtime['provider_request_id'] = request_id
         return intent, runtime
+
+
+class DeepSeekPlanner(_IntentModel):
+    def __init__(self, key, *, model=DEFAULT_MODEL, timeout=20):
+        if not isinstance(key, str) or not key.strip() or not key.isascii() or not key.isprintable():
+            raise ValueError('Set a valid DEEPSEEK_API_KEY')
+        super().__init__(endpoint=ENDPOINT, model=model, timeout=timeout, key=key)
+
+    @classmethod
+    def from_env(cls):
+        try:
+            timeout = float(os.environ.get('DEEPSEEK_TIMEOUT', '20'))
+            if not 0 < timeout <= 120:
+                raise ValueError
+        except ValueError:
+            raise ValueError('DEEPSEEK_TIMEOUT must be a number within (0, 120]') from None
+        return cls(os.environ.get('DEEPSEEK_API_KEY'),
+                   model=os.environ.get('DEEPSEEK_MODEL', DEFAULT_MODEL), timeout=timeout)
+
+
+class LocalModelPlanner(_IntentModel):
+    def __init__(self, port, *, model='qwen2.5-1.5b-instruct', timeout=60):
+        if type(port) is not int or not 1 <= port <= 65535:
+            raise ValueError('Local model port must be within 1..65535')
+        key = os.environ.get('SENSEHOME_LOCAL_MODEL_KEY')
+        if key is not None and (not key or not key.isascii() or not key.isprintable()):
+            raise ValueError('Set a valid SENSEHOME_LOCAL_MODEL_KEY')
+        super().__init__(endpoint=f'http://127.0.0.1:{port}/v1/chat/completions', model=model, timeout=timeout,
+                         key=key)

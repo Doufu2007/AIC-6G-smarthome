@@ -1,0 +1,124 @@
+{
+  "captured_at": "2026-12-10T15:52:50.584915+00:00",
+  "scope": "official_home_assistant_virtual_template_entities_over_real_websocket_and_rest",
+  "physical_devices": false,
+  "ha_version": "2026.11.3",
+  "endpoint": "loopback",
+  "registry_rooms": [
+    "客厅",
+    "书房",
+    "卧室",
+    "厨房",
+    "卫生间",
+    "阳台",
+    "门口"
+  ],
+  "discovered_entities": 33,
+  "authorized_virtual_controls": 10,
+  "verified_controls": [
+    {
+      "room": "客厅",
+      "entity": "light.living_room_test_lamp",
+      "observed_field": "state",
+      "initial": "off",
+      "before_confirmation": "off",
+      "readback": "on",
+      "receipt": "succeeded",
+      "replay_duplicate": true
+    },
+    {
+      "room": "书房",
+      "entity": "light.study_test_lamp",
+      "observed_field": "state",
+      "initial": "off",
+      "before_confirmation": "off",
+      "readback": "on",
+      "receipt": "succeeded",
+      "replay_duplicate": true
+    },
+    {
+      "room": "卧室",
+      "entity": "light.bedroom_test_lamp",
+      "observed_field": "state",
+      "initial": "off",
+      "before_confirmation": "off",
+      "readback": "on",
+      "receipt": "succeeded",
+      "replay_duplicate": true
+    },
+    {
+      "room": "厨房",
+      "entity": "light.kitchen_test_lamp",
+      "observed_field": "state",
+      "initial": "off",
+      "before_confirmation": "off",
+      "readback": "on",
+      "receipt": "succeeded",
+      "replay_duplicate": true
+    },
+    {
+      "room": "卫生间",
+      "entity": "light.bathroom_test_lamp",
+      "observed_field": "state",
+      "initial": "off",
+      "before_confirmation": "off",
+      "readback": "on",
+      "receipt": "succeeded",
+      "replay_duplicate": true
+    },
+    {
+      "room": "阳台",
+      "entity": "light.balcony_test_lamp",
+      "observed_field": "state",
+      "initial": "off",
+      "before_confirmation": "off",
+      "readback": "on",
+      "receipt": "succeeded",
+      "replay_duplicate": true
+    },
+    {
+      "room": "门口",
+      "entity": "light.entry_test_lamp",
+      "observed_field": "state",
+      "initial": "off",
+      "before_confirmation": "off",
+      "readback": "on",
+      "receipt": "succeeded",
+      "replay_duplicate": true
+    },
+    {
+      "room": "阳台",
+      "entity": "switch.patio_test_socket",
+      "observed_field": "state",
+      "initial": "off",
+      "before_confirmation": "off",
+      "readback": "on",
+      "receipt": "succeeded",
+      "replay_duplicate": true
+    },
+    {
+      "room": "书房",
+      "entity": "cover.study_test_curtain",
+      "observed_field": "current_position",
+      "initial": 0.0,
+      "before_confirmation": 0.0,
+      "readback": 40.0,
+      "receipt": "succeeded",
+      "replay_duplicate": true
+    },
+    {
+      "room": "书房",
+      "entity": "fan.study_test_fan",
+      "observed_field": "percentage",
+      "initial": 0.0,
+      "before_confirmation": 0.0,
+      "readback": 60,
+      "receipt": "succeeded",
+      "replay_duplicate": true
+    }
+  ],
+  "verified_read_only": {
+    "sensor.living_room_test_temperature": "23.5",
+    "binary_sensor.entry_test_contact": "off"
+  }
+}

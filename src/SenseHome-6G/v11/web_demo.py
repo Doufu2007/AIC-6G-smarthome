@@ -28,7 +28,7 @@ from checklist import (
 )
 from cli import DEFAULT_CATALOG, DEFAULT_STATES, load
 from controller import Controller, SoftwareClient
-from deepseek import DeepSeekError, DeepSeekPlanner
+from deepseek import DeepSeekError, DeepSeekPlanner, LocalModelPlanner
 from ha_registry import HomeAssistantRegistry
 from home_assistant_care_monitor import HomeAssistantCareMonitor
 from household_intents import (
@@ -54,15 +54,16 @@ STUDY_SCENE = frozenset(('我想在书房看书', '我要在书房看书', '我�
 class DemoApp:
     def __init__(self, directory, operator_key, tool_key, *, workflow=None, ha_url=None, ha_token=None, csi_csv=None,
                  csi_room=None, csi_observations=None, csi_versions=None, csi_position_sensors=None,
-                 csi_auto_rollback=False, deepseek=None):
+                 csi_auto_rollback=False, deepseek=None, local_model=None):
         self.directory = Path(directory)
         self.directory.mkdir(parents=True, exist_ok=True)
         if not operator_key or not tool_key or operator_key == tool_key:
             raise ValueError('Operator and tool credentials must be distinct and nonempty')
-        if workflow is not None and deepseek is not None:
-            raise ValueError('Select one hosted household planner')
+        if sum(planner is not None for planner in (workflow, deepseek, local_model)) > 1:
+            raise ValueError('Select one household planner')
         self.operator_key, self.tool_key, self.workflow = operator_key, tool_key, workflow
-        self.deepseek = deepseek
+        self.intent_model = local_model if local_model is not None else deepseek
+        self.intent_model_source = 'local_model' if local_model is not None else 'deepseek'
         self.csi_csv = csi_csv
         self.csi_room = csi_room
         self.csi_observations = csi_observations
@@ -274,7 +275,7 @@ class DemoApp:
             )
             if untrusted:
                 validate_control_grounding(text, candidate['actions'], self.controller, expected)
-                if source == 'deepseek' and intent['kind'] == 'query':
+                if source in ('deepseek', 'local_model') and intent['kind'] == 'query':
                     validate_query_grounding(text, candidate, self.inventory)
             elif len(candidate['actions']) > 8:
                 return self.prepare_batches(text, owner, candidate, expected)
@@ -300,8 +301,8 @@ class DemoApp:
                     raise IntentError('请给出明确的延时或家庭当地时间。')
                 self.bind('schedule', task['schedule_id'], owner)
                 return {**task, 'actions': [action], 'reason': timing, 'source': 'scheduler'}
-            if source == 'deepseek':
-                candidate['agent_role'] = 'deepseek'
+            if source in ('deepseek', 'local_model'):
+                candidate['agent_role'] = source
             card = evaluate_cloud_candidate(
                 text, candidate, self.controller, self.inventory, source=source, cloud_trace=cloud_trace,
                 expected_dependencies=expected if candidate['actions'] else None,
@@ -620,8 +621,12 @@ class DemoApp:
                         rule_refs=['RULE-003'],
                         trace=self._local_trace(text, privacy, device['source'], 'inspection-agent',
                                                 'verified_read_only', rule_refs=['RULE-003'], started=started))
-        if self.deepseek is not None and not local_only:
-            return self._deepseek_proposal(text, owner)
+        if self.intent_model is not None and not local_only:
+            if self.intent_model_source == 'local_model':
+                card = self.propose({'text': text}, owner=owner)
+                if card['status'] == 'awaiting_confirmation':
+                    return card
+            return self._model_proposal(text, owner)
         card = self.propose({'text': text}, owner=owner)
         if 'trace' not in card:
             refs = ['RULE-004'] if value in STUDY_SCENE or value in ('我想看书', '我想阅读', '我要看书') else []
@@ -635,26 +640,28 @@ class DemoApp:
             )
         return card
 
-    def _deepseek_proposal(self, text, owner):
+    def _model_proposal(self, text, owner):
+        source = self.intent_model_source
+        label = 'DeepSeek' if source == 'deepseek' else '本机模型'
         try:
-            intent, runtime = self.deepseek(text)
+            intent, runtime = self.intent_model(text)
         except DeepSeekError as exc:
             code = 'invalid_candidate' if exc.code == 'invalid_response' else 'model_unavailable'
-            reason = ('DeepSeek 返回的意图格式无效，可在本地重试。' if code == 'invalid_candidate'
-                      else 'DeepSeek 暂不可用，可在本地重试。')
-            LOG.warning('DeepSeek planning failed: %s HTTP %s', exc.code, exc.http_status or '-')
-            return {**self.clarify(code, reason, 'deepseek'),
-                    'deepseek_attempted': True, 'deepseek_error': exc.code,
-                    'deepseek_http_status': exc.http_status, 'local_retry_available': True}
+            reason = (f'{label}返回的意图格式无效，可用规则重试。' if code == 'invalid_candidate'
+                      else f'{label}暂不可用，可用规则重试。')
+            LOG.warning('%s planning failed: %s HTTP %s', source, exc.code, exc.http_status or '-')
+            return {**self.clarify(code, reason, source),
+                    f'{source}_attempted': True, f'{source}_error': exc.code,
+                    f'{source}_http_status': exc.http_status, 'local_retry_available': True}
         if set(intent) & {'trigger', 'condition', 'exclude'}:
-            card = self.clarify('needs_clarification', '请明确即时动作，或使用可在本地核对的条件、排除和定时。', 'deepseek')
+            card = self.clarify('needs_clarification', '请明确即时动作，或使用可在本地核对的条件、排除和定时。', source)
         else:
-            card = self.resolve_household_intent(text, owner, intent, source='deepseek', untrusted=True,
+            card = self.resolve_household_intent(text, owner, intent, source=source, untrusted=True,
                                                  cloud_trace={'elapsed_ms': runtime['elapsed_ms']})
         if card['status'] == 'clarification':
             card['local_retry_available'] = True
-        return {**card, 'planning_origin': 'deepseek_intent',
-                'deepseek_attempted': True, 'deepseek_runtime': runtime}
+        return {**card, 'planning_origin': f'{source}_intent',
+                f'{source}_attempted': True, f'{source}_runtime': runtime}
 
     def propose(self, body, *, owner):
         if set(body) - {'text', 'candidate'}:
@@ -878,9 +885,9 @@ class DemoApp:
         if method == 'GET' and path == '/api/v1/devices':
             items = self.inventory.list_devices(query.get('room', [None])[0])
             payload = dict(devices=items, mode=self.controller.mode,
-                           workflow='agentarts' if self.workflow else 'deepseek' if self.deepseek else 'local',
+                           workflow='agentarts' if self.workflow else self.intent_model_source if self.intent_model else 'local',
                            workflow_mode=getattr(self.workflow, 'mode', 'gateway') if self.workflow
-                           else 'household' if self.deepseek else 'local',
+                           else 'household' if self.intent_model else 'local',
                            mcp_tools=len(self.mcp.manifest()['tools']), guardrail='edge-firewall-active')
             if query.get('include_states', ['0'])[0] == '1':
                 payload['states'] = {item['entity_id']: self.inventory.get_device_state(item['entity_id']) for item in items}
@@ -1149,8 +1156,9 @@ def main():
     parser.add_argument('--bind', default='127.0.0.1')
     parser.add_argument('--port', type=int, default=8765)
     parser.add_argument('--ha-url')
-    parser.add_argument('--planner', choices=('auto', 'local', 'deepseek'), default='auto',
-                        help='Opt into DeepSeek, select local rules, or keep automatic AgentArts discovery')
+    parser.add_argument('--planner', choices=('auto', 'local', 'deepseek', 'local-model'), default='auto')
+    parser.add_argument('--local-model-port', type=int, default=18080)
+    parser.add_argument('--local-model-name', default='qwen2.5-1.5b-instruct')
     parser.add_argument('--csi-csv', type=Path, help='Read one local ESP-CSI capture window')
     parser.add_argument('--csi-room', help='Room ID for replay without a capture manifest')
     parser.add_argument('--csi-observations', type=Path, help='Local CSI observation JSON file or directory')
@@ -1177,10 +1185,12 @@ def main():
         result_path = os.environ.get('AGENTARTS_RESULT_PATH', 'proposal')
         workflow_mode = 'gateway'
         missing_settings = 'Set both AGENTARTS_WORKFLOW_URL and AGENTARTS_RUNTIME_KEY'
-    workflow = deepseek = None
+    workflow = deepseek = local_model = None
     try:
         if args.planner == 'deepseek':
             deepseek = DeepSeekPlanner.from_env()
+        elif args.planner == 'local-model':
+            local_model = LocalModelPlanner(args.local_model_port, model=args.local_model_name)
         elif args.planner == 'auto':
             if bool(workflow_url) != bool(runtime_key):
                 raise ValueError(missing_settings)
@@ -1200,7 +1210,8 @@ def main():
     if not operator_key:
         operator_key = secrets.token_urlsafe(18)
         print('Local operator key: ' + operator_key, flush=True)
-    app = DemoApp(args.home, operator_key, tool_key or secrets.token_urlsafe(24), workflow=workflow, deepseek=deepseek,
+    app = DemoApp(args.home, operator_key, tool_key or secrets.token_urlsafe(24), workflow=workflow,
+                  deepseek=deepseek, local_model=local_model,
                   ha_url=args.ha_url, ha_token=os.environ.get('SENSEHOME_HA_TOKEN'), csi_csv=args.csi_csv,
                   csi_room=args.csi_room, csi_observations=args.csi_observations, csi_versions=args.csi_versions,
                   csi_position_sensors=csi_position_sensors, csi_auto_rollback=args.csi_auto_rollback)

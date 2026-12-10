@@ -5,18 +5,24 @@ import math
 import re
 import unicodedata
 
-from catalog_planner import catalog_rules, extension_dependencies, guard_model_proposal, request_dependencies
+from catalog_planner import (catalog_rules, command_variants, extension_dependencies,
+                             guard_model_proposal, named_setting, relative_setpoint,
+                             request_dependencies, spoken_integer)
 from inventory import DEVICE_NAMES, room_names
 
-WORDS = {'零': 0, '一': 1, '二': 2, '两': 2, '三': 3, '四': 4, '五': 5, '六': 6,
-         '七': 7, '八': 8, '九': 9}
 NUMBER = r'[0-9零一二两三四五六七八九十百]+'
-TURN_ON = r'打开|开启|开了|开'
-TURN_OFF = r'关闭|关掉|关了|关上|关'
+TURN_ON = r'打开|开启|拉开|开了|开'
+TURN_OFF = r'关闭|关掉|关了|关上|拉上|合上|关'
 TIME = r'(今天|明天|今晚|明晚)(早上|上午|下午|晚上)?(' + NUMBER + r')点(' + NUMBER + r'|半)?(?:分)?'
-_CONDITION = re.compile(r'如果(.+?)(?:正|还|已经)?(?:亮着|开着)[，,](?:就)?(?:关掉它|关了它|把它关掉)')
-_EVENT_RULE = re.compile(r'(?:当|每当)(.+?)(打开|开启|关闭|关上)时[，,](?:就)?(.+)')
-_OTHER_AUTOMATION = re.compile(r'定时|(?:如果|若|当).+(?:就|时)|(?:每[天周月]|到点)|(?:小时|分钟|秒)后')
+_DURATION = rf'(?:{NUMBER}(?:秒钟?|分钟?|小时)|半小时|一刻钟)'
+_DELAY_PREFIX = re.compile(rf'(?:(?:请你|麻烦|请)?在)?(?:(?P<before>{_DURATION})(?:以后|之后|后)|过(?P<after>{_DURATION}))[,，]?(.+)')
+_DELAY_SUFFIX = re.compile(rf'(.+?)[,，]({_DURATION})(?:以后|之后|后)(?:再)?执行')
+_CONDITION = re.compile(
+    r'(?:(?:如果|若)(.+?)|(.+?)如果)(?:现在|目前)?(?:正|还|已经|是)?(?:亮着|开着|亮了|亮的)[，,]?(?:就)?(.+)'
+)
+_EXISTING_LIGHT = re.compile(r'(?:如果|若)(.+?)(?:还|仍)?有灯(?:亮着|开着)[，,]?(?:就)?(.+)')
+_EVENT_RULE = re.compile(r'(?:当|每当)(.+?)(打开|开启|关闭|关上)(?:时|后)[，,]?(?:就)?(.+)')
+_OTHER_AUTOMATION = re.compile(r'定时|如果|(?:若|当).+(?:就|时)|(?:每[天周月]|到点)|(?:小时|分钟|秒)(?:以后|之后|后)')
 
 
 class IntentError(ValueError):
@@ -31,17 +37,10 @@ def normalize(text):
 
 
 def number(value):
-    if value.isascii() and value.isdecimal():
-        return int(value)
-    if value in WORDS:
-        return WORDS[value]
-    for unit, scale in (('百', 100), ('十', 10)):
-        if unit in value:
-            a, b = value.split(unit, 1)
-            if a and a not in WORDS:
-                break
-            return (WORDS[a] if a else 1) * scale + (number(b.lstrip('零')) if b.lstrip('零') else 0)
-    raise IntentError('请给出明确的时间或数值。')
+    try:
+        return spoken_integer(value)
+    except ValueError:
+        raise IntentError('请给出明确的时间或数值。') from None
 
 
 def _room_names(device):
@@ -61,42 +60,96 @@ def _step(selector, operation, value=None):
 
 
 def _action_text(text):
-    text = re.sub(r'^(?:(?:请|麻烦|帮我|把|将|给我))+', '', text)
-    for verb, operation in ((TURN_ON, 'on'), (TURN_OFF, 'off')):
-        target = re.fullmatch(r'(?:' + verb + r')(.+)', text) or re.fullmatch(r'(.+?)(?:' + verb + r')', text)
-        if target:
-            selector = _selection(name=target[1])
-            return _step(selector, operation)
+    for value in sorted(command_variants(text), key=len):
+        try:
+            setting = named_setting(value)
+        except ValueError:
+            raise IntentError('请给出明确的数值。') from None
+        if setting:
+            target, metric, magnitude = setting
+            if metric.endswith('_delta'):
+                raise IntentError('请为定时操作给出确定的目标数值。')
+            capability = {'temperature': 'climate', 'position': 'cover', 'brightness': 'light',
+                          'fan.set_percentage': 'fan', 'humidifier.set_humidity': 'humidifier'}.get(metric)
+            return _step(_selection(name=target, capability=capability), 'set',
+                         dict(unit='celsius' if capability == 'climate' else 'percent', magnitude=magnitude))
+        for verb, operation in ((TURN_ON, 'on'), (TURN_OFF, 'off')):
+            front = re.fullmatch(r'(?P<verb>' + verb + r')(?P<target>.+)', value)
+            back = re.fullmatch(r'(?P<target>.+?)(?P<verb>' + verb + r')', value)
+            action = front or back
+            if action:
+                capability = 'cover' if action['verb'] in ('拉开', '拉上', '合上') else None
+                return _step(_selection(name=action['target'], capability=capability), operation)
     raise IntentError('请明确要定时操作的单个设备及动作。')
+
+
+def _duration_seconds(value):
+    if value == '半小时':
+        return 1800
+    if value == '一刻钟':
+        return 900
+    match = re.fullmatch(rf'({NUMBER})(秒钟?|分钟?|小时)', value)
+    multiplier = {'秒': 1, '秒钟': 1, '分': 60, '分钟': 60, '小时': 3600}[match[2]]
+    return number(match[1]) * multiplier
+
+
+def _immediate_condition(value):
+    match = _EXISTING_LIGHT.fullmatch(value) or _CONDITION.fullmatch(value)
+    if not match:
+        return None
+    if match.re == _EXISTING_LIGHT:
+        observed, action_text = match.groups()
+        observed += '灯'
+    else:
+        leading, trailing, action_text = match.groups()
+        observed = leading or trailing
+    action = _action_text(action_text)
+    target = action['select']['name']
+    if action['operation'] != 'off' or target not in ('它', observed, observed.replace('的灯', '灯')):
+        raise IntentError('请明确需要核对并关闭的同一盏灯。')
+    return dict(kind='control', steps=[_step(_selection(name=observed, capability='light'), 'off')],
+                condition={'state': 'on'})
 
 
 def parse_local_intent(text):
     value = normalize(text)
-    match = re.fullmatch(r'(' + NUMBER + r')(秒钟?|分钟?|小时)后(.+)', value)
+    match = _DELAY_PREFIX.fullmatch(value)
     if match:
-        unit = {'秒': 1, '秒钟': 1, '分': 60, '分钟': 60, '小时': 3600}[match[2]]
-        return dict(kind='automation', steps=[_action_text(match[3])],
-                    trigger=dict(type='delay', seconds=number(match[1]) * unit))
+        return dict(kind='automation', steps=[_action_text(match[3])], trigger=dict(
+            type='delay', seconds=_duration_seconds(match['before'] or match['after'])))
+    match = _DELAY_SUFFIX.fullmatch(value)
+    if match:
+        return dict(kind='automation', steps=[_action_text(match[1])], trigger=dict(
+            type='delay', seconds=_duration_seconds(match[2])))
     match = re.fullmatch(TIME + r'(.+)', value)
     if match:
         hour = number(match[3])
         if ('晚' in match[1] or match[2] in ('下午', '晚上')) and 1 <= hour <= 11:
             hour += 12
-        return dict(kind='automation', steps=[_action_text(match[5])],
+        return dict(kind='automation', steps=[_action_text(match[5].lstrip(',，'))],
                     trigger=dict(type='local_time', day=int(match[1].startswith('明')), hour=hour,
                                  minute=30 if match[4] == '半' else number(match[4] or '零')))
-    match = _CONDITION.fullmatch(value)
-    if match:
-        return dict(kind='control', steps=[_step(_selection(name=match[1], capability='light'), 'off')],
-                    condition={'state': 'on'})
+    conditional = _immediate_condition(value)
+    if conditional:
+        return conditional
     match = _EVENT_RULE.fullmatch(value)
     if match:
         return dict(kind='automation', steps=[_action_text(match[3])],
                     trigger=dict(type='state_event', name=match[1], opening=match[2] in ('打开', '开启')))
-    match = re.fullmatch(r'(.+?)(?:里|内|中|上)?(?:还有|有|有没有)(?:什么|哪盏|哪些)?灯(?:还)?亮着(?:吗)?', value)
+    match = re.fullmatch(
+        r'(.+?)(?:里|内|中|上)?(?:(?:现在)?(?:还有|有没有|有)(?:什么|哪盏|哪些)?灯'
+        r'(?:还)?(?:亮着|开着)(?:吗|没)?|(?:的)?灯(?:现在)?(?:是不是)?(?:还)?(?:亮着|开着)(?:吗|几盏|没)?)',
+        value,
+    )
     if match:
         return dict(kind='query', steps=[_step(_selection(area=match[1], capability='light', quantity='all'), 'read')],
                     condition={'state': 'on'})
+    match = re.fullmatch(r'(?:请问)?(.+?)(?:里|内|中)?(?:的?(?:室温|温度))?(?:现在|目前)?(?:有)?(?:多少|几)(?:摄氏)?度', value)
+    if match:
+        return dict(kind='query', steps=[_step(_selection(area=match[1], capability='sensor.temperature'), 'read')])
+    match = re.fullmatch(r'(?:请问)?(.+?)(?:的)?门磁(?:现在)?(?:是)?(?:不是)?(?:开着|关着|打开|关闭)的?吗', value)
+    if match:
+        return dict(kind='query', steps=[_step(_selection(area=match[1], capability='binary_sensor.door'), 'read')])
     match = re.fullmatch(r'(.+?)(?:太暗(?:啦|了)?|有点暗)[，,](?:给我|帮我)?(?:再)?亮一点', value)
     if match:
         return dict(kind='control', steps=[_step(_selection(area=match[1], capability='light.brightness'),
@@ -135,11 +188,13 @@ def _select(selector, devices, references):
             raise IntentError('本次请求没有对应的设备引用。')
         devices = [device for device in devices if device['entity_id'] == references[ref]]
     area, name = (normalize(selector.get(key, '')) for key in ('area', 'name'))
-    domain = selector.get('capability', '').split('.')[0]
+    domain, _, metric = selector.get('capability', '').partition('.')
     matches = []
     for device in devices:
         rooms = _room_names(device)
         if (area and area not in rooms) or (domain and device['kind'] != domain):
+            continue
+        if domain in ('sensor', 'binary_sensor') and metric and device.get('device_class') != metric:
             continue
         if name:
             names = {normalize(v) for v in (device['name'], *device.get('aliases', ()))}
@@ -193,7 +248,9 @@ def _make_action(device, step, state):
             service, data = 'fan.set_percentage', {'percentage': magnitude}
         elif kind == 'humidifier' and operation == 'set' and value['unit'] == 'percent' and type(magnitude) is int:
             service, data = 'humidifier.set_humidity', {'humidity': magnitude}
-        elif kind == 'climate' and operation == 'set' and value['unit'] == 'celsius':
+        elif kind == 'climate' and value['unit'] == 'celsius':
+            if operation == 'adjust':
+                magnitude = relative_setpoint('temperature_delta', magnitude, state)
             service, data = 'climate.set_temperature', {'temperature': magnitude}
         else:
             raise IntentError('此设备或操作不支持该单位。')

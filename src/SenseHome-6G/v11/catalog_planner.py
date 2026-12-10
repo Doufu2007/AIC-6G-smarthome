@@ -54,16 +54,19 @@ SEMANTIC_PROMPT = (
     '候选提案仍需用户核对意图并显式确认。'
 )
 
-_OPEN = ('打开', '开启', '拉开', '点亮', '接通', '通电', '开了', '开')
-_CLOSE = ('关闭', '关掉', '关上', '拉上', '合上', '熄灭', '熄掉', '熄灯', '关了', '关')
-_LIGHT_VERBS = {'点亮', '熄灭', '熄掉', '熄灯'}
-_SWITCH_VERBS = {'通电', '接通'}
+_OPEN = ('打开', '开启', '拉开', '点亮', '点上', '亮起来', '接通', '通电', '供电', '供一下电', '开了', '开开', '开')
+_CLOSE = ('关闭', '关掉', '关上', '拉上', '合上', '熄灭', '熄掉', '熄灯', '熄了', '按灭', '断电', '停电', '关了', '关')
+_LIGHT_VERBS = {'点亮', '点上', '亮起来', '熄灭', '熄掉', '熄灯', '熄了', '按灭'}
+_SWITCH_VERBS = {'通电', '接通', '供电', '供一下电', '断电', '停电'}
 _VERBS = tuple(sorted(_OPEN + _CLOSE, key=len, reverse=True))
-_BRIGHTNESS = r'(?:设置为|设置到|调整到|调节到|调到|调成|调为|设为|为|到)'
+_BRIGHTNESS = r'(?:设置为|设置到|调整到|调节到|调到|调成|调为|设为|设到|为|到)'
 _KINDS = DEVICE_NAMES
-_PERCENT_METRICS = {'风速': 'fan.set_percentage', '湿度': 'humidifier.set_humidity'}
-_SEQUENCE = re.compile(r'[,;。](?:然后|并且)?|然后|并且|再把|再将|再')
+_SEQUENCE = re.compile(r'[,;。](?:然后|并且|接着)?|然后|并且|接着|同时|再把|再将|再')
 _JOIN = re.compile(r'和|及|与|、')
+_DIGITS = dict(zip('零一二三四五六七八九', range(10))) | {'两': 2}
+_CHINESE_INTEGER = r'[零一二两三四五六七八九十百]+'
+_PERCENT = rf'(?:[0-9]{{1,3}}%|百分之(?:[0-9]{{1,3}}|{_CHINESE_INTEGER})|[一二两三四五六七八九十]成|一半|[二两三四五六七八九十]分之[一二两三四五六七八九])'
+_DEGREES = rf'(?P<number>-?[0-9]{{1,3}}(?:\.[0-9]{{1,3}})?|负?{_CHINESE_INTEGER}(?:点[零一二三四五六七八九]{{1,3}})?)(?:摄氏度|°C|度)'
 _MAX_PARSE_ATTEMPTS = 256
 _NO_UPLOAD = re.compile(
     r'(?:不要|不用|别|不能|禁止|不得|不)(?:上传(?:到)?(?:云端|数据|设备信息)?|'
@@ -167,7 +170,9 @@ def _atom(expr, view):
         if not selected:
             raise _Unsupported('当前没有符合状态的设备')
         return selected
-    generic_pattern = r'(?:' + room_part + r')?(?P<all>所有|全部)?(?P<kind>' + kinds + ')'
+    generic_pattern = (
+        r'(?:' + room_part + r')?(?P<all>所有|全部)?(?:那盏|这盏|那只|这只|那台|这台)?(?P<kind>' + kinds + ')'
+    )
     match = re.fullmatch(generic_pattern, expr)
     if match:
         room, kind = match.group('room'), _KINDS[match.group('kind')]
@@ -183,7 +188,8 @@ def _objects(expr, view, budget):
     budget[0] += 1
     if budget[0] > _MAX_PARSE_ATTEMPTS:
         raise _Unsupported('请求过于复杂')
-    coordinated = re.fullmatch(r'(.+?)(?:里|内|中)?的?(灯光|照明|窗帘|插座|风扇|空调|灯)(?:一起|都)?', expr)
+    kinds = '|'.join(sorted(_KINDS, key=len, reverse=True))
+    coordinated = re.fullmatch(rf'(.+?)(?:里|内|中)?的?({kinds})(?:一起|都)?', expr)
     if coordinated:
         room_phrase, kind_label = coordinated.groups()
         rooms = re.split(r'和|及|与|、', room_phrase.rstrip('的'))
@@ -209,60 +215,154 @@ def _objects(expr, view, budget):
     return next(iter(unique.values()))
 
 
-def _variants(clause):
+def command_variants(clause):
     result = [clause]
     current = clause
     for _ in range(8):
-        match = re.match(r'请|麻烦|帮我|劳驾', current)
+        match = re.match(r'请你|请|麻烦|帮我|劳驾|给我|给|按顺序|接着', current)
         if not match:
             break
         current = current[match.end():]
         result.append(current)
-    if current.startswith(('先', '再')) and current[1:].startswith(_VERBS + ('把', '将')):
-        current = current[1:]
+    order = re.match(r'先|再|最后', current)
+    if order and current[order.end():].startswith(_VERBS + ('把', '将')):
+        current = current[order.end():]
         result.append(current)
-    if current.startswith(('把', '将')):
+    if current.startswith(('把', '将', '让')):
         result.append(current[1:])
     for value in list(result):
-        for ending in ('谢谢', '一下', '吧', '啦', '喽'):
-            if value.endswith(ending):
-                result.append(value[:-len(ending)])
+        for _ in range(3):
+            ending = re.search(r'(?:谢谢|一下|吧|啦|喽)$', value)
+            if ending is None:
+                break
+            value = value[:ending.start()]
+            result.append(value)
         for verb in _VERBS:
             if value.startswith(verb + '一下'):
                 result.append(verb + value[len(verb) + 2:])
     return list(dict.fromkeys(result))
 
 
+def spoken_integer(text):
+    if text.isascii() and text.isdecimal() and len(text) <= 8:
+        return int(text)
+    if text in _DIGITS:
+        return _DIGITS[text]
+    tens = re.fullmatch(r'([一二两三四五六七八九]?)十([一二三四五六七八九]?)', text)
+    if tens:
+        return 10 * _DIGITS.get(tens[1], 1) + _DIGITS.get(tens[2], 0)
+    hundreds = re.fullmatch(r'([一二两三四五六七八九])百(.*)', text)
+    if hundreds:
+        tail = hundreds[2]
+        if not tail or re.fullmatch(r'零[一二三四五六七八九]|[一二三四五六七八九]十[一二三四五六七八九]?', tail):
+            return 100 * _DIGITS[hundreds[1]] + (spoken_integer(tail.lstrip('零')) if tail else 0)
+    raise ValueError('ambiguous or invalid spoken integer')
+
+
+def spoken_percent(text):
+    if text.endswith('%'):
+        value = spoken_integer(text[:-1])
+    elif text.startswith('百分之'):
+        value = spoken_integer(text[3:])
+    elif text.endswith('成'):
+        value = 10 * spoken_integer(text[:-1])
+    elif text == '一半':
+        value = 50
+    else:
+        divisor, numerator = text.split('分之')
+        value, remainder = divmod(100 * spoken_integer(numerator), spoken_integer(divisor))
+        if remainder:
+            raise ValueError('fraction cannot represent a whole percentage')
+    if not 0 <= value <= 100:
+        raise ValueError('percentage out of range')
+    return value
+
+
+def _degrees(text):
+    if text.lstrip('-').isascii():
+        return float(text) if '.' in text else int(text)
+    sign = -1 if text.startswith('负') else 1
+    whole, separator, fraction = text.lstrip('负').partition('点')
+    value = spoken_integer(whole)
+    if separator:
+        value = float(f'{value}.' + ''.join(str(_DIGITS[digit]) for digit in fraction))
+    return sign * value
+
+
+def named_setting(value):
+    """Parse one complete numerical setting, retaining its literal device selector."""
+    brightness_delta = re.fullmatch(
+        rf'(.+?)(?:的?亮度|从现有亮度)(提高|上升|降低|下降)([0-9]{{1,3}}|{_CHINESE_INTEGER})个百分点', value,
+    )
+    if brightness_delta:
+        amount = spoken_integer(brightness_delta[3])
+        if not 1 <= amount <= 100:
+            raise ValueError('invalid brightness increment')
+        return (brightness_delta[1], 'brightness_delta',
+                amount if brightness_delta[2] in ('提高', '上升') else -amount)
+    degrees_delta = re.fullmatch(
+        rf'(.+?)(?:的?温度)?(往上调|调高|升高|升|往下调|调低|降低|降){_DEGREES}', value, re.IGNORECASE,
+    )
+    if degrees_delta:
+        amount = _degrees(degrees_delta['number'])
+        if not 0 < amount <= 100:
+            raise ValueError('invalid temperature increment')
+        return (degrees_delta[1], 'temperature_delta',
+                amount if degrees_delta[2] in ('往上调', '调高', '升高', '升') else -amount)
+    temperature = re.fullmatch(rf'(.+?)(?:的?温度)?{_BRIGHTNESS}{_DEGREES}', value, re.IGNORECASE)
+    if temperature:
+        return temperature[1], 'temperature', _degrees(temperature['number'])
+    for metric, verb, operator in (
+        (r'的?开度', 'position', _BRIGHTNESS),
+        (r'的?风速', 'fan.set_percentage', _BRIGHTNESS),
+        (r'的?湿度', 'humidifier.set_humidity', _BRIGHTNESS),
+        (r'的?亮度', 'brightness', _BRIGHTNESS),
+        (r'', 'light_or_position', r'开到|打开到'),
+        (r'', 'position', r'只?打开|留'),
+        (r'', 'brightness', _BRIGHTNESS + r'|拉到|来个|开到|保持'),
+    ):
+        suffix = {'position': r'(?:的?开度)?', 'brightness': r'(?:的?亮度|亮)?'}.get(verb, '')
+        match = re.fullmatch(rf'(.+?){metric}(?:{operator})({_PERCENT}){suffix}', value)
+        if match:
+            return match[1], verb, spoken_percent(match[2])
+    return None
+
+
+def relative_setpoint(metric, amount, state):
+    attrs = state.get('attributes', {})
+    if metric == 'temperature_delta':
+        current = attrs.get('temperature')
+        if type(current) not in (int, float):
+            raise ValueError('thermostat target is unavailable')
+        return round(current + amount, 4)
+    brightness = attrs.get('brightness')
+    if state.get('state') != 'on' or type(brightness) is not int or not 1 <= brightness <= 255:
+        raise ValueError('current brightness is unavailable')
+    current = (brightness * 200 + 255) // 510
+    return min(100, max(1, current + amount))
+
+
 def _clause(clause, view, budget):
     possible = []
-    for value in _variants(clause):
-        brightness = re.fullmatch(r'(.+?)(?:的?亮度)?' + _BRIGHTNESS + r'([+-]?\d+(?:\.\d+)?)%', value)
+    for value in command_variants(clause):
         candidates = []
-        if brightness:
-            raw = brightness.group(2)
-            if not re.fullmatch(r'\d{1,3}', raw) or not 0 <= int(raw) <= 100:
-                continue
-            candidates.append((brightness.group(1), 'brightness', int(raw)))
-        temperature = re.fullmatch(r'(.+?)(?:的?温度)?' + _BRIGHTNESS +
-                                   r'(-?[0-9]{1,3}(?:\.[0-9]{1,3})?)(?:摄氏度|°C|度)', value, re.IGNORECASE)
-        if temperature:
-            raw = temperature.group(2)
-            candidates.append((temperature.group(1), 'temperature', float(raw) if '.' in raw else int(raw)))
-        position = re.fullmatch(r'(.+?)(?:的?开度)' + _BRIGHTNESS + r'(\d{1,3})%', value)
-        if position and 0 <= int(position.group(2)) <= 100:
-            candidates.append((position.group(1), 'position', int(position.group(2))))
-        for metric, service in _PERCENT_METRICS.items():
-            target = re.fullmatch(r'(.+?)的?' + metric + _BRIGHTNESS + r'(\d{1,3})%', value)
-            if target:
-                candidates.append((target.group(1), service, int(target.group(2))))
+        setting = named_setting(value)
+        if setting:
+            candidates.append(setting)
         for verb in _VERBS:
             if value.startswith(verb) and len(value) > len(verb):
                 candidates.append((value[len(verb):], verb, None))
             if value.endswith(verb) and len(value) > len(verb):
-                candidates.append((value[:-len(verb)], verb, None))
+                target = value[:-len(verb)]
+                candidates.append((target, verb, None))
+                infix = re.search(r'(?:请帮我|请给我|帮我|给我|麻烦|也)$', target)
+                if infix:
+                    candidates.append((target[:infix.start()], verb, None))
         for target, verb, number in candidates:
             try:
-                objects = _objects(target, view, budget)
+                objects = _named(target, view['catalog'])
+                if objects is None:
+                    objects = _objects(target.removesuffix('都').removesuffix('一起'), view, budget)
             except _Unsupported:
                 continue
             actions = []
@@ -270,17 +370,19 @@ def _clause(clause, view, budget):
                 kind = entry['kind']
                 if (verb in _LIGHT_VERBS and kind != 'light') or (verb in _SWITCH_VERBS and kind != 'switch'):
                     break
-                if verb == 'temperature':
+                if verb in ('temperature', 'temperature_delta'):
                     if kind != 'climate':
                         break
                     service = 'climate.set_temperature'
-                    data = {'temperature': number}
+                    target = (relative_setpoint(verb, number, view['states'].get(entry['entity_id'], {}))
+                              if verb == 'temperature_delta' and not view.get('_dependency_mode') else number)
+                    data = {'temperature': target}
                 elif verb in PERCENT_TARGETS:
                     if kind != verb.partition('.')[0]:
                         break
                     service, data = verb, {PERCENT_TARGETS[verb]: number}
                 elif kind == 'cover':
-                    if verb == 'position':
+                    if verb in ('position', 'light_or_position'):
                         service, data = 'cover.set_cover_position', {'position': number}
                     elif number is not None:
                         break
@@ -291,7 +393,9 @@ def _clause(clause, view, budget):
                     if verb in ('拉开', '拉上', '合上', 'position') or (kind != 'light' and number is not None):
                         break
                     service = kind + ('.turn_off' if verb in _CLOSE else '.turn_on')
-                    data = {} if number is None else {'brightness_pct': number}
+                    target = (relative_setpoint(verb, number, view['states'].get(entry['entity_id'], {}))
+                              if verb == 'brightness_delta' and not view.get('_dependency_mode') else number)
+                    data = {} if target is None else {'brightness_pct': target}
                 else:
                     break
                 actions.append(dict(entity_id=entry['entity_id'], service=service, data=data))
@@ -408,11 +512,11 @@ def _immediate_extension_scope(text, view):
     or None. This is a finite syntax envelope, not open-ended intent parsing.
     """
     normalized = _normal(text).rstrip('。.!?;')
-    variants = _variants(normalized)
+    variants = command_variants(normalized)
     for value in list(variants):
         for adverb in ('现在', '立即', '马上'):
             if value.startswith(adverb):
-                variants.extend(_variants(value[len(adverb):]))
+                variants.extend(command_variants(value[len(adverb):]))
     possible = set()
     budget = [0]
     for value in dict.fromkeys(variants):

@@ -86,11 +86,21 @@ class SwitchClimateTests(unittest.TestCase):
 
     def test_climate_rejects_unsupported_range_or_operation_before_dispatch(self):
         app = self.controller()
-        for text in ('把客厅空调调到32度', '把客厅空调调到24.3度', '关闭客厅空调', '客厅空调调低一度',
+        for text in ('把客厅空调调到32度', '把客厅空调调到24.3度', '关闭客厅空调', '客厅空调调低十度',
                      '把客厅空调调到75华氏度', '10秒后把客厅空调调到24度'):
             with self.subTest(text=text):
                 self.assertEqual(app.propose(text)['status'], 'clarification')
         self.assertEqual(self.fixture.calls, [])
+
+    def test_relative_climate_target_uses_current_setpoint_before_confirmation(self):
+        app = self.controller()
+        card = app.propose('客厅空调调低一度')
+        self.assertEqual(card['payload']['actions'], [
+            dict(entity_id='climate.living', service='climate.set_temperature', data={'temperature': 22}),
+        ])
+        self.assertEqual(self.fixture.calls, [])
+        self.assertEqual(self.confirm(app, card)['status'], 'succeeded')
+        self.assertEqual(self.fixture.calls, [('climate.living', 'climate.set_temperature', {'temperature': 22})])
 
     def test_fahrenheit_or_off_does_not_advertise_celsius_control(self):
         self.fixture.temperature_unit = '°F'

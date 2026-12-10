@@ -103,6 +103,7 @@ const origins = {
   'agentarts-workflow': '华为云 AgentArts',
   'agentarts-http': '华为云 AgentArts',
   deepseek: 'DeepSeek',
+  local_model: '本机语言模型',
   local: '本地协同仿真',
   'local-copilot': '本地协同仿真（未接云端Key）',
   'local-guardrail': '边缘安全护栏',
@@ -299,6 +300,7 @@ function renderReply(reply) {
     agentarts_gateway: 'AgentArts 候选 · 本地校验',
     gateway_local_tool: 'AgentArts 调用本地规划工具',
     deepseek_intent: 'DeepSeek 意图 · 本地校验',
+    local_model_intent: '本机模型意图 · 本地校验',
   };
   const origin = planningOrigins[reply.planning_origin] || originLabel(reply.source || reply.planner || reply.mode);
   if (origin) meta.append(node('span', origin, 'tag info'));
@@ -310,8 +312,9 @@ function renderReply(reply) {
 
   const reason = meanings[reply.reason] || reply.reason || reply.payload?.reason || meanings[reply.code];
   if (reason) output.append(node('p', reason));
-  if (reply.deepseek_runtime) {
-    const { model, elapsed_ms } = reply.deepseek_runtime;
+  const modelRuntime = reply.deepseek_runtime || reply.local_model_runtime;
+  if (modelRuntime) {
+    const { model, elapsed_ms } = modelRuntime;
     output.append(node('p', `${model} · ${elapsed_ms} ms`, 'detail mono'));
   }
   if (reply.options?.length) {

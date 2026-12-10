@@ -163,7 +163,12 @@ def _live_reports(source):
         if isinstance(context, dict):
             expected = ('initial_state', 'action', 'window_seconds', 'started_at')
             if set(expected) <= context.keys():
-                report['action_context'] = {key: context[key] for key in expected}
+                action_context = {key: context[key] for key in expected}
+                lag = context.get('capture_lag_ms')
+                if (context.get('marker_source') == 'home_assistant_motion_transition'
+                        and type(lag) in (int, float) and 0 <= lag <= 250):
+                    action_context.update(marker_source='home_assistant_motion_transition', capture_lag_ms=lag)
+                report['action_context'] = action_context
         reports['live_' + file.stem] = report
     return reports
 
@@ -262,3 +267,32 @@ def select_observation(report, area_id, *, now=None, max_age_seconds=MAX_OBSERVA
         return dict(readings['motion'], area_id=area_id)
     return {'status': 'unknown', 'source': 'unavailable', 'area_id': area_id,
             'observation_status': 'missing', 'observed_at': None}
+
+
+def collect_shadow_window(registry, source, area, candidate, verifier, *, now=None, after=None):
+    """Record an aligned CSI window after an independent position reading or its deadline."""
+    now = now or datetime.now(timezone.utc)
+    observation = select_observation({'csi': _live_reports(source)}, area, now=now)
+    status = 'missing' if observation.get('observation_status') == 'missing' else observation['status']
+    if observation['source'] != 'live' or status not in ('motion', 'quiet', 'missing'):
+        return None
+    captured_at = _utc(observation['observed_at'])
+    if after is not None and captured_at <= _utc(after):
+        return None
+    context = _post_action_context(observation)
+    if context is None:
+        return None
+    revision, window_seconds, baseline, proposed = registry.shadow_pair(area, candidate)
+    if context['window_seconds'] != window_seconds:
+        return None
+    reference = verifier.verify(observation, now=now)
+    if not reference or ('reference_state' not in reference and
+                         now < captured_at + timedelta(seconds=POSITION_WINDOW_GRACE_SECONDS)):
+        return None
+    args = context['initial_state'], context['action'], status
+    detail = {
+        'revision': revision, 'observed_at': captured_at.isoformat(timespec='microseconds'),
+        'observation': observation, 'reference': reference,
+        'baseline': baseline.predict(*args), 'candidate': proposed.predict(*args),
+    }
+    return detail if registry.record_shadow_window(area, candidate, revision, detail) else None

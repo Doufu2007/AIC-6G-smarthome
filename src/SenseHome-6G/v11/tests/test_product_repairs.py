@@ -167,9 +167,9 @@ class ProductRepairs(unittest.TestCase):
         client=CountingClient(states(entries))
         def model(view):
             return dict(result_kind='proposal',actions=[dict(entity_id='light.l0',
-                service='light.turn_on',data={})],reason='explicit immediate effect')
+                service='light.turn_on',data={'brightness_pct':40})],reason='explicit immediate effect')
         app=Controller(self.home,entries,client,planner=model,allow_model_proposals=True)
-        card=app.propose('让阅读灯0亮起来')
+        card=app.propose('让阅读灯0更亮')
         self.assertEqual(card['status'],'awaiting_confirmation')
         self.assertTrue(card['metadata']['intent_review_required'])
         self.assertEqual(client.reads,['light.l0','light.l0'])

@@ -17,9 +17,14 @@ _STATE_ATTRIBUTES = {'unit_of_measurement', 'device_class', 'brightness', 'curre
                      'target_temp_step', 'percentage', 'percentage_step', 'humidity', 'current_humidity',
                      'min_humidity', 'max_humidity', 'air_quality_index', 'particulate_matter_0_1',
                      'particulate_matter_2_5', 'particulate_matter_10', 'carbon_dioxide'}
-_ROOM_SYNONYMS = ('卫生间', '厕所', '洗手间', '浴室')
-DEVICE_NAMES = {'灯': 'light', '灯光': 'light', '照明': 'light', '窗帘': 'cover', '布帘': 'cover', '遮光帘': 'cover',
-                '插座': 'switch', '开关': 'switch', '空调': 'climate', '风扇': 'fan', '排风扇': 'fan',
+_ROOM_SYNONYMS = (
+    ('卫生间', '厕所', '洗手间', '浴室', '盥洗室'),
+    ('客厅', '起居室'),
+    ('门口', '玄关', '门厅', '入户'),
+    ('卧室', '卧房'),
+)
+DEVICE_NAMES = {'灯': 'light', '灯光': 'light', '照明': 'light', '窗帘': 'cover', '帘子': 'cover', '布帘': 'cover', '遮光帘': 'cover',
+                '插座': 'switch', '开关': 'switch', '插排': 'switch', '插口': 'switch', '空调': 'climate', '风扇': 'fan', '排风扇': 'fan',
                 '排气扇': 'fan'}
 DEVICE_CLASS_NAMES = {
     ('humidifier', 'humidifier'): '加湿器', ('humidifier', 'dehumidifier'): '除湿机',
@@ -46,8 +51,11 @@ def _list(value):
 def room_names(entry):
     room = entry.get('room')
     names = _names(room, *_list(entry.get('room_aliases')))
-    if isinstance(room, str) and _clean_name(room) in _ROOM_SYNONYMS:
-        return _names(*names, *_ROOM_SYNONYMS)
+    if isinstance(room, str):
+        label = _clean_name(room)
+        for synonyms in _ROOM_SYNONYMS:
+            if label in synonyms:
+                return _names(*names, *synonyms)
     return names
 
 
@@ -82,6 +90,8 @@ def entity_metadata(entity, state, *, rooms=None, registered=None):
     }
     if not isinstance(result['name'], str) or not result['name'].strip():
         result['name'] = entity
+    if entity.partition('.')[0] in ('sensor', 'binary_sensor') and isinstance(device_class, str):
+        result['device_class'] = device_class
     result['room_aliases'] = [name for name in room_names(result) if _clean_name(name) != _clean_name(room)]
     for key in ('area_id', 'device_id'):
         value = override.get(key)
@@ -120,7 +130,7 @@ def demo_household(catalog, states):
         'camera.front_door': dict(kind='camera', room='门口', name='门口监控',
                                   aliases=['门口摄像头'], state='online', attributes={}),
         'sensor.living_temperature': dict(kind='sensor', room='客厅', name='客厅温度', aliases=[],
-                                          state='24', attributes={'unit_of_measurement': '°C'}),
+                                          state='24', attributes={'unit_of_measurement': '°C', 'device_class': 'temperature'}),
     }
     return catalog, states, {entity: dict(value, entity_id=entity, last_updated='initial')
                               for entity, value in extras.items()}

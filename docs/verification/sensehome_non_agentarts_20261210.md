@@ -40,3 +40,22 @@ python -X utf8 -B audit_home.py --output (Join-Path $env:LOCALAPPDATA 'SenseHome
 可传入与网页相同的 `--registry-config` 文件，在报告中核对控制授权。盘点含实体标识，留在现场电脑。实际设备由相应的 Matter、Zigbee、Wi-Fi 或厂商 HA 集成配对。
 
 [全屋现场复核步骤](site-readiness.md) · [CSI 与 RSI 采集步骤](../../src/SenseHome-6G/v11/SENSING_TRIAL.md)
+
+## 本机语言模型与官方 HA 虚拟台架续验
+
+此 Windows 电脑已下载并校验 Qwen2.5-1.5B-Instruct Q4_K_M，复用本机安装的 llama.cpp。以下命令从仓库根目录一次启动本机模型和网页。其他电脑可将前两行改为自己的可执行文件与 GGUF 路径。网页在 `http://127.0.0.1:8765/`，操作密钥显示在终端。
+
+```powershell
+$llamaExe = Join-Path $env:USERPROFILE 'Desktop\大学生活\华为openjiuwen\职场策略\_llm\bin\llama-server.exe'
+$qwenGguf = Join-Path $env:LOCALAPPDATA 'SenseHome\models\qwen2.5-1.5b-instruct-q4_k_m.gguf'
+$senseHomeData = Join-Path $env:LOCALAPPDATA 'SenseHome\local-model-demo'
+python -X utf8 -B scripts/run_local_household.py --llama-server $llamaExe --model $qwenGguf --data-dir $senseHomeData
+```
+
+模型与网页绑定本机，启动器为模型接口生成临时访问密钥。网关先处理规则可以完整判断的指令、隐私和定时，其他适用的请求进入本机模型。模型提案仍由网关核对设备、动作和参数，用户确认后才能执行。设置本机 `SENSEHOME_HA_URL` 和 `SENSEHOME_HA_TOKEN`，并在对应数据目录配置 `ha_registry.json`，可将同一入口接到现场的 HA。暂未配置家庭 HA 时使用软件演示设备。
+
+在同一批 120 条工程用例上，扩展后的本地规则为 80/120，规则加 Qwen 为 81/120。Qwen 被调用 73 次，其中 72 次返回有效 JSON，对最终严格评分净增 1 条。该条是带「空调别调」限制的客厅温度查询。确认前派发 0 次，28 条即时控制通过模拟确认、读回和重放。这批用例参与过代码开发，独立标注的新语料和较强模型对照仍待验收。本次整体验证为 7/7，v11 测试 378 项，部署与评测测试 19 项。
+
+官方 HA 2026.11.3 虚拟台架已核对 7 个目标房间，完成 10 项控制和 2 项只读查询。控制含七房间灯、阳台插座、书房窗帘位置与风扇百分比。各项记录了确认前的状态、确认后独立读回和重复确认结果。实测发现 HA 会将位置与百分比返回为浮点数，适配器现可规范化从 0 到 100 的整数型读数。现场家庭设备尚待接入。[虚拟台架回执](ha_official_whole_house_virtual_20261210.json)
+
+RSI 在线影子工具已经接通持续观测、当前与候选模型配对预测、独立位置读数和持久报告。验证覆盖位置晚到和过期、CSI 缺测、重启去重和版本变化。现场接入串口和独立位置传感器后可用同一入口收集真实记录。[在线影子步骤](../../src/SenseHome-6G/v11/SENSING_TRIAL.md#在线影子评测)

@@ -1,6 +1,8 @@
+from contextlib import redirect_stdout
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
+import io
 import json
+from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -19,6 +21,67 @@ class SensingRuntimeTests(unittest.TestCase):
         self.root = Path(tmp.name)
         self.capture = self.root / 'quiet.csv'
         self.capture.write_text('\n'.join(sample(i, [0, 4, 0, 4]) for i in range(4)), encoding='utf-8')
+
+    def test_live_shadow_compares_readings_and_deduplicates_across_restart(self):
+        from sensing_runtime import collect_shadow_window
+
+        registry = ModelRegistry(self.root / 'versions.sqlite')
+        training = [trial('train1', 'motion', 'open'), trial('train2', 'motion', 'open'),
+                    trial('train3', 'quiet', 'closed')]
+        registry.initialize('study', 'baseline', training, operator='reviewer')
+        registry.evaluate('study', 'candidate', training, [trial('fixed', 'motion', 'open')],
+                          [trial('holdout', 'quiet', 'closed')], [trial('shadow', 'quiet', 'closed')],
+                          max_model_ms=100)
+        end = datetime(2026, 12, 9, 9, tzinfo=timezone.utc)
+        source = self.root / 'study.json'
+        observation = dict(
+            source='live', status='quiet', area_id='study', observed_at=end.isoformat(),
+            quality=dict(valid_frames=8, discarded_frames=0, valid_ratio=1),
+            action_context=dict(initial_state='closed', action='open', window_seconds=2,
+                                started_at=(end - timedelta(seconds=2)).isoformat(),
+                                marker_source='home_assistant_motion_transition', capture_lag_ms=20),
+        )
+        source.write_text(json.dumps(observation), encoding='utf-8')
+        reference_time = end + timedelta(seconds=1)
+
+        def read(entity, _timeout):
+            return dict(entity_id=entity, state='0', last_reported=reference_time.isoformat(),
+                        attributes={'unit_of_measurement': '%'})
+
+        verifier = PositionVerifier({'study': 'sensor.encoder'}, read)
+        self.assertIsNone(collect_shadow_window(registry, source, 'study', 'candidate', verifier, now=end))
+        receipt = collect_shadow_window(registry, source, 'study', 'candidate', verifier, now=reference_time)
+        self.assertEqual(receipt['reference']['reference_state'], 'closed')
+        self.assertEqual(receipt['baseline']['predicted_state'], 'open')
+        self.assertEqual(receipt['candidate']['predicted_state'], 'closed')
+        self.assertEqual(receipt['observation']['action_context']['capture_lag_ms'], 20)
+        restarted = ModelRegistry(registry.path)
+        self.assertIsNone(collect_shadow_window(restarted, source, 'study', 'candidate', verifier,
+                                               now=reference_time))
+        summary, = restarted.shadow_report('study', 'candidate', include_windows=True)
+        self.assertEqual((summary['windows'], summary['labeled'], summary['candidate_only_correct']), (1, 1, 1))
+        self.assertEqual(summary['rows'][0]['reference']['reference_observed_at'], reference_time.isoformat())
+        missing_end = end + timedelta(seconds=10)
+        observation.update(status='missing', observed_at=missing_end.isoformat(),
+                           quality=dict(valid_frames=0, discarded_frames=0, valid_ratio=0))
+        observation['action_context']['started_at'] = (missing_end - timedelta(seconds=2)).isoformat()
+        source.write_text(json.dumps(observation), encoding='utf-8')
+        missing = collect_shadow_window(restarted, source, 'study', 'candidate', verifier,
+                                        now=missing_end + timedelta(seconds=3))
+        self.assertEqual(missing['reference']['status'], 'reference_unavailable')
+        from sensing_shadow import main
+
+        export = io.StringIO()
+        with redirect_stdout(export):
+            main(['--db', str(registry.path), '--area', 'study', '--version', 'candidate',
+                  'report', '--include-windows'])
+        exported, = json.loads(export.getvalue())['revisions']
+        self.assertEqual((exported['windows'], exported['labeled'], exported['missing_csi'],
+                          exported['missing_reference']), (2, 1, 1, 1))
+        restarted.promote('study', 'candidate', operator='reviewer')
+        restarted.rollback('study', operator='reviewer', reason='fixture')
+        self.assertFalse(restarted.record_shadow_window('study', 'candidate', receipt['revision'], receipt))
+        self.assertEqual(restarted.shadow_report('study', 'candidate')[0]['revision'], 0)
 
     def test_replay_is_used_for_the_matching_demo_room_in_web_and_mcp(self):
         app = DemoApp(self.root, 'operator', 'tool', csi_csv=self.capture, csi_room='卧室')

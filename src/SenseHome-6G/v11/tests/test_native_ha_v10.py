@@ -51,8 +51,8 @@ class NativeAdapterTests(unittest.TestCase):
         device['attributes']['supported_features'] = 7
         with self.assertRaises(self.module.NotDispatched):
             self.adapter.call_service('cover.study', 'cover.set_cover_position', {'position': 45})
-        device['attributes']['current_position'] = 0
-        for value in (True, -1, 101, 45.1):
+        device['attributes']['current_position'] = 0.0
+        for value in (True, -1, 101, 45.1, 45.0):
             with self.assertRaises(self.module.NotDispatched):
                 self.adapter.call_service('cover.study', 'cover.set_cover_position', {'position': value})
         self.assertEqual(self.client.calls, [])
@@ -71,8 +71,10 @@ class NativeAdapterTests(unittest.TestCase):
         from controller import Controller
 
         for entity, name, state, attrs, command, service, key, value in (
-            ('fan.living', '风扇', 'on', {'supported_features': 1, 'percentage': 20},
+            ('fan.living', '风扇', 'on', {'supported_features': 1, 'percentage': 20.0},
              '把客厅风扇风速调到50%', 'fan.set_percentage', 'percentage', 50),
+            ('cover.living', '窗帘', 'closed', {'supported_features': 7, 'current_position': 0.0},
+             '把客厅窗帘开度调到45%', 'cover.set_cover_position', 'position', 45),
             ('humidifier.living', '加湿器', 'off',
              {'min_humidity': 30, 'max_humidity': 70, 'humidity': 45},
              '把客厅加湿器湿度调到55%', 'humidifier.set_humidity', 'humidity', 55),
@@ -88,6 +90,11 @@ class NativeAdapterTests(unittest.TestCase):
                 device = self.client.states[target]
                 if key is None:
                     device['state'] = value
+                elif key == 'position':
+                    device['state'] = 'open'
+                    device['attributes']['current_position'] = float(value)
+                elif key == 'percentage':
+                    device['attributes'][key] = float(value)
                 else:
                     device['attributes'][key] = value
                 device['last_updated'] = 'after'

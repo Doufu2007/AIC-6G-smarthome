@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 from urllib.request import ProxyHandler, Request, build_opener
 
-from deepseek import DeepSeekError, DeepSeekPlanner
+from deepseek import DeepSeekError, DeepSeekPlanner, LocalModelPlanner
 from web_demo import DemoApp, DemoHandler
 
 
@@ -19,6 +19,30 @@ def content_response(content, *, finish_reason='stop'):
 
 def intent_response(*steps, kind='control'):
     return content_response(json.dumps(dict(schema_version=1, kind=kind, steps=steps)))
+
+
+class LocalModelTests(unittest.TestCase):
+    def test_loopback_model_writes_only_after_operator_confirmation(self):
+        response = intent_response({'select': {'name': '阅读灯'}, 'operation': 'on'})
+        with TemporaryDirectory() as folder, patch.dict(os.environ, {'SENSEHOME_LOCAL_MODEL_KEY': 'local-test'}):
+            app = DemoApp(folder, 'operator-key', 'tool-key', local_model=LocalModelPlanner(18180))
+            with patch('deepseek.request_response', return_value=response) as transport:
+                card = app.operator_proposal('让我希望不做无关处理', 'test-session')
+                self.assertEqual(card['status'], 'clarification')
+                card = app._model_proposal('让阅读灯亮起来', 'test-session')
+                self.assertEqual(card['status'], 'awaiting_confirmation')
+                self.assertEqual(card['planning_origin'], 'local_model_intent')
+                self.assertEqual(card['local_model_runtime']['transport'], 'loopback_http_response')
+                self.assertEqual(app.controller.client.calls, 0)
+                request = transport.call_args.args[0]
+                self.assertEqual(request.full_url, 'http://127.0.0.1:18180/v1/chat/completions')
+                self.assertEqual(request.get_header('Authorization'), 'Bearer local-test')
+                self.assertNotIn('thinking', json.loads(request.data))
+            confirm = dict(proposal_id=card['proposal_id'], digest=card['digest'],
+                           request_id='local-test-confirm', confirmed=True)
+            self.assertEqual(app.confirm(confirm, owner='test-session')['status'], 'succeeded')
+            self.assertTrue(app.confirm(confirm, owner='test-session')['duplicate'])
+            self.assertEqual(app.controller.client.calls, 1)
 
 
 class DeepSeekTests(unittest.TestCase):

@@ -138,6 +138,18 @@ python -X utf8 -B web_demo.py --csi-observations C:\captures\live --csi-versions
 
 启用需要当前修订下合格的评测，持久化保存审批、版本、训练摘要、各评测集摘要和回滚。网页只读加载生效版本，并在动作窗口匹配时展示推断版本与来源。每次启用或回滚会令旧修订的审批失效。当前评测用不同批次重放影子观测，记录的延迟预算为模型推断。持续运行的实际延迟、漂移后的分批补采和多轮对照需要现场窗口与真实数据。
 
+### 在线影子评测
+
+现场用 `stream_csi.py` 持续发布同一房间的动作窗。在本机配置 `SENSEHOME_HA_TOKEN`。用先前执行 `rsi.py evaluate` 时的房间和候选版本启动采集。以下示例使用已有的窗帘位置传感器和轮询文件。设置为现场真实参数。
+
+```powershell
+python -X utf8 -B sensing_shadow.py --db C:/captures/models.sqlite --area 书房 --version v2 watch --ha-url http://127.0.0.1:8123 --position-sensor sensor.study_curtain_encoder --observations C:/captures/live/study.json
+python -X utf8 -B sensing_shadow.py --db C:/captures/models.sqlite --area 书房 --version v2 report --include-windows |
+    Set-Content -Encoding UTF8 C:/captures/shadow-v2.json
+```
+
+监测进程对同一动作窗分别记录当前版本和候选版本的预测，复用独立 HA 位置读回。传感器应在窗结束后两秒内重新上报。缺少独立读数时记录为 `missing_reference`，CSI 窗质量不足时记录为 `missing_csi`。准确率分母取报告中的 `labeled`。检查 `baseline_correct`、`candidate_correct` 和双方各自独有的正确次数。逐窗记录包含动作时间、CSI 质量、预测版本及独立位置读回时间。按 `revision` 复核每轮，启用或回滚后按新修订重新执行 `rsi.py evaluate`，再记录后续窗口。导出文件保存到现场目录，结合运行日志和实体布置核验。模型启用沿用 `rsi.py promote`。
+
 ## 多轮漂移复评
 
 使用与 `capture_csi.py` 一致的实测清单格式，每轮补采池与评测批使用不同目录。计划文件中的 `area_id` 与采集清单房间一致。准备至少三个不同漂移轮次，例如板位移动、家具布局变化、无线干扰变化。
