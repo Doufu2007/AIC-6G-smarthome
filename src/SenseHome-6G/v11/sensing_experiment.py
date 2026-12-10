@@ -1,13 +1,18 @@
-"""Generate CSI trial order and score paired active-query policies."""
+"""Generate CSI trial order and evaluate captured trials and sensing policies."""
 
 import argparse
 from collections import Counter
+import hashlib
 import json
 import math
 from pathlib import Path
 import random
+import re
+import sqlite3
+from tempfile import TemporaryDirectory
 
-from evaluate_csi import load_capture
+from evaluate_csi import evaluate_loaded_captures, load_capture
+from rsi import ModelRegistry, validate_capture_splits
 from sensing import ActionStateModel
 
 
@@ -21,20 +26,118 @@ _CONDITIONS = (
 )
 
 
-def capture_schedule(*, seed, area):
+def capture_schedule(*, seed, area, prefix=''):
+    if not isinstance(prefix, str) or (prefix and not re.fullmatch(r'[a-z0-9][a-z0-9_-]{0,39}', prefix)):
+        raise ValueError('Schedule prefix must use up to 40 lowercase ASCII letters, digits, hyphens or underscores')
     rng = random.Random(seed)
     rows = []
     for batch, split in enumerate(('train', 'train', 'train', 'calibration',
                                    'calibration', 'blind', 'blind', 'placement_challenge'), 1):
         conditions = [(item, visibility) for item in _CONDITIONS for visibility in ('visible', 'occluded')]
         rng.shuffle(conditions)
+        batch_id = f'{prefix}-round-{batch:02d}' if prefix else f'round-{batch:02d}'
         for order, ((condition, state, action, stop_early), visibility) in enumerate(conditions, 1):
             rows.append({
-                'batch': f'round-{batch:02d}', 'trial_id': f'round-{batch:02d}-{order:02d}', 'split': split,
+                'batch': batch_id, 'trial_id': f'{batch_id}-{order:02d}', 'split': split,
                 'area_id': area, 'condition': condition, 'initial_state': state, 'action': action,
                 'stop_early': stop_early, 'visibility': visibility, 'order': order,
             })
     return rows
+
+
+def load_capture_schedule(schedule_path):
+    schedule_bytes = schedule_path.read_bytes()
+    schedule = json.loads(schedule_bytes.decode('utf-8-sig'))
+    if (not isinstance(schedule, dict) or schedule.get('mode') != 'planned_schedule'
+            or type(schedule.get('seed')) is not int or not isinstance(schedule.get('trials'), list)
+            or not schedule['trials'] or not isinstance(schedule['trials'][0], dict)):
+        raise ValueError('Expected a frozen schedule from the schedule command')
+    trials = schedule['trials']
+    area = trials[0].get('area_id')
+    if (not isinstance(area, str) or not area.strip()
+            or trials != capture_schedule(seed=schedule['seed'], area=area, prefix=schedule.get('prefix', ''))):
+        raise ValueError('Trial assignments do not match the frozen schedule')
+    return schedule, hashlib.sha256(schedule_bytes).hexdigest()
+
+
+def capture_report(schedule_path, captures_path, *, source, window_seconds,
+                   database, baseline_version, candidate_version, operator, max_model_ms):
+    schedule, schedule_sha256 = load_capture_schedule(schedule_path)
+    trials = schedule['trials']
+    area = trials[0]['area_id']
+    root = captures_path.resolve()
+    captures = {split: [] for split in ('train', 'calibration', 'blind', 'placement_challenge')}
+    batch_setup = {}
+    label_source = 'fixture' if source == 'fixture' else 'operator_recorded_position'
+    for trial in trials:
+        manifest = root / trial['batch'] / (trial['trial_id'] + '.metadata.json')
+        if manifest.resolve() != manifest:
+            raise ValueError(f'{manifest}: Capture manifest must be in its scheduled batch directory')
+        row, detail = load_capture(manifest, window_seconds=window_seconds, source=source)
+        for field in ('trial_id', 'area_id', 'initial_state', 'action', 'visibility'):
+            if detail[field] != trial[field]:
+                raise ValueError(f'{manifest}: {field} does not match the frozen schedule')
+        recorded_schedule = detail['schedule']
+        if recorded_schedule != {'sha256': schedule_sha256, 'condition': trial['condition']}:
+            raise ValueError(f'{manifest}: capture does not identify the frozen schedule and condition')
+        if detail['ground_truth_source'] != label_source:
+            raise ValueError(f'{manifest}: expected ground truth source {label_source}')
+        setup = detail['setup']
+        if any(not isinstance(setup[key], str) or not setup[key].strip() for key in ('board', 'placement_notes')):
+            raise ValueError(f'{manifest}: missing board or placement notes')
+        if type(setup['channel']) is not int or not 1 <= setup['channel'] <= 196:
+            raise ValueError(f'{manifest}: invalid channel')
+        distance = setup['distance_cm']
+        if type(distance) not in (int, float) or not 0 < distance <= 100000:
+            raise ValueError(f'{manifest}: invalid distance')
+        firmware = setup['firmware']
+        if firmware is not None and (not isinstance(firmware, str) or not firmware.strip()):
+            raise ValueError(f'{manifest}: invalid firmware identifier')
+        setups = batch_setup.setdefault(trial['batch'], [])
+        if setup not in setups:
+            setups.append(setup)
+        detail['planned_condition'] = trial['condition']
+        captures[trial['split']].append((row, detail))
+
+    train, fixed, blind, challenge = captures.values()
+    validate_capture_splits(area, (train, fixed, blind, challenge))
+    report = {
+        'mode': 'offline_capture_report',
+        'capture_source': source,
+        'ground_truth_source': label_source,
+        'trial_conditions_source': 'frozen_schedule',
+        'trial_setup_source': 'capture_metadata',
+        'area_id': area,
+        'schedule_seed': schedule['seed'],
+        'schedule_prefix': schedule.get('prefix', ''),
+        'schedule_sha256': schedule_sha256,
+        'batch_setup': batch_setup,
+        'trials_by_split': {name: len(samples) for name, samples in captures.items()},
+        'csi': evaluate_loaded_captures(train, blind, window_seconds=window_seconds),
+        'placement_challenge': evaluate_loaded_captures(train, challenge, window_seconds=window_seconds),
+    }
+
+    def evaluate_candidate(path):
+        registry = ModelRegistry(path)
+        current = registry.report()['areas'].get(area)
+        active_version = current['active_version'] if current else baseline_version
+        if active_version == candidate_version:
+            raise ValueError('Candidate version must differ from the current baseline')
+        if current is None:
+            registry.initialize(area, baseline_version, train, operator=operator, window_seconds=window_seconds)
+        return registry.evaluate(area, candidate_version, train, fixed, blind, challenge,
+                                 max_model_ms=max_model_ms, window_seconds=window_seconds)
+
+    if database is None:
+        with TemporaryDirectory() as temporary:
+            report['rsi'] = evaluate_candidate(Path(temporary) / 'models.sqlite')
+        report['rsi']['storage'] = 'temporary'
+    else:
+        if source != 'esp_csi_serial':
+            raise ValueError('A persistent registry requires ESP-CSI serial captures')
+        report['rsi'] = evaluate_candidate(database)
+        report['rsi']['storage'] = 'persistent'
+    return report
 
 
 def compare_queries(rows, *, budget, deadline_ms, threshold, seed):
@@ -198,6 +301,18 @@ def main():
     commands = parser.add_subparsers(dest='command', required=True)
     schedule = commands.add_parser('schedule')
     schedule.add_argument('--area', required=True)
+    schedule.add_argument('--prefix', default='', help='Unique identifier for a new collection round')
+    captures = commands.add_parser('capture-report')
+    captures.add_argument('--schedule', type=Path, required=True, help='Frozen output of the schedule command')
+    captures.add_argument('--captures', type=Path, required=True, help='Root containing the scheduled batch directories')
+    storage = captures.add_mutually_exclusive_group()
+    storage.add_argument('--fixture', action='store_true', help='Rehearse with explicitly marked test fixtures')
+    storage.add_argument('--db', type=Path, help='Persist the evaluation to a local RSI registry')
+    captures.add_argument('--baseline-version', default='state-action')
+    captures.add_argument('--candidate-version', default='state-action-csi')
+    captures.add_argument('--operator', default='capture-report', help='Recorded if a baseline is initialized')
+    captures.add_argument('--max-model-ms', type=float, default=10.0)
+    captures.add_argument('--window-seconds', type=float, default=2.0)
     queries = commands.add_parser('compare-queries')
     queries.add_argument('--trials', type=Path, required=True, help='JSON array of independently measured trials')
     queries.add_argument('--budget', type=int, required=True)
@@ -212,8 +327,14 @@ def main():
     args = parser.parse_args()
     try:
         if args.command == 'schedule':
-            report = {'seed': args.seed, 'mode': 'planned_schedule',
-                      'trials': capture_schedule(seed=args.seed, area=args.area)}
+            report = {'seed': args.seed, 'mode': 'planned_schedule', 'prefix': args.prefix,
+                      'trials': capture_schedule(seed=args.seed, area=args.area, prefix=args.prefix)}
+        elif args.command == 'capture-report':
+            report = capture_report(
+                args.schedule, args.captures, source='fixture' if args.fixture else 'esp_csi_serial',
+                window_seconds=args.window_seconds, database=args.db, baseline_version=args.baseline_version,
+                candidate_version=args.candidate_version, operator=args.operator, max_model_ms=args.max_model_ms,
+            )
         elif args.command == 'compare-queries':
             rows = json.loads(args.trials.read_text(encoding='utf-8-sig'))
             if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
@@ -224,7 +345,7 @@ def main():
             report = _drift_report(args.plan, budget=args.budget, seed=args.seed,
                                    window_seconds=args.window_seconds)
         print(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False))
-    except (OSError, ValueError, TypeError, KeyError) as exc:
+    except (OSError, ValueError, TypeError, KeyError, sqlite3.Error) as exc:
         parser.error(str(exc))
 
 

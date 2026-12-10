@@ -22,7 +22,7 @@ def _digest(value):
     return hashlib.sha256(_encoded(value).encode('utf-8')).hexdigest()
 
 
-def _validate_splits(area, splits):
+def validate_capture_splits(area, splits):
     sample_ids, captures, batches = set(), set(), set()
     for split in splits:
         if not split:
@@ -128,7 +128,7 @@ class ModelRegistry:
     def initialize(self, area, version, training, *, operator, window_seconds=2.0):
         area, version, operator = (_approval(value, label) for value, label in
                                    ((area, 'area'), (version, 'version'), (operator, 'operator')))
-        _validate_splits(area, (training,))
+        validate_capture_splits(area, (training,))
         spec = _model_spec(training, use_csi=False, window_seconds=window_seconds)
         with self._db(write=True) as db:
             if self._active(db, area) is not None:
@@ -142,7 +142,7 @@ class ModelRegistry:
         _approval(version, 'version')
         if type(max_model_ms) not in (int, float) or not math.isfinite(max_model_ms) or max_model_ms <= 0:
             raise ValueError('Prediction latency budget must be positive')
-        _validate_splits(area, (training, fixed, holdout, shadow))
+        validate_capture_splits(area, (training, fixed, holdout, shadow))
         candidate_spec = _model_spec(training, use_csi=True, window_seconds=window_seconds)
         with self._db() as db:
             active = self._active(db, area)

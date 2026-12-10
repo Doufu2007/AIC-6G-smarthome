@@ -4,6 +4,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
+from audit_home import coverage
 from ha_registry import HomeAssistantRegistry
 from native_ha_adapter import NativeHAAdapter
 from platform_execution import NotDispatched
@@ -37,6 +38,22 @@ class Socket:
 
 
 class RegistryTests(unittest.TestCase):
+    def test_site_inventory_includes_empty_rooms_and_disabled_entities(self):
+        registry = HomeAssistantRegistry('http://homeassistant.local:8123', 'private')
+        registry.load(Socket())
+        report = coverage(registry.inventory_snapshot(), NativeHAAdapter(object()), frozenset())
+        self.assertEqual(report['operation'], 'read_only')
+        self.assertEqual({row['name'] for row in report['areas']}, {'书房', '卫生间'})
+        self.assertEqual(report['devices'][0]['physical_verification'], 'pending')
+        entities = {row['entity_id']: row for row in report['entities']}
+        self.assertEqual(entities['fan.hall']['room'], '卫生间')
+        self.assertEqual(entities['fan.hall']['access'], 'control_not_approved')
+        self.assertEqual(entities['fan.hall']['enabled_services'], [])
+        self.assertEqual(entities['fan.secondary']['access'], 'disabled')
+        registry.handle_event({'event': {'event_type': 'area_registry_updated'}})
+        with self.assertRaises(RuntimeError):
+            registry.inventory_snapshot()
+
     def test_initial_snapshot_and_state_events_are_versioned(self):
         registry = HomeAssistantRegistry('http://homeassistent.local:8123', 'private')
         socket = Socket()

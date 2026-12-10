@@ -25,7 +25,8 @@ _TRIAL_FIELDS = {'trial_id', 'room', 'board', 'channel', 'distance_cm', 'placeme
 
 def capture_serial(port, output, *, trial, duration_seconds, baudrate=115200,
                    action_prompt_seconds=5, serial_factory=None, clock=time.monotonic,
-                   wall_clock=None, marker_source=None, prompt_callback=print):
+                   wall_clock=None, marker_source=None, prompt_callback=print,
+                   schedule=None, firmware=None):
     if (type(duration_seconds) not in (int, float) or not math.isfinite(duration_seconds)
             or not 0 < duration_seconds <= 600):
         raise ValueError('capture duration must be between 0 and 600 seconds')
@@ -34,6 +35,8 @@ def capture_serial(port, output, *, trial, duration_seconds, baudrate=115200,
         raise ValueError('action prompt must be before the end of capture')
     if type(baudrate) is not int or not 9600 <= baudrate <= 921600:
         raise ValueError('unsupported UART baud rate')
+    if firmware is not None and (not isinstance(firmware, str) or not firmware.strip() or len(firmware) > 160):
+        raise ValueError('invalid firmware identifier')
     if (not isinstance(port, str) or not port.strip() or not isinstance(trial, dict)
             or set(trial) != _TRIAL_FIELDS
             or not isinstance(trial.get('trial_id'), str) or not _TRIAL_ID.fullmatch(trial['trial_id'])
@@ -57,6 +60,7 @@ def capture_serial(port, output, *, trial, duration_seconds, baudrate=115200,
     output.parent.mkdir(parents=True, exist_ok=True)
     if wall_clock is None:
         wall_clock = lambda: datetime.now(timezone.utc)
+    source = 'esp_csi_serial' if serial_factory is None else 'fixture'
     if serial_factory is None:
         try:
             from serial import Serial
@@ -79,8 +83,13 @@ def capture_serial(port, output, *, trial, duration_seconds, baudrate=115200,
         'frame_count': 0,
         'raw_csv': output.name,
         'timestamps_csv': timestamps_path.name,
-        'source': 'esp_csi_serial',
+        'source': source,
+        'ground_truth_source': 'operator_recorded_position' if source == 'esp_csi_serial' else 'fixture',
     }
+    if schedule is not None:
+        metadata['schedule'] = schedule
+    if firmware is not None:
+        metadata['firmware'] = firmware
     with metadata_path.open('x', encoding='utf-8') as manifest:
         json.dump(metadata, manifest, ensure_ascii=False, indent=2)
         manifest.write('\n')
@@ -210,21 +219,47 @@ def capture_serial(port, output, *, trial, duration_seconds, baudrate=115200,
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--port', required=True, help='UART port such as COM7')
-    parser.add_argument('--output', required=True, type=Path)
+    output = parser.add_mutually_exclusive_group(required=True)
+    output.add_argument('--output', type=Path)
+    output.add_argument('--capture-root', type=Path, help='Store captures under the scheduled batch directory')
+    parser.add_argument('--schedule', type=Path, help='Frozen output of sensing_experiment.py schedule')
     parser.add_argument('--trial-id', required=True)
-    parser.add_argument('--room', required=True)
+    parser.add_argument('--room')
     parser.add_argument('--board', required=True, help='ESP32 board and chip revision')
+    parser.add_argument('--firmware', help='Sender and receiver firmware revisions')
     parser.add_argument('--channel', type=int, required=True)
     parser.add_argument('--distance-cm', type=float, required=True)
     parser.add_argument('--placement-notes', required=True)
-    parser.add_argument('--initial-state', choices=sorted(_TRIAL_STATES), required=True)
-    parser.add_argument('--action', choices=sorted(_ACTIONS), required=True)
-    parser.add_argument('--visibility', choices=sorted(_VISIBILITY), required=True)
+    parser.add_argument('--initial-state', choices=sorted(_TRIAL_STATES))
+    parser.add_argument('--action', choices=sorted(_ACTIONS))
+    parser.add_argument('--visibility', choices=sorted(_VISIBILITY))
     parser.add_argument('--duration-seconds', type=float, default=30)
     parser.add_argument('--action-prompt-seconds', type=float, default=5,
                         help='Baseline duration before requesting the action marker')
     parser.add_argument('--baudrate', type=int, default=115200)
     args = parser.parse_args()
+    manual = (args.room, args.initial_state, args.action, args.visibility)
+    schedule = None
+    if args.schedule is not None:
+        from sensing_experiment import load_capture_schedule
+
+        if args.capture_root is None or any(value is not None for value in manual):
+            parser.error('--schedule requires --capture-root and reads room, initial state, action and visibility from the plan')
+        try:
+            plan, digest = load_capture_schedule(args.schedule)
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
+        selected = next((trial for trial in plan['trials'] if trial['trial_id'] == args.trial_id), None)
+        if selected is None:
+            parser.error('Trial ID is not in the frozen schedule')
+        args.output = args.capture_root / selected['batch'] / (args.trial_id + '.csv')
+        args.room, args.initial_state, args.action, args.visibility = (
+            selected[key] for key in ('area_id', 'initial_state', 'action', 'visibility'))
+        schedule = {'sha256': digest, 'condition': selected['condition']}
+        position = '中途停止窗帘' if selected['stop_early'] else '按计划完整执行'
+        print(f"试次 {args.trial_id}，初态 {args.initial_state}，动作 {args.action}，可见性 {args.visibility}。{position}。")
+    elif args.output is None or any(value is None for value in manual):
+        parser.error('Without --schedule, set --output, --room, --initial-state, --action and --visibility')
     markers = SimpleQueue()
 
     def collect_operator_markers():
@@ -269,6 +304,8 @@ def main():
             action_prompt_seconds=args.action_prompt_seconds,
             marker_source=markers,
             prompt_callback=prompt,
+            schedule=schedule,
+            firmware=args.firmware,
         )
     except (OSError, RuntimeError, ValueError) as exc:
         parser.exit(1, f'采集失败：{exc}\n')

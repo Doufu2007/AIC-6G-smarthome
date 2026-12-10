@@ -3,6 +3,7 @@ import copy
 import importlib
 from pathlib import Path
 import sys
+from tempfile import TemporaryDirectory
 import time
 import unittest
 
@@ -65,6 +66,102 @@ class NativeAdapterTests(unittest.TestCase):
         with self.assertRaises(self.module.NotDispatched):
             self.adapter.call_service('fan.extractor', 'fan.turn_on', {'percentage': 50})
         self.assertEqual(self.client.calls, [('fan.extractor', 'fan.turn_on', {})])
+
+    def test_home_controls_require_confirmation_and_verify_parameter_readback(self):
+        from controller import Controller
+
+        for entity, name, state, attrs, command, service, key, value in (
+            ('fan.living', '风扇', 'on', {'supported_features': 1, 'percentage': 20},
+             '把客厅风扇风速调到50%', 'fan.set_percentage', 'percentage', 50),
+            ('humidifier.living', '加湿器', 'off',
+             {'min_humidity': 30, 'max_humidity': 70, 'humidity': 45},
+             '把客厅加湿器湿度调到55%', 'humidifier.set_humidity', 'humidity', 55),
+            ('media_player.living', '电视', 'off', {'supported_features': 384},
+             '打开客厅电视', 'media_player.turn_on', None, 'idle'),
+        ):
+            self.client.states[entity] = dict(
+                entity_id=entity, state=state, last_updated='before',
+                attributes=dict(friendly_name=name, room='客厅', **attrs))
+
+            def dispatch(target, action, data):
+                self.client.calls.append((target, action, data))
+                device = self.client.states[target]
+                if key is None:
+                    device['state'] = value
+                else:
+                    device['attributes'][key] = value
+                device['last_updated'] = 'after'
+                return []
+
+            self.client.call_service = dispatch
+            with self.subTest(entity=entity), TemporaryDirectory() as folder:
+                controller = Controller(folder, self.adapter.discover_catalog(), self.adapter)
+                card = controller.propose(command)
+                self.assertEqual(card['status'], 'awaiting_confirmation', card)
+                data = {key: value} if key else {}
+                self.assertEqual(card['payload']['actions'], [dict(entity_id=entity, service=service, data=data)])
+                self.assertEqual(self.client.calls, [])
+                confirmation = dict(proposal_id=card['proposal_id'], digest=card['digest'],
+                                    request_id='new-appliance', confirmed=True)
+                self.assertEqual(controller.confirm(confirmation)['status'], 'succeeded')
+                self.assertTrue(controller.confirm(confirmation)['duplicate'])
+                self.assertEqual(self.client.calls, [(entity, service, data)])
+                self.client.calls.clear()
+
+    def test_new_native_controls_fail_closed_when_feedback_or_capability_is_missing(self):
+        from platform_execution import NotDispatched
+
+        cases = (
+            ('fan.extractor', 'on', {'supported_features': 1}, 'fan.set_percentage', {'percentage': 50}),
+            ('fan.extractor', 'on', {'supported_features': 1, 'percentage': 25, 'percentage_step': 25},
+             'fan.set_percentage', {'percentage': 27}),
+            ('humidifier.room', 'on', {'min_humidity': 40, 'max_humidity': 60, 'humidity': 45},
+             'humidifier.set_humidity', {'humidity': 75}),
+            ('media_player.tv', 'off', {'supported_features': 128}, 'media_player.turn_off', {}),
+        )
+        for entity, state, attrs, service, data in cases:
+            with self.subTest(service=service, data=data):
+                self.client.states[entity] = dict(entity_id=entity, state=state, last_updated='before', attributes=attrs)
+                with self.assertRaises(NotDispatched):
+                    self.adapter.call_service(entity, service, data)
+        self.assertEqual(self.client.calls, [])
+
+    def test_unmapped_appliance_and_hazard_status_is_visible_without_control(self):
+        from controller import Controller
+        from inventory import DeviceInventory
+
+        inputs = (
+            ('valve.water', '厨房', 'closed', {'device_class': 'water'}),
+            ('sensor.fine_dust', '客厅', '12', {'device_class': 'pm25', 'unit_of_measurement': 'µg/m³'}),
+            ('binary_sensor.leak', '厕所', 'off', {'device_class': 'moisture'}),
+            ('lawn_mower.garden', '庭院', 'docked', {}),
+        )
+        for entity, room, state, attrs in inputs:
+            self.client.states[entity] = dict(entity_id=entity, state=state, last_updated='before',
+                                              attributes=dict(room=room, **attrs))
+        with TemporaryDirectory() as folder:
+            controller = Controller(folder, self.adapter.discover_catalog(), self.adapter)
+            inventory = DeviceInventory(controller, ha_client=self.client)
+            for entity, room, state, attrs in inputs:
+                with self.subTest(entity=entity):
+                    entry = next((row for row in inventory.list_devices(room) if row['entity_id'] == entity), None)
+                    self.assertIsNotNone(entry)
+                    self.assertEqual(entry['access'], 'read_only')
+                    self.assertEqual(inventory.get_device_state(entity)['state'], state)
+                    self.assertEqual(inventory.get_device_state(entity)['attributes'], attrs)
+        self.assertEqual(self.client.calls, [])
+
+    def test_supported_media_alias_does_not_redirect_to_a_different_device_class(self):
+        from controller import Controller
+
+        self.client.states['media_player.living'] = dict(
+            entity_id='media_player.living', state='off', last_updated='before',
+            attributes=dict(friendly_name='家庭扬声器', room='客厅', supported_features=128, device_class='speaker'))
+        with TemporaryDirectory() as folder:
+            controller = Controller(folder, self.adapter.discover_catalog(), self.adapter)
+            self.assertEqual(controller.propose('打开客厅电视')['status'], 'clarification')
+            self.assertEqual(controller.propose('打开客厅音箱')['status'], 'awaiting_confirmation')
+        self.assertEqual(self.client.calls, [])
 
     def test_missing_cover_features_and_onoff_brightness_reject_without_post(self):
         self.client.states['cover.study']['attributes'].pop('supported_features')

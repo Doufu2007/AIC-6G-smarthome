@@ -101,6 +101,28 @@ python -X utf8 -B sensing_experiment.py compare-queries --trials C:\captures\que
 
 第一条生成八批共 96 次计划，含随机顺序、遮挡条件、初态和动作。采集时按批创建目录，用独立位置观测记录终态。现有评测报告增加按批次和可见性分层的配对结果、区分错误和弃答、计入模型推断 P95。模型耗时只覆盖本地预测函数。第二条复评所需 JSON 是逐试次数组，每行记录 `trial_id`、独立评测标签 `truth`、常规观测预测 `baseline_state`、冻结置信阈值对应的 `confidence`、额外查询得到的 `query_state`、该次实测耗时 `query_ms`。三个策略使用同一批试次。固定和自适应查询共享预算与截止时间，超时沿用原预测。
 
+### 按冻结计划采集和验收
+
+现场需要已刷写 ESP-CSI 示例的收发板、接收端 USB 串口、可操作的窗帘，以及独立的行程或位置记录器。先用预采确定固定动作窗口和串口参数。将计划存为 UTF-8 文件，在查看盲测数据前固定种子、窗口长度和目录。Windows PowerShell 保存计划时用 `Set-Content -Encoding UTF8`。
+
+```powershell
+python -X utf8 -B sensing_experiment.py schedule --area 书房 --seed 42 --prefix study-v1 |
+    Set-Content -Encoding UTF8 C:/captures/schedule.json
+
+python -X utf8 -B capture_csi.py --schedule C:/captures/schedule.json --capture-root C:/captures --trial-id study-v1-round-01-01 --port COM7 --board ESP32-C6 --firmware "TX和RX的实际版本" --channel 6 --distance-cm 120 --placement-notes "TX靠门，RX靠窗"
+```
+
+按计划顺序替换试次 ID，操作员根据提示布置遮挡、复位初态并执行动作。采集器根据计划填入动作和可见性，将三份文件写入对应批次，并把计划哈希和计划条件写入清单。中途停止由操作员操作，终态按独立位置实测填写，偏离计划的实际情况另记现场日志。预采文件保存在其他目录。后续补采使用不同的 `--prefix`，使多轮试次的 ID 可以合并比较。已有无前缀的计划仍可读取。
+
+```powershell
+python -X utf8 -B sensing_experiment.py capture-report --schedule C:/captures/schedule.json --captures C:/captures --window-seconds 2 --max-model-ms 10 |
+    Set-Content -Encoding UTF8 C:/captures/csi-report.json
+```
+
+入口核对 96 份清单的计划哈希、批次、房间、标签来源和操作员填写的板型、板位、信道及距离。旧的手工采集清单可用 `evaluate_csi.py` 单独评测。它比较同一盲测批上的动作目标、状态与动作模型、状态与动作加 CSI 模型，并单独报告换板位批。报告中的试验条件来自冻结计划，板位和信道来自采集时填写的清单。实际中途停止、板位变更及独立终态由现场日志和位置读数核验。RSI 使用训练批、校准批固定回归、盲测批当前留出及换板位批离线影子评测。实际在线影子运行按网页观测步骤核对。默认使用临时 SQLite。要将评测保存到现场版本库，追加 `--db C:/captures/models.sqlite --candidate-version v2 --operator reviewer`，首次使用会初始化该房间的无 CSI 基线。通过门槛后由现场操作者使用 `rsi.py promote`。这份含盲测分数的报告形成后，若按结果调模型，要换新的独立留出批。
+
+程序测试生成 `source=fixture` 的文件，通过 `--fixture` 在临时版本库演练。串口采集写入 `source=esp_csi_serial`。报告的来源标签随清单保存，实体证据还需保留现场端口、设备和独立位置记录。
+
 ## 持久化感知版本
 
 按房间分别初始化。训练、固定回归、当前留出和影子评测来自分开的采集批次。同一批次的全部清单路径传给对应参数。建议把 SQLite 文件保存在服务账号可读的独立目录。

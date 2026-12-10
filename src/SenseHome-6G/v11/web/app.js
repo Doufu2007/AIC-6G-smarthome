@@ -90,7 +90,7 @@ const meanings = {
   device_not_found: '目录中未找到对应设备，请补充房间或设备名。',
   device_offline: '设备离线或状态不可读，请检查连接后重试。',
   unsupported_action: '该动作尚未接入或目标为只读设备。',
-  model_unavailable: 'AgentArts 云端工作流暂不可用，请检查部署与网络配置。',
+  model_unavailable: '云端规划暂不可用，请检查配置与网络连接。',
   needs_clarification: '请补充房间、设备或明确动作。',
   execution_unknown: '设备执行结果暂无法核实。',
   state_drift_blocked: '边缘安全护栏拦截：确认前检测到检查范围内设备状态已变化，旧提案已作废。',
@@ -102,6 +102,8 @@ const origins = {
   agentarts: '华为云 AgentArts 多Agent',
   'agentarts-workflow': '华为云 AgentArts',
   'agentarts-http': '华为云 AgentArts',
+  deepseek: 'DeepSeek',
+  local: '本地协同仿真',
   'local-copilot': '本地协同仿真（未接云端Key）',
   'local-guardrail': '边缘安全护栏',
   'local-rules': '本地确定性规则',
@@ -109,7 +111,7 @@ const origins = {
   'local-care-copilot': '照护应急协同引擎',
   scheduler: '本地定时调度器',
   'software-demo': '软件模拟环境',
-  'home-assistant': 'Home Assistant 实物',
+  'home-assistant': 'Home Assistant',
   simulated: '模拟来源',
   offline_fixture: '合成数据',
   synthetic_fixture: '合成数据',
@@ -126,8 +128,17 @@ const actions = {
   'light.turn_off': '关灯',
   'cover.open_cover': '打开窗帘',
   'cover.close_cover': '关闭窗帘',
+  'cover.set_cover_position': '设定开度',
   'switch.turn_on': '打开插座',
   'switch.turn_off': '关闭插座',
+  'fan.turn_on': '启动风扇',
+  'fan.turn_off': '关闭风扇',
+  'fan.set_percentage': '设定风速',
+  'humidifier.turn_on': '开启湿度调节',
+  'humidifier.turn_off': '关闭湿度调节',
+  'humidifier.set_humidity': '设定目标湿度',
+  'media_player.turn_on': '开启影音设备',
+  'media_player.turn_off': '关闭影音设备',
   'climate.set_temperature': '设定温度',
 };
 
@@ -203,11 +214,13 @@ async function busy(control, target, call) {
 function actionLabel(action) {
   const brightness = action.data?.brightness_pct;
   const temperature = action.data?.temperature;
+  const percent = action.data?.position ?? action.data?.percentage ?? action.data?.humidity;
   return [
     action.name || deviceName(action.entity_id),
     actions[action.service] || action.service,
     typeof brightness === 'number' ? '亮度 ' + brightness + '%' : '',
     typeof temperature === 'number' ? temperature + ' °C' : '',
+    typeof percent === 'number' ? percent + '%' : '',
   ].filter(Boolean).join(' · ');
 }
 
@@ -285,6 +298,7 @@ function renderReply(reply) {
     agentarts_intent: 'AgentArts 意图 · 本地校验',
     agentarts_gateway: 'AgentArts 候选 · 本地校验',
     gateway_local_tool: 'AgentArts 调用本地规划工具',
+    deepseek_intent: 'DeepSeek 意图 · 本地校验',
   };
   const origin = planningOrigins[reply.planning_origin] || originLabel(reply.source || reply.planner || reply.mode);
   if (origin) meta.append(node('span', origin, 'tag info'));
@@ -296,6 +310,10 @@ function renderReply(reply) {
 
   const reason = meanings[reply.reason] || reply.reason || reply.payload?.reason || meanings[reply.code];
   if (reason) output.append(node('p', reason));
+  if (reply.deepseek_runtime) {
+    const { model, elapsed_ms } = reply.deepseek_runtime;
+    output.append(node('p', `${model} · ${elapsed_ms} ms`, 'detail mono'));
+  }
   if (reply.options?.length) {
     for (const [index, option] of reply.options.entries()) {
       output.append(node('p', `${index + 1}. ${option.room} · ${option.name}`, 'detail'));
@@ -459,8 +477,10 @@ function formatDeviceStateText(device, data) {
   if (!data || typeof data !== 'object') return '点击“读取状态”获取实时快照';
   const attributes = data.attributes || {};
   let label = stateLabel(data.state);
-  if (device.kind === 'binary_sensor' && attributes.device_class === 'door') {
-    label = data.state === 'on' ? '打开（未关闭）' : data.state === 'off' ? '已关闭' : '未知';
+  if (device.kind === 'binary_sensor' && ['door', 'window', 'opening'].includes(attributes.device_class)) {
+    label = data.state === 'on' ? '打开' : data.state === 'off' ? '已关闭' : label;
+  } else if (device.kind === 'binary_sensor' && attributes.device_class === 'moisture') {
+    label = data.state === 'on' ? '检测到水分' : data.state === 'off' ? '未检测到水分' : label;
   }
   const brightnessPct = typeof attributes.brightness === 'number'
     ? ('亮度 ' + Math.round((attributes.brightness * 100) / 255) + '%') : '';
@@ -469,7 +489,10 @@ function formatDeviceStateText(device, data) {
     brightnessPct,
     attributes.unit_of_measurement && (data.state + attributes.unit_of_measurement),
     typeof attributes.current_position === 'number' && (attributes.current_position + '%'),
-    typeof attributes.temperature === 'number' && ('设定 ' + attributes.temperature + '°C'),
+    typeof attributes.temperature === 'number' && ('设定 ' + attributes.temperature + (attributes.temperature_unit || '°')),
+    typeof attributes.percentage === 'number' && ('风速 ' + attributes.percentage + '%'),
+    typeof attributes.current_humidity === 'number' && ('当前湿度 ' + attributes.current_humidity + '%'),
+    typeof attributes.humidity === 'number' && ('目标湿度 ' + attributes.humidity + '%'),
     displayTime(data.last_updated),
   ].filter(Boolean).join(' · ');
 }
@@ -537,8 +560,9 @@ async function loadDevices() {
   deviceStates = data.states || {};
   appMode = data.mode || 'software-demo';
   const workflow = data.workflow;
-  const label = workflow === 'agentarts' ? '华为云 AgentArts 多Agent' : '本地协同仿真（可无缝切换AgentArts）';
-  el('workflow-label').textContent = label;
+  const workflowLabel = el('workflow-label');
+  workflowLabel.textContent = originLabel(workflow) || '本地协同仿真';
+  workflowLabel.title = workflow === 'deepseek' ? '标准指令可能发送至 DeepSeek，设备目录和状态留在本机。' : '';
   el('connection-status').textContent = originLabel(appMode) || '已连接';
   el('connection-status').className = 'tag good';
   if (typeof data.mcp_tools === 'number') {

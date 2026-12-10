@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from decimal import Decimal
 from types import SimpleNamespace
 import tempfile
 import unittest
@@ -27,6 +28,7 @@ class Client:
         self.power = False
         self.reported_time = '20260101T000000Z'
         self.reported_online = True
+        self.temperature = 22.5
         self.just_acknowledge = False
 
     def read_shadow(self, device):
@@ -37,7 +39,7 @@ class Client:
                                                                event_time=self.reported_time))
         else:
             payload = SimpleNamespace(service_id='Environment', version=self.version, desired=None,
-                                      reported=SimpleNamespace(properties={'Temperature': 22.5},
+                                      reported=SimpleNamespace(properties={'Temperature': self.temperature},
                                                                event_time=self.reported_time))
         return SimpleNamespace(device_id=device, shadow=[payload])
 
@@ -86,6 +88,12 @@ class IoTDAAdapterTests(unittest.TestCase):
             self.now += 1
             self.assertEqual(controller.reconcile(body['request_id'])['status'], 'verified_after_unknown')
             self.assertEqual(len(self.client.calls), 1)
+
+    def test_huawei_sdk_decimal_shadow_sensor_values(self):
+        self.client.temperature = Decimal('22.5')
+        self.assertEqual(self.adapter.get_state('sensor.bench_temperature')['state'], '22.5')
+        self.client.temperature = Decimal('NaN')
+        self.assertEqual(self.adapter.get_state('sensor.bench_temperature')['state'], 'unavailable')
 
     def test_matching_report_from_before_dispatch_remains_unverified(self):
         with tempfile.TemporaryDirectory() as directory:

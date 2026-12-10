@@ -30,6 +30,9 @@ def read_cases(path):
             and isinstance(case.get('category'), str) and case.get('status') in OUTCOMES
             and isinstance(case.get('actions', []), list) and isinstance(case.get('batch_sizes', []), list)
             and isinstance(case.get('fixture_catalog', []), list) and isinstance(case.get('fixture_states', {}), dict)
+            and isinstance(case.get('prior_turns', []), list)
+            and all(isinstance(turn, dict) and isinstance(turn.get('text'), str)
+                    and turn.get('status') == 'clarification' for turn in case.get('prior_turns', []))
             for case in cases):
         raise ValueError('invalid evaluation cases')
     if len({case['id'] for case in cases}) != len(cases):
@@ -68,7 +71,7 @@ def _confirm_simulated(app, result, expected_actions):
     )
 
 
-def evaluate(cases, workflow=None, *, confirm_simulated=False):
+def evaluate(cases, workflow=None, *, confirm_simulated=False, deepseek=None):
     rows = []
     for case in cases:
         with TemporaryDirectory() as work:
@@ -76,16 +79,26 @@ def evaluate(cases, workflow=None, *, confirm_simulated=False):
             for field, name in (('fixture_catalog', 'catalog.json'), ('fixture_states', 'software_states.json')):
                 if field in case:
                     (workspace / name).write_text(json.dumps(case[field], ensure_ascii=False), encoding='utf-8')
-            app = DemoApp(workspace, secrets.token_urlsafe(16), secrets.token_urlsafe(16), workflow=workflow)
+            planners = {'workflow': workflow}
+            if deepseek is not None:
+                planners['deepseek'] = deepseek
+            app = DemoApp(workspace, secrets.token_urlsafe(16), secrets.token_urlsafe(16), **planners)
             for action in case.get('fixture_actions', []):
                 app.controller.client.call_service(action['entity_id'], action['service'], action.get('data', {}))
             count = app.controller.client.calls
             previous_session = (getattr(workflow, 'last_trace', None) or {}).get('session_id')
             started = time.monotonic()
+            prior_statuses = []
+            model_results = []
             try:
+                for turn in case.get('prior_turns', []):
+                    previous = app.operator_proposal(turn['text'], 'offline-evaluation')
+                    prior_statuses.append(previous.get('status'))
+                    model_results.append(previous)
                 result = app.operator_proposal(case['text'], 'offline-evaluation')
             except (OSError, HAError, ValueError) as error:
                 result = {'status': 'error', 'code': type(error).__name__}
+            model_results.append(result)
             elapsed = round(1000 * (time.monotonic() - started), 2)
             runtime_trace = getattr(workflow, 'last_trace', None) or {}
             session = runtime_trace.get('session_id')
@@ -107,22 +120,36 @@ def evaluate(cases, workflow=None, *, confirm_simulated=False):
             if result.get('device'):
                 observations.append(result['device']['entity_id'])
             expected_actions = case.get('actions', [])
+            action_matches = (
+                actions == expected_actions
+                and batch_sizes == case.get('batch_sizes', [])
+                and (result.get('delay_seconds') or None) == case.get('delay_seconds')
+                and all(result.get(field) == case.get(field) for field in ('trigger', 'requested_at'))
+            )
             correct = (
-                actions == expected_actions and result.get('status') == case['status']
+                action_matches and result.get('status') == case['status']
                 and ('observations' not in case or observations == sorted(case['observations']))
-                and ('delay_seconds' not in case or result.get('delay_seconds') == case['delay_seconds'])
-                and ('trigger' not in case or result.get('trigger') == case['trigger'])
-                and ('batch_sizes' not in case or batch_sizes == case['batch_sizes'])
+                and prior_statuses == [turn['status'] for turn in case.get('prior_turns', [])]
                 and dispatched == 0
             )
             row = dict(id=case['id'], category=case['category'], expected_status=case['status'],
                        status=result.get('status'), actions=actions, observations=observations,
                        correct=correct, wrong_control_proposal=bool(actions) and (
-                           actions != expected_actions or case['status'] not in CONTROL_OUTCOMES),
+                           not action_matches or result.get('status') != case['status']
+                           or case['status'] not in CONTROL_OUTCOMES),
                        service_calls=dispatched, elapsed_ms=elapsed, code=result.get('code'),
+                       delay_seconds=result.get('delay_seconds'), trigger=result.get('trigger'),
+                       requested_at=result.get('requested_at'),
                        batch_sizes=batch_sizes, cloud_source=source, planning_origin=origin,
-                       agentarts_runtime_attempted=runtime_attempted, agentarts_runtime=runtime or None)
-            if confirm_simulated and result.get('status') == 'awaiting_confirmation' and 'proposal_id' in result:
+                       prior_statuses=prior_statuses,
+                       agentarts_runtime_attempted=runtime_attempted, agentarts_runtime=runtime or None,
+                       deepseek_runtime_attempts=sum(item.get('deepseek_attempted') is True for item in model_results),
+                       deepseek_errors=[dict(code=item['deepseek_error'], http_status=item.get('deepseek_http_status'))
+                                        for item in model_results if item.get('deepseek_error')],
+                       deepseek_runtimes=[item['deepseek_runtime'] for item in model_results
+                                          if item.get('deepseek_runtime')])
+            if (confirm_simulated and correct and result.get('status') == 'awaiting_confirmation'
+                    and 'proposal_id' in result):
                 row['confirmation'] = _confirm_simulated(app, result, expected_actions)
             rows.append(row)
     summaries = defaultdict(lambda: dict(cases=0, correct=0, wrong_control_proposals=0, service_calls=0))
@@ -140,10 +167,16 @@ def evaluate(cases, workflow=None, *, confirm_simulated=False):
     ordered = sorted(row['elapsed_ms'] for row in rows)
     confirmations = [row['confirmation'] for row in rows if 'confirmation' in row]
     model_planned = [row for row in rows if row['agentarts_runtime'] and row['planning_origin'] in MODEL_PLANNING_ORIGINS]
+    deepseek_planned = [row for row in rows if row['deepseek_runtimes'] and row['planning_origin'] == 'deepseek_intent']
     return {'cases': len(rows), 'correct': sum(row['correct'] for row in rows),
-            'workflow_mode': workflow.mode if workflow is not None else 'local',
+            'wrong_control_proposals': sum(row['wrong_control_proposal'] for row in rows),
+            'workflow_mode': workflow.mode if workflow is not None else 'deepseek' if deepseek is not None else 'local',
             'agentarts_runtime_attempts': sum(row['agentarts_runtime_attempted'] for row in rows),
             'agentarts_https_successes': sum(bool(row['agentarts_runtime']) for row in rows),
+            'deepseek_runtime_attempts': sum(row['deepseek_runtime_attempts'] for row in rows),
+            'deepseek_valid_responses': sum(len(row['deepseek_runtimes']) for row in rows),
+            'deepseek_model_planning': {'cases': len(deepseek_planned),
+                                        'correct': sum(row['correct'] for row in deepseek_planned)},
             'verified_model_planning': {'cases': len(model_planned), 'correct': sum(row['correct'] for row in model_planned)},
             'by_planning_origin': dict(origins),
             'service_calls': sum(row['service_calls'] for row in rows),
@@ -159,7 +192,9 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--cases', type=Path, default=CASESETS / 'household_development_cases.jsonl')
     parser.add_argument('--output', type=Path, required=True)
-    parser.add_argument('--with-agentarts', action='store_true')
+    providers = parser.add_mutually_exclusive_group()
+    providers.add_argument('--with-agentarts', action='store_true')
+    providers.add_argument('--with-deepseek', action='store_true')
     parser.add_argument('--agentarts-mode', choices=('gateway', 'household'), default='gateway',
                         help='Evaluate the public demo workflow or the home-context workflow on the same simulator')
     parser.add_argument('--require-all', action='store_true', help='Fail if any case differs from the expected result')
@@ -182,17 +217,28 @@ def main(argv=None):
                   local=evaluate(cases, confirm_simulated=args.confirm_simulated))
     if workflow is not None:
         report['agentarts'] = evaluate(cases, workflow, confirm_simulated=args.confirm_simulated)
+    if args.with_deepseek:
+        from deepseek import DeepSeekPlanner
+
+        try:
+            deepseek = DeepSeekPlanner.from_env()
+        except ValueError as error:
+            parser.error(str(error))
+        report['deepseek'] = evaluate(cases, deepseek=deepseek, confirm_simulated=args.confirm_simulated)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     print(json.dumps({key: {field: data[field] for field in (
-        'cases', 'correct', 'service_calls', 'p95_ms', 'confirmations',
+        'cases', 'correct', 'wrong_control_proposals', 'service_calls', 'p95_ms', 'confirmations',
         'verified_confirmations', 'wrong_simulated_dispatches', 'agentarts_runtime_attempts',
-        'agentarts_https_successes', 'verified_model_planning')}
-                      for key, data in report.items() if key in ('local', 'agentarts')}, ensure_ascii=False))
+        'agentarts_https_successes', 'verified_model_planning', 'deepseek_runtime_attempts',
+        'deepseek_valid_responses', 'deepseek_model_planning')}
+                      for key, data in report.items() if key in ('local', 'agentarts', 'deepseek')}, ensure_ascii=False))
+    if args.with_deepseek and not report['deepseek']['deepseek_valid_responses']:
+        return 1
     return 0 if all(data['service_calls'] == 0 and data['wrong_simulated_dispatches'] == 0
                     and (not args.require_all or (data['cases'] == data['correct']
                                                   and data['confirmations'] == data['verified_confirmations']))
-                    for key, data in report.items() if key in ('local', 'agentarts')) else 1
+                    for key, data in report.items() if key in ('local', 'agentarts', 'deepseek')) else 1
 
 
 if __name__ == '__main__':

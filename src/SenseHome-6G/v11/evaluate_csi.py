@@ -33,11 +33,12 @@ def _elapsed(value):
     return value
 
 
-def _load_transition(manifest, window_seconds):
+def _load_transition(manifest, window_seconds, source):
     try:
         metadata = json.loads(manifest.read_text(encoding='utf-8-sig'))
-        if (metadata['capture_status'] != 'complete' or metadata['label_status'] != 'complete'
-                or metadata['source'] != 'esp_csi_serial'):
+        if metadata['source'] != source:
+            raise ValueError(f'Expected capture source {source}')
+        if metadata['capture_status'] != 'complete' or metadata['label_status'] != 'complete':
             raise ValueError('Capture or ESP-CSI labels are incomplete')
         trial = metadata['trial']
         trial_id = trial['trial_id']
@@ -102,6 +103,9 @@ def _load_transition(manifest, window_seconds):
         'trial_id': trial_id, 'manifest': str(manifest), 'batch': str(manifest.parent),
         'raw_csi_sha256': raw_sha256.hexdigest(),
         'source': metadata['source'], 'visibility': trial.get('visibility'),
+        'schedule': metadata.get('schedule'), 'ground_truth_source': metadata.get('ground_truth_source'),
+        'setup': {key: trial.get(key) for key in ('board', 'channel', 'distance_cm', 'placement_notes')}
+        | {'firmware': metadata.get('firmware')},
         'area_id': trial.get('room'),
         'initial_state': initial, 'action': action, 'ground_truth_state': truth,
         'action_window_seconds': [begin, end], 'ground_truth_observed_at_seconds': observed_at,
@@ -110,20 +114,22 @@ def _load_transition(manifest, window_seconds):
     }
 
 
-def load_capture(manifest, *, window_seconds=2.0):
+def load_capture(manifest, *, window_seconds=2.0, source='esp_csi_serial'):
     """Load one trial and its provenance for the evaluator or local version store."""
     if not 0.000001 <= _elapsed(window_seconds) <= 600:
         raise ValueError('Action window must be between one microsecond and 600 seconds')
-    return _load_transition(Path(manifest).resolve(), round(window_seconds, 6))
+    if source not in ('esp_csi_serial', 'fixture'):
+        raise ValueError('Unsupported capture source')
+    return _load_transition(Path(manifest).resolve(), round(window_seconds, 6), source)
 
 
-def _model_report(model, samples):
+def _model_report(predict, samples):
     predictions = []
     correct = abstain = wrong = 0
     elapsed = []
     for row in samples:
         started = perf_counter()
-        prediction = model.predict(row.state, row.action, row.csi_status)
+        prediction = predict(row.state, row.action, row.csi_status)
         elapsed.append((perf_counter() - started) * 1000)
         predicted = prediction['predicted_state']
         correct += predicted == row.next_state
@@ -135,6 +141,11 @@ def _model_report(model, samples):
             'wrong': wrong, 'coverage': (total - abstain) / total, 'accuracy': correct / total,
             'prediction_p95_ms': sorted(elapsed)[math.ceil(total * 0.95) - 1],
             'predictions': predictions}
+
+
+def _target_prediction(state, action, _csi_status):
+    target = {'open': 'open', 'close': 'closed', 'hold': state}.get(action, 'unknown')
+    return {'predicted_state': target}
 
 
 def _paired_report(samples, baseline, candidate):
@@ -189,9 +200,9 @@ def evaluate_captures(train_manifests, holdout_manifests, *, window_seconds=2.0)
     seen = set()
     seen_captures = set()
     for split, manifests in (('train', train_paths), ('holdout', holdout_paths)):
-        rows, details = [], []
+        samples = []
         for path in manifests:
-            row, detail = _load_transition(path, window_seconds)
+            row, detail = load_capture(path, window_seconds=window_seconds)
             if row.sample_id in seen:
                 raise ValueError(f'Duplicate trial ID: {row.sample_id}')
             capture_hash = detail['raw_csi_sha256']
@@ -199,11 +210,20 @@ def evaluate_captures(train_manifests, holdout_manifests, *, window_seconds=2.0)
                 raise ValueError(f'The same raw CSI content appears in multiple trials: {path}')
             seen.add(row.sample_id)
             seen_captures.add(capture_hash)
-            rows.append(row)
-            details.append(detail)
+            samples.append((row, detail))
+        transitions[split] = samples
+    return evaluate_loaded_captures(transitions['train'], transitions['holdout'],
+                                    window_seconds=window_seconds)
+
+
+def evaluate_loaded_captures(train_samples, holdout_samples, *, window_seconds):
+    """Score two capture splits after validation by the calling workflow."""
+    splits, transitions = {}, {}
+    for split, samples in (('train', train_samples), ('holdout', holdout_samples)):
+        rows, details = zip(*samples, strict=True)
         transitions[split] = rows
         splits[split] = {'trials': len(rows), 'usable_csi': sum(row.csi_status != 'missing' for row in rows),
-                         'samples': details}
+                         'samples': list(details)}
 
     train, holdout = transitions['train'], transitions['holdout']
     baseline = ActionStateModel('state_action', train, use_csi=False)
@@ -213,7 +233,8 @@ def evaluate_captures(train_manifests, holdout_manifests, *, window_seconds=2.0)
     if result['eligible']:
         trial.promote(candidate.version)
         trial.rollback()
-    models = {model.version: _model_report(model, holdout) for model in (baseline, candidate)}
+    models = {'target_state': _model_report(_target_prediction, holdout)}
+    models.update({model.version: _model_report(model.predict, holdout) for model in (baseline, candidate)})
     return {
         'mode': 'offline_capture_evaluation', 'prediction_scope': 'post_action_state_inference',
         'window_seconds': window_seconds, 'splits': splits,

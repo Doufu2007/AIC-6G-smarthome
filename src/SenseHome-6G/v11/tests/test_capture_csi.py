@@ -11,6 +11,7 @@ import capture_csi
 from sensing import observe_csi
 
 from capture_csi import capture_serial
+from sensing_experiment import capture_schedule
 
 
 class FakeSerial:
@@ -67,6 +68,26 @@ class CaptureCsiTests(unittest.TestCase):
             capture_csi.main()
         self.assertEqual(capture.call_args.kwargs['trial']['ground_truth_state'], 'unknown')
 
+    def test_scheduled_capture_populates_trial_and_output_from_frozen_plan(self):
+        folder = self.output.parent
+        plan = folder / 'schedule.json'
+        rows = capture_schedule(seed=42, area='study', prefix='study')
+        plan.write_text(json.dumps(dict(mode='planned_schedule', seed=42, prefix='study', trials=rows)),
+                        encoding='utf-8')
+        selected = next(trial for trial in rows if trial['stop_early'])
+        with patch('sys.argv', [
+            'capture_csi.py', '--port', 'COM7', '--schedule', str(plan), '--capture-root', str(folder),
+            '--trial-id', selected['trial_id'], '--board', 'ESP32-C6', '--channel', '6',
+            '--distance-cm', '120', '--placement-notes', 'fixed',
+        ]), patch('capture_csi.capture_serial', return_value={}) as capture, patch('builtins.print'):
+            capture_csi.main()
+        self.assertEqual(capture.call_args.args[1], folder / selected['batch'] / (selected['trial_id'] + '.csv'))
+        self.assertEqual(capture.call_args.kwargs['trial']['initial_state'], selected['initial_state'])
+        self.assertEqual(capture.call_args.kwargs['trial']['action'], selected['action'])
+        self.assertEqual(capture.call_args.kwargs['trial']['visibility'], selected['visibility'])
+        self.assertEqual(capture.call_args.kwargs['schedule']['condition'], selected['condition'])
+        self.assertEqual(len(capture.call_args.kwargs['schedule']['sha256']), 64)
+
     def test_captures_raw_frames_and_aligned_timestamps_and_trial_labels(self):
         serial = FakeSerial([
             b'UART log noise\r\n',
@@ -111,6 +132,8 @@ class CaptureCsiTests(unittest.TestCase):
         self.assertEqual(self.trial['ground_truth_state'], 'open')
         self.assertEqual(description['serial_port'], 'COM7')
         self.assertEqual(description['baudrate'], 115200)
+        self.assertEqual(description['source'], 'fixture')
+        self.assertEqual(description['ground_truth_source'], 'fixture')
         self.assertEqual(description['capture_status'], 'complete')
         self.assertEqual(description['label_status'], 'complete')
         self.assertEqual([event['kind'] for event in description['events']],

@@ -35,6 +35,15 @@ class SensingExperimentTests(unittest.TestCase):
         self.assertEqual(result['adaptive']['abstain'], 1)
         self.assertLessEqual(result['fixed']['used_queries'], result['budget'])
 
+    def test_trial_prefix_allows_disjoint_rounds_and_rejects_path_characters(self):
+        first = capture_schedule(seed=42, area='study', prefix='shift-01')
+        second = capture_schedule(seed=43, area='study', prefix='shift-02')
+        self.assertTrue(all(trial['batch'].startswith('shift-01-round-') for trial in first))
+        self.assertTrue(all(trial['trial_id'].startswith(trial['batch']) for trial in first))
+        self.assertFalse({trial['trial_id'] for trial in first} & {trial['trial_id'] for trial in second})
+        with self.assertRaisesRegex(ValueError, 'prefix'):
+            capture_schedule(seed=42, area='study', prefix='../shift-01')
+
     def test_drift_rounds_share_budget_holdout_and_reject_reused_captures(self):
         def sample(trial_id, batch, csi, result):
             return Transition(trial_id, 'closed', 'open', csi, result), {

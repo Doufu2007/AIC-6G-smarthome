@@ -19,7 +19,9 @@ import time
 import uuid
 from urllib.parse import quote, urlparse
 from urllib.request import Request
-from capabilities import (DEVICE_SERVICES, position_data_valid, position_valid,
+from capabilities import (DEVICE_SERVICES, MEDIA_ON, MEDIA_POWER_FEATURES, PERCENT_TARGETS,
+                          POWER_SERVICES, media_power_supported, percent_data_valid, percent_target_supported,
+                          position_data_valid, position_valid,
                           temperature_data_valid, temperature_target_supported)
 from deadline import request_response
 
@@ -257,6 +259,9 @@ class ExecutionStore:
             elif service == 'cover.set_cover_position':
                 if not position_data_valid(data):
                     return 'invalid_position'
+            elif service in PERCENT_TARGETS:
+                if not percent_data_valid(service, data):
+                    return 'invalid_appliance_percentage'
             elif data:
                 return 'invalid_service_data'
             entities.append(entity)
@@ -271,8 +276,15 @@ class ExecutionStore:
         service, data = step['service'], step['data']
         value = state.get('state')
         if service in ('input_boolean.turn_on', 'input_boolean.turn_off', 'light.turn_off',
-                       'switch.turn_on', 'switch.turn_off', *DEVICE_SERVICES['fan']):
+                       *POWER_SERVICES['switch'], *POWER_SERVICES['fan'], *POWER_SERVICES['humidifier']):
             return value == ('on' if service.endswith('turn_on') else 'off')
+        if service in MEDIA_POWER_FEATURES:
+            return value in MEDIA_ON if service == 'media_player.turn_on' else value == 'off'
+        if service in PERCENT_TARGETS:
+            key = PERCENT_TARGETS[service]
+            actual = state.get('attributes', {}).get(key)
+            target_state = 'on' if service == 'fan.set_percentage' else (expected or {}).get('state')
+            return value == target_state and type(actual) in (int, float) and actual == data[key]
         if service == 'light.turn_on':
             pct = data.get('brightness_pct')
             if pct == 0:
@@ -482,8 +494,13 @@ class ExecutionStore:
             return 'temperature_out_of_range_or_unsupported'
         if step['service'] == 'cover.set_cover_position' and not position_valid(attrs.get('current_position')):
             return 'cover_position_unreadable'
-        if step['service'] in DEVICE_SERVICES['fan'] and state.get('state') not in ('on', 'off'):
-            return 'fan_state_unreadable'
+        service = step['service']
+        if service in PERCENT_TARGETS and not percent_target_supported(service, step['data'], state):
+            return 'appliance_percentage_unreadable_or_unsupported'
+        if service in (*POWER_SERVICES['fan'], *POWER_SERVICES['humidifier']) and state.get('state') not in ('on', 'off'):
+            return 'appliance_state_unreadable'
+        if service in MEDIA_POWER_FEATURES and not media_power_supported(service, state):
+            return 'unsupported_media_power'
         return None
 
     def _verify(self, step, expected=None, dispatched_at=None):

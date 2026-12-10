@@ -8,12 +8,23 @@ import unicodedata
 from capabilities import DEVICE_SERVICES
 
 
-_READ_ONLY = {'binary_sensor', 'sensor', 'switch', 'climate', 'camera', 'event', 'lock',
-              'fan', 'vacuum', 'media_player', 'humidifier', 'water_heater', 'air_quality'}
+DISCOVERABLE_DOMAINS = DEVICE_SERVICES.keys() | {
+    'binary_sensor', 'sensor', 'camera', 'event', 'lock', 'vacuum', 'water_heater',
+    'air_quality', 'alarm_control_panel', 'lawn_mower', 'valve', 'weather',
+}
 _STATE_ATTRIBUTES = {'unit_of_measurement', 'device_class', 'brightness', 'current_position',
                      'current_temperature', 'temperature', 'temperature_unit', 'min_temp', 'max_temp',
-                     'target_temp_step'}
+                     'target_temp_step', 'percentage', 'percentage_step', 'humidity', 'current_humidity',
+                     'min_humidity', 'max_humidity', 'air_quality_index', 'particulate_matter_0_1',
+                     'particulate_matter_2_5', 'particulate_matter_10', 'carbon_dioxide'}
 _ROOM_SYNONYMS = ('卫生间', '厕所', '洗手间', '浴室')
+DEVICE_NAMES = {'灯': 'light', '灯光': 'light', '照明': 'light', '窗帘': 'cover', '布帘': 'cover', '遮光帘': 'cover',
+                '插座': 'switch', '开关': 'switch', '空调': 'climate', '风扇': 'fan', '排风扇': 'fan',
+                '排气扇': 'fan'}
+DEVICE_CLASS_NAMES = {
+    ('humidifier', 'humidifier'): '加湿器', ('humidifier', 'dehumidifier'): '除湿机',
+    ('media_player', 'tv'): '电视', ('media_player', 'speaker'): '音箱', ('media_player', 'receiver'): '功放',
+}
 
 
 def _clean_name(value):
@@ -60,12 +71,14 @@ def entity_metadata(entity, state, *, rooms=None, registered=None):
     has_room_override = bool(override.get('room'))
     old_area_aliases = [] if has_room_override else _list(registered.get('room_aliases'))
     saved_aliases = _list(state.get('room_aliases')) if state.get('room') == room else []
+    device_class = attrs.get('device_class')
+    class_name = DEVICE_CLASS_NAMES.get((entity.partition('.')[0], device_class)) if isinstance(device_class, str) else None
     result = {
         'room': room,
         'room_aliases': _names(*_list(override.get('room_aliases')), *old_area_aliases, *saved_aliases),
         'name': override.get('name') or registered.get('name') or state.get('name') or attrs.get('friendly_name') or entity,
         'aliases': _names(*_list(override.get('aliases')), *_list(registered.get('aliases')),
-                          *_list(state.get('aliases'))),
+                          *_list(state.get('aliases')), class_name),
     }
     if not isinstance(result['name'], str) or not result['name'].strip():
         result['name'] = entity
@@ -167,7 +180,7 @@ class DeviceInventory:
             entity = value.get('entity_id', '')
             kind = entity.partition('.')[0]
             registered = registered_entities.get(entity, {})
-            if entity in entries or kind not in _READ_ONLY or registered.get('disabled'):
+            if entity in entries or kind not in DISCOVERABLE_DOMAINS or registered.get('disabled'):
                 continue
             metadata = entity_metadata(entity, value, rooms=self.rooms, registered=registered)
             entries[entity] = dict(entity_id=entity, kind=kind, **metadata,

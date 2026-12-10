@@ -6,7 +6,7 @@ import re
 import unicodedata
 
 from catalog_planner import catalog_rules, extension_dependencies, guard_model_proposal, request_dependencies
-from inventory import room_names
+from inventory import DEVICE_NAMES, room_names
 
 WORDS = {'零': 0, '一': 1, '二': 2, '两': 2, '三': 3, '四': 4, '五': 5, '六': 6,
          '七': 7, '八': 8, '九': 9}
@@ -137,14 +137,13 @@ def _select(selector, devices, references):
     area, name = (normalize(selector.get(key, '')) for key in ('area', 'name'))
     domain = selector.get('capability', '').split('.')[0]
     matches = []
-    generic = {'灯': 'light', '灯光': 'light', '窗帘': 'cover', '插座': 'switch', '风扇': 'fan', '空调': 'climate'}
     for device in devices:
         rooms = _room_names(device)
         if (area and area not in rooms) or (domain and device['kind'] != domain):
             continue
         if name:
             names = {normalize(v) for v in (device['name'], *device.get('aliases', ()))}
-            kinds = {label for label, kind in generic.items() if device['kind'] == kind}
+            kinds = {label for label, kind in DEVICE_NAMES.items() if device['kind'] == kind}
             qualified = {r + sep + n for r in rooms for sep in ('', '的', '里的') for n in names | kinds}
             if name not in names | kinds | qualified:
                 continue
@@ -190,6 +189,10 @@ def _make_action(device, step, state):
             service, data = 'light.turn_on', {'brightness_pct': magnitude}
         elif kind == 'cover' and operation == 'set' and value['unit'] == 'percent' and type(magnitude) is int:
             service, data = 'cover.set_cover_position', {'position': magnitude}
+        elif kind == 'fan' and operation == 'set' and value['unit'] == 'percent' and type(magnitude) is int:
+            service, data = 'fan.set_percentage', {'percentage': magnitude}
+        elif kind == 'humidifier' and operation == 'set' and value['unit'] == 'percent' and type(magnitude) is int:
+            service, data = 'humidifier.set_humidity', {'humidity': magnitude}
         elif kind == 'climate' and operation == 'set' and value['unit'] == 'celsius':
             service, data = 'climate.set_temperature', {'temperature': magnitude}
         else:
@@ -297,6 +300,37 @@ def validate_control_grounding(text, actions, controller, states):
     if expected['result_kind'] != 'proposal' or expected['actions'] != actions:
         raise IntentError('当前无法独立核实原指令中的设备、方向或数值，请明确后重试。')
     states.update({entity: snapshots[entity] for entity in dependency_ids if entity in snapshots})
+
+
+def validate_query_grounding(text, candidate, inventory):
+    """Keep the suggested read targets inside rooms and device types the user named."""
+    text = normalize(text)
+    devices = inventory.list_devices()
+    mentioned_rooms = {device['room'] for device in devices
+                       if any(name in text for name in _room_names(device))}
+    whole_home = any(word in text for word in ('全屋', '全家', '家里所有'))
+    kind_words = {
+        'light': ('灯', '照明'), 'cover': ('窗帘', '百叶帘'), 'switch': ('插座', '开关'),
+        'fan': ('风扇', '排风'), 'climate': ('空调',), 'humidifier': ('加湿器',),
+        'media_player': ('电视', '音响', '播放器'), 'camera': ('摄像头', '监控'),
+        'binary_sensor': ('门磁', '窗磁', '门关', '门开', '人体传感器'),
+    }
+    observations = {item['entity_id'] for item in candidate['checklist']['observations']}
+    for device in devices:
+        if device['entity_id'] not in observations:
+            continue
+        names = (device['name'], *device.get('aliases', ()))
+        named = any(normalize(name) in text for name in names if normalize(name))
+        kind = device['kind']
+        words = kind_words.get(kind, ())
+        if kind == 'sensor' and '温度' in device['name']:
+            words = ('温度', '几度', '多少度')
+        elif kind == 'sensor' and '湿度' in device['name']:
+            words = ('湿度', '多湿')
+        area_known = device['room'] in mentioned_rooms
+        if (not whole_home and mentioned_rooms and not area_known
+                or not named and not ((area_known or whole_home) and any(word in text for word in words))):
+            raise IntentError('当前无法核对这项查询与原指令的设备范围，请明确房间和设备。')
 
 
 def local_time_at(trigger, now, zone):

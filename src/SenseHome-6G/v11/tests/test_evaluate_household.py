@@ -8,6 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from agentarts import AgentArtsWorkflow
+from deepseek import DeepSeekPlanner
 from evaluate_household import evaluate, main, read_cases
 
 
@@ -31,11 +32,39 @@ def household_response(request, timeout, **kwargs):
 
 
 class HouseholdEvaluationTests(unittest.TestCase):
+    def test_deepseek_report_tracks_actual_response_and_exact_confirmed_action(self):
+        cases = [case('model', '打开卧室灯', 'awaiting_confirmation', actions=[
+            dict(entity_id='light.bedroom', service='light.turn_on', data={}),
+        ])]
+        result = dict(schema_version=1, kind='control', steps=[
+            {'select': {'name': '卧室灯'}, 'operation': 'on'},
+        ])
+        response = {'choices': [{'finish_reason': 'stop', 'message': {'content': json.dumps(result)}}]}
+        transport = 200, {'x-request-id': 'trial-1'}, 'OK', json.dumps(response).encode()
+        with patch('deepseek.request_response', return_value=transport):
+            report = evaluate(cases, deepseek=DeepSeekPlanner('test-key'), confirm_simulated=True)
+        self.assertEqual(report['correct'], 1)
+        self.assertEqual(report['service_calls'], 0)
+        self.assertEqual(report['verified_confirmations'], 1)
+        self.assertEqual(report['deepseek_runtime_attempts'], 1)
+        self.assertEqual(report['deepseek_valid_responses'], 1)
+        self.assertEqual(report['deepseek_model_planning'], {'cases': 1, 'correct': 1})
+        self.assertEqual(report['agentarts_https_successes'], 0)
+
+    def test_holdout_contains_six_groups_with_twenty_unique_rows_each(self):
+        path = Path(__file__).resolve().parents[1] / 'examples' / 'household_holdout_v1.jsonl'
+        cases, digest = read_cases(path)
+        groups = {row['category'] for row in cases}
+        self.assertEqual(len({row['text'] for row in cases}), 120)
+        self.assertEqual(len(groups), 6)
+        self.assertTrue(all(sum(row['category'] == group for row in cases) == 20 for group in groups))
+        self.assertEqual(len(digest), 64)
+
     def test_transport_success_does_not_turn_local_decisions_into_model_decisions(self):
         workflow = AgentArtsWorkflow('https://example.invalid/run', 'test', mode='household')
         cases = [
             case('control', '打开厨房的灯', 'awaiting_confirmation', actions=[KITCHEN_ON]),
-            case('schedule', '五分钟后关掉厨房的灯', 'awaiting_confirmation', actions=[
+            case('schedule', '五分钟后关掉厨房的灯', 'awaiting_confirmation', delay_seconds=300, actions=[
                 dict(entity_id='light.kitchen', service='light.turn_off', data={}),
             ]),
             case('query', '查看客厅温度', 'read_only_report', observations=['sensor.living_temperature']),

@@ -13,7 +13,8 @@ from urllib.parse import urlparse
 from concurrent.futures import wait, FIRST_COMPLETED
 import math
 
-from capabilities import DEVICE_SERVICES, temperature_control_available
+from capabilities import (DEVICE_SERVICES, MEDIA_POWER_FEATURES, PERCENT_TARGETS, POWER_SERVICES,
+                          media_power_supported, percent_control_available, temperature_control_available)
 from proposal import ProposalStore, validate_payload, canonical, state_identity
 from platform_execution import ExecutionStore, UnknownEntity, NotDispatched
 from catalog_planner import (catalog_rules, PROMPT, guard_payload, clarification,
@@ -72,8 +73,15 @@ class SoftwareClient:
             if value['state'] in ('open', 'closed'):
                 attrs.setdefault('current_position', 100 if value['state'] == 'open' else 0)
             attrs.setdefault('supported_services', list(DEVICE_SERVICES['cover']))
-        elif entity_id.startswith(('switch.', 'fan.')):
-            attrs.setdefault('supported_services', list(DEVICE_SERVICES[entity_id.split('.', 1)[0]]))
+        elif entity_id.startswith(('switch.', 'fan.', 'humidifier.', 'media_player.')):
+            kind = entity_id.partition('.')[0]
+            services = list(POWER_SERVICES[kind])
+            if kind == 'media_player':
+                services = [service for service in services if media_power_supported(service, value)]
+            for service in DEVICE_SERVICES[kind]:
+                if service in PERCENT_TARGETS and percent_control_available(service, value):
+                    services.append(service)
+            attrs.setdefault('supported_services', services)
         elif entity_id.startswith('climate.'):
             services = list(DEVICE_SERVICES['climate']) if temperature_control_available(value) else []
             attrs.setdefault('supported_services',services)
@@ -127,8 +135,17 @@ class SoftwareClient:
         elif service == 'cover.set_cover_position':
             state.setdefault('attributes', {})['current_position'] = data['position']
             state['state'] = 'open' if data['position'] else 'closed'
-        elif service in (*DEVICE_SERVICES['switch'], *DEVICE_SERVICES['fan']):
+        elif service in (*POWER_SERVICES['switch'], *POWER_SERVICES['fan'], *POWER_SERVICES['humidifier']):
             state['state'] = service.rsplit('_', 1)[1]
+            if service == 'fan.turn_off' and 'percentage' in state.get('attributes', {}):
+                state['attributes']['percentage'] = 0
+        elif service in MEDIA_POWER_FEATURES:
+            state['state'] = 'idle' if service == 'media_player.turn_on' else 'off'
+        elif service in PERCENT_TARGETS:
+            key = PERCENT_TARGETS[service]
+            state.setdefault('attributes', {})[key] = data[key]
+            if service == 'fan.set_percentage':
+                state['state'] = 'on'
         elif service=='climate.set_temperature':state.setdefault('attributes',{})['temperature']=data['temperature']
         else:raise ValueError('unsupported software service')
         self.calls+=1;state['last_updated']=str(time.time_ns())

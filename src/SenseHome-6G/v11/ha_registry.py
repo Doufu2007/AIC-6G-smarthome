@@ -53,6 +53,8 @@ class HomeAssistantRegistry:
         self._fresh = False
         self._entities = {}
         self._states = {}
+        self._areas = {}
+        self._devices = {}
         self._request_id = 0
         self.on_state_change = None
 
@@ -60,6 +62,13 @@ class HomeAssistantRegistry:
         with self._lock:
             return {'revision': self._revision, 'fresh': self._fresh,
                     'entities': copy.deepcopy(self._entities), 'states': copy.deepcopy(self._states)}
+
+    def inventory_snapshot(self):
+        with self._lock:
+            if not self._fresh:
+                raise RuntimeError('Home Assistant inventory is stale')
+            return copy.deepcopy(dict(areas=self._areas, devices=self._devices,
+                                      entities=self._entities, states=self._states))
 
     @staticmethod
     def _message(connection, timeout=5):
@@ -113,6 +122,10 @@ class HomeAssistantRegistry:
             }
         with self._lock:
             self._entities, self._states = entities, states
+            self._areas = {key: {'name': row.get('name')} for key, row in areas.items()}
+            self._devices = {key: {field: row.get(field) for field in
+                                    ('area_id', 'name', 'name_by_user', 'manufacturer', 'model', 'disabled_by')}
+                             for key, row in devices.items()}
             self._revision += 1
             self._fresh = True
         for event in events:

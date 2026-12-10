@@ -8,7 +8,9 @@ import copy
 import re
 import time
 
-from capabilities import (DEVICE_SERVICES, position_data_valid, position_valid,
+from capabilities import (DEVICE_SERVICES, MEDIA_POWER_FEATURES, PERCENT_TARGETS, POWER_SERVICES,
+                          media_power_supported, percent_control_available, percent_target_supported,
+                          position_data_valid, position_valid,
                           temperature_control_available, temperature_target_supported)
 from inventory import entity_metadata
 from platform_execution import HAError, NotDispatched
@@ -61,8 +63,13 @@ class NativeHAAdapter:
         brightness = False
         if kind in ('light', 'switch'):
             services = list(DEVICE_SERVICES[kind])
-        elif kind == 'fan' and state['state'] in ('on', 'off'):
-            services = list(DEVICE_SERVICES[kind])
+        elif kind in ('fan', 'humidifier') and state['state'] in ('on', 'off'):
+            services = list(POWER_SERVICES[kind])
+            target_service = DEVICE_SERVICES[kind][-1]
+            if percent_control_available(target_service, state):
+                services.append(target_service)
+        elif kind == 'media_player':
+            services = [service for service in MEDIA_POWER_FEATURES if media_power_supported(service, state)]
         if kind == 'light':
             modes = attrs.get('supported_color_modes', [])
             brightness = isinstance(modes, list) and any(
@@ -163,6 +170,9 @@ class NativeHAAdapter:
         elif service == 'cover.set_cover_position':
             if not position_data_valid(data):
                 raise NotDispatched('invalid_native_target_position')
+        elif service in PERCENT_TARGETS:
+            if not percent_target_supported(service, data, state):
+                raise NotDispatched('unsupported_native_target_percentage')
         elif data:
             raise NotDispatched('native_service_requires_empty_data')
 

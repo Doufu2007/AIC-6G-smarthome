@@ -1,6 +1,7 @@
 """Huawei IoTDA MQTT bench integration using reported shadow state."""
 
 from datetime import datetime, timezone
+from decimal import Decimal
 import math
 import os
 import re
@@ -87,7 +88,10 @@ class IoTDAAdapter:
                 return unavailable
             state = 'on' if value else 'off'
             attributes.update(supported_services=['light.turn_on', 'light.turn_off'], brightness_supported=False)
-        elif isinstance(value, str) and value.strip() or type(value) is int or type(value) is float and math.isfinite(value):
+        elif (isinstance(value, str) and value.strip()
+              or type(value) is int
+              or type(value) is float and math.isfinite(value)
+              or isinstance(value, Decimal) and value.is_finite()):
             state = str(value)
             if isinstance(row.get('unit_of_measurement'), str):
                 attributes['unit_of_measurement'] = row['unit_of_measurement']

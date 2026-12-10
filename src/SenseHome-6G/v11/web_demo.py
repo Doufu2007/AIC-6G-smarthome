@@ -19,7 +19,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from agentarts import AgentArtsWorkflow, build_household_context, cloud_provenance
 from care import CareStore
-from catalog_planner import request_privacy_mode
+from catalog_planner import local_command_without_privacy_prefix, request_privacy_mode
 from checklist import (
     build_care_advisory,
     evaluate_cloud_candidate,
@@ -28,11 +28,12 @@ from checklist import (
 )
 from cli import DEFAULT_CATALOG, DEFAULT_STATES, load
 from controller import Controller, SoftwareClient
+from deepseek import DeepSeekError, DeepSeekPlanner
 from ha_registry import HomeAssistantRegistry
 from home_assistant_care_monitor import HomeAssistantCareMonitor
 from household_intents import (
     IntentError, explicit_automation, local_time_at, parse_local_intent, resolve_intent,
-    resolve_observation_trigger, validate_control_grounding,
+    resolve_observation_trigger, validate_control_grounding, validate_query_grounding,
 )
 from inventory import DeviceInventory, demo_household, entity_metadata
 from mcp_server import SenseHomeMCPServer
@@ -53,12 +54,15 @@ STUDY_SCENE = frozenset(('我想在书房看书', '我要在书房看书', '我�
 class DemoApp:
     def __init__(self, directory, operator_key, tool_key, *, workflow=None, ha_url=None, ha_token=None, csi_csv=None,
                  csi_room=None, csi_observations=None, csi_versions=None, csi_position_sensors=None,
-                 csi_auto_rollback=False):
+                 csi_auto_rollback=False, deepseek=None):
         self.directory = Path(directory)
         self.directory.mkdir(parents=True, exist_ok=True)
         if not operator_key or not tool_key or operator_key == tool_key:
             raise ValueError('Operator and tool credentials must be distinct and nonempty')
+        if workflow is not None and deepseek is not None:
+            raise ValueError('Select one hosted household planner')
         self.operator_key, self.tool_key, self.workflow = operator_key, tool_key, workflow
+        self.deepseek = deepseek
         self.csi_csv = csi_csv
         self.csi_room = csi_room
         self.csi_observations = csi_observations
@@ -260,15 +264,7 @@ class DemoApp:
 
     @staticmethod
     def _strip_no_upload_prefix(text):
-        cleaned = re.sub(
-            r'^\s*(?:请|麻烦)?(?:不要上传(?:云端|数据|设备信息)?|不上传(?:云端|数据)?|'
-            r'禁止上传(?:云端|设备信息|数据)?|不得上传(?:云端|设备信息|数据)?|'
-            r'不要发送设备信息|不要把设备信息发到云端|不要将设备信息发到云端|'
-            r'仅在本地(?:处理|执行|运行)?|只在本地(?:处理|执行|运行)?)[,，;；:：\s]*',
-            '',
-            text.strip(),
-        )
-        return cleaned.strip()
+        return local_command_without_privacy_prefix(text)
 
     def resolve_household_intent(self, text, owner, intent, *, source, cloud_trace=None, references=None, untrusted=False):
         try:
@@ -278,6 +274,8 @@ class DemoApp:
             )
             if untrusted:
                 validate_control_grounding(text, candidate['actions'], self.controller, expected)
+                if source == 'deepseek' and intent['kind'] == 'query':
+                    validate_query_grounding(text, candidate, self.inventory)
             elif len(candidate['actions']) > 8:
                 return self.prepare_batches(text, owner, candidate, expected)
             if intent['kind'] == 'automation':
@@ -302,6 +300,8 @@ class DemoApp:
                     raise IntentError('请给出明确的延时或家庭当地时间。')
                 self.bind('schedule', task['schedule_id'], owner)
                 return {**task, 'actions': [action], 'reason': timing, 'source': 'scheduler'}
+            if source == 'deepseek':
+                candidate['agent_role'] = 'deepseek'
             card = evaluate_cloud_candidate(
                 text, candidate, self.controller, self.inventory, source=source, cloud_trace=cloud_trace,
                 expected_dependencies=expected if candidate['actions'] else None,
@@ -620,6 +620,8 @@ class DemoApp:
                         rule_refs=['RULE-003'],
                         trace=self._local_trace(text, privacy, device['source'], 'inspection-agent',
                                                 'verified_read_only', rule_refs=['RULE-003'], started=started))
+        if self.deepseek is not None and not local_only:
+            return self._deepseek_proposal(text, owner)
         card = self.propose({'text': text}, owner=owner)
         if 'trace' not in card:
             refs = ['RULE-004'] if value in STUDY_SCENE or value in ('我想看书', '我想阅读', '我要看书') else []
@@ -632,6 +634,27 @@ class DemoApp:
                 rule_refs=refs, started=started,
             )
         return card
+
+    def _deepseek_proposal(self, text, owner):
+        try:
+            intent, runtime = self.deepseek(text)
+        except DeepSeekError as exc:
+            code = 'invalid_candidate' if exc.code == 'invalid_response' else 'model_unavailable'
+            reason = ('DeepSeek 返回的意图格式无效，可在本地重试。' if code == 'invalid_candidate'
+                      else 'DeepSeek 暂不可用，可在本地重试。')
+            LOG.warning('DeepSeek planning failed: %s HTTP %s', exc.code, exc.http_status or '-')
+            return {**self.clarify(code, reason, 'deepseek'),
+                    'deepseek_attempted': True, 'deepseek_error': exc.code,
+                    'deepseek_http_status': exc.http_status, 'local_retry_available': True}
+        if set(intent) & {'trigger', 'condition', 'exclude'}:
+            card = self.clarify('needs_clarification', '请明确即时动作，或使用可在本地核对的条件、排除和定时。', 'deepseek')
+        else:
+            card = self.resolve_household_intent(text, owner, intent, source='deepseek', untrusted=True,
+                                                 cloud_trace={'elapsed_ms': runtime['elapsed_ms']})
+        if card['status'] == 'clarification':
+            card['local_retry_available'] = True
+        return {**card, 'planning_origin': 'deepseek_intent',
+                'deepseek_attempted': True, 'deepseek_runtime': runtime}
 
     def propose(self, body, *, owner):
         if set(body) - {'text', 'candidate'}:
@@ -855,8 +878,9 @@ class DemoApp:
         if method == 'GET' and path == '/api/v1/devices':
             items = self.inventory.list_devices(query.get('room', [None])[0])
             payload = dict(devices=items, mode=self.controller.mode,
-                           workflow='agentarts' if self.workflow else 'local',
-                           workflow_mode=getattr(self.workflow, 'mode', 'gateway') if self.workflow else 'local',
+                           workflow='agentarts' if self.workflow else 'deepseek' if self.deepseek else 'local',
+                           workflow_mode=getattr(self.workflow, 'mode', 'gateway') if self.workflow
+                           else 'household' if self.deepseek else 'local',
                            mcp_tools=len(self.mcp.manifest()['tools']), guardrail='edge-firewall-active')
             if query.get('include_states', ['0'])[0] == '1':
                 payload['states'] = {item['entity_id']: self.inventory.get_device_state(item['entity_id']) for item in items}
@@ -1125,6 +1149,8 @@ def main():
     parser.add_argument('--bind', default='127.0.0.1')
     parser.add_argument('--port', type=int, default=8765)
     parser.add_argument('--ha-url')
+    parser.add_argument('--planner', choices=('auto', 'local', 'deepseek'), default='auto',
+                        help='Opt into DeepSeek, select local rules, or keep automatic AgentArts discovery')
     parser.add_argument('--csi-csv', type=Path, help='Read one local ESP-CSI capture window')
     parser.add_argument('--csi-room', help='Room ID for replay without a capture manifest')
     parser.add_argument('--csi-observations', type=Path, help='Local CSI observation JSON file or directory')
@@ -1151,27 +1177,30 @@ def main():
         result_path = os.environ.get('AGENTARTS_RESULT_PATH', 'proposal')
         workflow_mode = 'gateway'
         missing_settings = 'Set both AGENTARTS_WORKFLOW_URL and AGENTARTS_RUNTIME_KEY'
-    if bool(workflow_url) != bool(runtime_key):
-        parser.error(missing_settings)
+    workflow = deepseek = None
     try:
-        workflow_timeout = float(os.environ.get('AGENTARTS_TIMEOUT', '60'))
-        if not 0 < workflow_timeout <= 300:
-            raise ValueError
-    except ValueError:
-        parser.error('AGENTARTS_TIMEOUT must be a number within (0, 300]')
-    workflow = None
-    if workflow_url:
-        try:
-            workflow = AgentArtsWorkflow(workflow_url, runtime_key, result_path=result_path,
-                                         timeout=workflow_timeout, mode=workflow_mode)
-        except ValueError as exc:
-            parser.error(str(exc))
+        if args.planner == 'deepseek':
+            deepseek = DeepSeekPlanner.from_env()
+        elif args.planner == 'auto':
+            if bool(workflow_url) != bool(runtime_key):
+                raise ValueError(missing_settings)
+            try:
+                workflow_timeout = float(os.environ.get('AGENTARTS_TIMEOUT', '60'))
+                if not 0 < workflow_timeout <= 300:
+                    raise ValueError
+            except ValueError:
+                raise ValueError('AGENTARTS_TIMEOUT must be a number within (0, 300]') from None
+            if workflow_url:
+                workflow = AgentArtsWorkflow(workflow_url, runtime_key, result_path=result_path,
+                                             timeout=workflow_timeout, mode=workflow_mode)
+    except ValueError as exc:
+        parser.error(str(exc))
     if args.bind not in ('127.0.0.1', 'localhost') and (not operator_key or not tool_key or args.ha_url):
         parser.error('Non-loopback software demo requires both configured keys. Home Assistant mode must bind locally.')
     if not operator_key:
         operator_key = secrets.token_urlsafe(18)
         print('Local operator key: ' + operator_key, flush=True)
-    app = DemoApp(args.home, operator_key, tool_key or secrets.token_urlsafe(24), workflow=workflow,
+    app = DemoApp(args.home, operator_key, tool_key or secrets.token_urlsafe(24), workflow=workflow, deepseek=deepseek,
                   ha_url=args.ha_url, ha_token=os.environ.get('SENSEHOME_HA_TOKEN'), csi_csv=args.csi_csv,
                   csi_room=args.csi_room, csi_observations=args.csi_observations, csi_versions=args.csi_versions,
                   csi_position_sensors=csi_position_sensors, csi_auto_rollback=args.csi_auto_rollback)
