@@ -8,6 +8,7 @@ import sqlite3
 import time
 import uuid
 
+from capabilities import validate_actions
 from proposal import canonical, digest, validate_payload
 
 
@@ -50,6 +51,8 @@ class LightScheduler:
                 db.execute('ALTER TABLE light_schedules ADD COLUMN last_token TEXT')
                 db.execute('ALTER TABLE light_schedules ADD COLUMN last_signal TEXT')
                 db.execute('ALTER TABLE light_schedules ADD COLUMN rule_expires_at REAL')
+            if 'action_plan' not in columns:
+                db.execute('ALTER TABLE light_schedules ADD COLUMN action_plan TEXT')
 
     @contextmanager
     def _db(self):
@@ -69,6 +72,9 @@ class LightScheduler:
         value = dict(row)
         value.pop('entity_configuration')
         value['data'] = json.loads(value.pop('action_data'))
+        plan = value.pop('action_plan')
+        value['actions'] = (json.loads(plan) if plan is not None else
+                            [{key: value[key] for key in ('entity_id', 'service', 'data')}])
         value['trigger'] = json.loads(value['trigger']) if value['trigger'] else None
         value.pop('last_token')
         value.pop('last_signal')
@@ -88,6 +94,13 @@ class LightScheduler:
         return self.prepare_action(dict(entity_id=entity_id, service=service, data={}), delay_seconds=delay_seconds)
 
     def prepare_action(self, action, *, delay_seconds=None, execute_at=None, trigger=None):
+        return self._prepare([action], delay_seconds=delay_seconds, execute_at=execute_at, trigger=trigger)
+
+    def prepare_actions(self, actions, *, delay_seconds):
+        """Prepare one confirmation for an ordered plan with a shared relative delay."""
+        return self._prepare(actions, delay_seconds=delay_seconds)
+
+    def _prepare(self, actions, *, delay_seconds=None, execute_at=None, trigger=None):
         if sum(value is not None for value in (delay_seconds, execute_at, trigger)) != 1:
             raise ValueError('provide exactly one schedule trigger')
         created = self.now()
@@ -98,32 +111,46 @@ class LightScheduler:
                 type(execute_at) not in (float, int) or not math.isfinite(execute_at)
                 or not created < execute_at <= created + self.max_delay_seconds):
             raise ValueError('schedule must be within the next seven days')
-        entity_id = action['entity_id']
-        entry = self._entity(entity_id)
-        if entry is None or entry.get('kind') not in ('light', 'cover', 'switch', 'climate', 'fan'):
-            raise ValueError('unsupported scheduled entity')
+        catalog = self.controller.catalog
+        actions = validate_payload(dict(result_kind='proposal', actions=actions, reason='scheduled action'),
+                                   catalog)['actions']
+        entity_ids = [action['entity_id'] for action in actions]
+        configurations = {}
+        for entity_id in entity_ids:
+            entry = self._entity(entity_id)
+            if entry is None or entry.get('kind') not in ('light', 'cover', 'switch', 'climate', 'fan'):
+                raise ValueError('unsupported scheduled entity')
+            configurations[entity_id] = _configuration(entry)
         if trigger is not None and (
                 not isinstance(trigger, dict) or set(trigger) != {'entity_id', 'target_state'}
-                or not isinstance(trigger['entity_id'], str) or entity_id == trigger['entity_id']
+                or not isinstance(trigger['entity_id'], str) or trigger['entity_id'] in configurations
                 or trigger['target_state'] not in ('on', 'off', 'open', 'closed')):
             raise ValueError('unsupported state trigger')
-        state = self.controller.snapshot([entity_id])
-        validate_payload(dict(result_kind='proposal', actions=[action], reason='scheduled action'),
-                         self.controller.catalog, states=state)
+        state = self.controller.snapshot(entity_ids)
+        validate_actions(actions, self.controller.catalog, state)
         schedule_id = uuid.uuid4().hex
         expiry = created + self.draft_ttl_seconds
-        configuration = canonical(_configuration(entry))
-        card_digest = digest(dict(schedule_id=schedule_id, action=action, delay_seconds=delay_seconds,
-                                  requested_at=execute_at, trigger=trigger, expires_at=expiry,
-                                  entity_configuration=configuration))
+        action = actions[0]
+        entity_id = action['entity_id']
+        card = dict(schedule_id=schedule_id, delay_seconds=delay_seconds, requested_at=execute_at,
+                    trigger=trigger, expires_at=expiry)
+        # A null action_plan keeps the original single-action storage and digest format.
+        if len(actions) == 1:
+            plan = None
+            configuration = canonical(configurations[entity_id])
+            card_digest = digest(dict(card, action=action, entity_configuration=configuration))
+        else:
+            plan = canonical(actions)
+            configuration = canonical(configurations)
+            card_digest = digest(dict(card, actions=actions, entity_configurations=configurations))
         with self._db() as db:
             db.execute('''INSERT INTO light_schedules
                           (schedule_id, digest, entity_id, entity_configuration, service, delay_seconds,
-                           created_at, expires_at, status, request_id, action_data, requested_at, trigger)
-                          VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'awaiting_confirmation', ?, ?, ?, ?)''',
+                           created_at, expires_at, status, request_id, action_data, requested_at, trigger, action_plan)
+                          VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'awaiting_confirmation', ?, ?, ?, ?, ?)''',
                        (schedule_id, card_digest, entity_id, configuration, action['service'], delay_seconds or 0,
                         created, expiry, 'schedule-' + schedule_id, canonical(action['data']), execute_at,
-                        canonical(trigger) if trigger is not None else None))
+                        canonical(trigger) if trigger is not None else None, plan))
             return self._get(db, schedule_id)
 
     def confirm(self, schedule_id, digest):
@@ -282,10 +309,16 @@ class LightScheduler:
             deadline = min(deadline, task['rule_expires_at'])
         if self.now() > deadline:
             return dict(status='expired', reason='schedule_missed_execution_window')
-        entry = self._entity(task['entity_id'])
-        if entry is None or _configuration(entry) != _configuration(json.loads(record['entity_configuration'])):
-            return dict(status='rejected', reason='scheduled_entity_configuration_changed')
-        action = dict(entity_id=task['entity_id'], service=task['service'], data=task['data'])
+        actions = task['actions']
+        entity_ids = [action['entity_id'] for action in actions]
+        configurations = json.loads(record['entity_configuration'])
+        if len(actions) == 1:
+            configurations = {entity_ids[0]: configurations}
+        for entity_id in entity_ids:
+            entry = self._entity(entity_id)
+            expected = _configuration(configurations[entity_id])
+            if entry is None or canonical(_configuration(entry)) != canonical(expected):
+                return dict(status='rejected', reason='scheduled_entity_configuration_changed')
         try:
             if task['trigger'] is not None:
                 if read_state is None:
@@ -297,8 +330,8 @@ class LightScheduler:
                         or type(observed_at) not in (int, float)
                         or not 0 <= self.now() - observed_at <= self.max_lateness_seconds):
                     return dict(status='rejected', reason='scheduled_trigger_no_longer_matches')
-            fresh = self.controller.snapshot([task['entity_id']])
-            validate_payload(dict(result_kind='proposal', actions=[action], reason='scheduled action'),
+            fresh = self.controller.snapshot(entity_ids)
+            validate_payload(dict(result_kind='proposal', actions=actions, reason='scheduled action'),
                              self.controller.catalog, states=fresh)
         except (OSError, ValueError, KeyError, AttributeError):
             return dict(status='rejected', reason='scheduled_action_no_longer_valid')
@@ -306,5 +339,5 @@ class LightScheduler:
             return dict(status='expired', reason='schedule_missed_execution_window')
         budget_expiry = self.controller.execution.now() + max(0, deadline - self.now())
         return self.controller.execution.execute(
-            task['request_id'], [action], fresh, authorized=True, authorization_expires_at=budget_expiry,
+            task['request_id'], actions, fresh, authorized=True, authorization_expires_at=budget_expiry,
         )

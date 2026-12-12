@@ -1,0 +1,115 @@
+﻿{
+  "mode": "offline_fixture",
+  "csi": {
+    "motion": {
+      "status": "motion",
+      "quality": {
+        "valid_frames": 4,
+        "discarded_frames": 0,
+        "valid_ratio": 1.0
+      },
+      "motion_score": 18.0,
+      "source": "synthetic_fixture"
+    },
+    "quiet": {
+      "status": "quiet",
+      "quality": {
+        "valid_frames": 4,
+        "discarded_frames": 0,
+        "valid_ratio": 1.0
+      },
+      "motion_score": 0.0,
+      "source": "synthetic_fixture"
+    },
+    "missing": {
+      "status": "missing",
+      "quality": {
+        "valid_frames": 0,
+        "discarded_frames": 0,
+        "valid_ratio": 0.0
+      },
+      "motion_score": null,
+      "source": "synthetic_fixture"
+    }
+  },
+  "wm": {
+    "predictions": [
+      {
+        "state": "closed",
+        "action": "open",
+        "csi_status": "motion",
+        "predicted_state": "open",
+        "confidence": 1.0,
+        "model_version": "fixture-candidate-v2",
+        "basis": "state_action_csi",
+        "support": 2,
+        "state_frequencies": {
+          "open": 1.0
+        }
+      },
+      {
+        "state": "closed",
+        "action": "open",
+        "csi_status": "quiet",
+        "predicted_state": "closed",
+        "confidence": 1.0,
+        "model_version": "fixture-candidate-v2",
+        "basis": "state_action_csi",
+        "support": 1,
+        "state_frequencies": {
+          "closed": 1.0
+        }
+      },
+      {
+        "state": "closed",
+        "action": "hold",
+        "csi_status": "motion",
+        "predicted_state": "closed",
+        "confidence": 1.0,
+        "model_version": "fixture-candidate-v2",
+        "basis": "state_action_csi",
+        "support": 1,
+        "state_frequencies": {
+          "closed": 1.0
+        }
+      },
+      {
+        "state": "closed",
+        "action": "open",
+        "csi_status": "missing",
+        "predicted_state": "open",
+        "confidence": 0.6666666666666666,
+        "model_version": "fixture-candidate-v2",
+        "basis": "state_action_only",
+        "support": 3,
+        "state_frequencies": {
+          "open": 0.6666666666666666,
+          "closed": 0.3333333333333333
+        }
+      }
+    ]
+  },
+  "rsi": {
+    "history": [
+      {
+        "operation": "evaluate",
+        "baseline_version": "fixture-baseline-v1",
+        "version": "fixture-candidate-v2",
+        "validation_cases": 3,
+        "baseline_correct": 2,
+        "candidate_correct": 3,
+        "regression_ids": [],
+        "eligible": true
+      },
+      {
+        "operation": "promote",
+        "version": "fixture-candidate-v2"
+      },
+      {
+        "operation": "rollback",
+        "version": "fixture-baseline-v1"
+      }
+    ],
+    "active_version": "fixture-baseline-v1"
+  }
+}

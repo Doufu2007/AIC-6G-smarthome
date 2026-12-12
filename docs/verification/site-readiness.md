@@ -46,7 +46,19 @@ python -X utf8 -B web_demo.py --home $labHome --ha-url $env:SENSEHOME_HA_URL --b
 
 3. 由现场操作者将首台测试实体 ID 加入同一份 `ha_registry.json`，重启这个独立的 SenseHome 实例，再发一条明确指令，例如「打开书房阅读灯」。确认前观察设备保持原状态，点击一次确认，独立检查灯具变化和 HA 状态，再核对同一请求的重复回执无重派。家庭使用独立的出站工作流配置，HA 和操作确认页留在本地。现有官方 HA 验收只覆盖虚拟灯。[HA 接入说明](../../src/SenseHome-6G/v11/README.md#原生-home-assistant) · [虚拟设备实测证据](ha_official_virtual_20261208.json)
 
+4. 验收单灯预授权时，在网页 `--home` 目录保存 `auto_lights.json`，例如 `{"light.study_reading":["on","off","brightness"]}`。实体 ID 换成现场值。发送明确的单灯指令，核对灯具实际变化、设备读回与原请求重放。多设备、定时、授权外操作以及语义无法独立核对的提案仍进入确认流程。
+
+5. 需要统计 HA 实际派发次数时，在同一局域网打开另一个终端，配置同样的 `SENSEHOME_HA_TOKEN` 和 `SENSEHOME_HA_URL`，再在 `SENSEHOME_OPERATOR_KEY` 中填入本机网页操作员密钥。将灯先调到不同于 40% 的状态，运行下面的验收脚本。默认由脚本确认，添加 `--preauthorized` 验证预授权。重复运行前先将灯恢复到另一亮度，并为输出选择新文件名。
+
+```powershell
+python -X utf8 -B verify_ha_light.py --entity light.study_reading --output "$env:LOCALAPPDATA/SenseHome/study-light-site.json"
+```
+
+脚本通过网页所用 API 提交指令，通过 HA REST 读回亮度，并用 HA WebSocket 的 `call_service` 事件统计该灯实际收到的派发。现场人员同步观察灯具变亮，在记录中补充设备型号和实际观察。网页的「重放同 Request ID」按钮可复用刚才的手动确认或预授权请求。
+
 ### IoTDA
+
+需要搭建实体台架时，使用现有树莓派 MQTT 设备程序和低压 LED、光电反馈及温度传感器。[台架接线及启动](../../src/SenseHome-6G/v11/IOTDA_BENCH.md)
 
 在已授权的 IoTDA 实例注册台架灯和传感器。灯具的设置命令与 `reported` 属性使用实际产品模型字段。设备端写入自己的设备认证信息。SDK 的 `HUAWEICLOUD_SDK_AK`、`HUAWEICLOUD_SDK_SK` 在本地运行环境中配置。
 

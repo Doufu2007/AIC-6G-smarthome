@@ -1,0 +1,28 @@
+{
+  "mode": "software-demo",
+  "planning": {
+    "text": "让书房窗帘透点光",
+    "status": "awaiting_confirmation",
+    "origin": "local_model_intent",
+    "actions": [
+      {
+        "data": {},
+        "entity_id": "cover.study",
+        "service": "cover.open_cover"
+      }
+    ],
+    "reason": "已生成待确认操作。",
+    "model": {
+      "transport": "loopback_http_response",
+      "http_status": 200,
+      "model": "qwen2.5-1.5b-instruct",
+      "elapsed_ms": 6593.67
+    }
+  },
+  "before": "closed",
+  "after": "open",
+  "status": "succeeded",
+  "readback": "verified",
+  "duplicate": true,
+  "request_id": "18a8e67ad33eb9d863dbc86b13a2df51"
+}

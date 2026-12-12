@@ -117,6 +117,25 @@ class EvaluateCsiTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'same raw CSI'):
             evaluate_csi.evaluate_captures([train], [holdout])
 
+    def test_position_sensor_evidence_must_match_the_label_and_action_window(self):
+        manifest = self.capture('round-b', 'encoder', next_state='partial')
+        data = json.loads(manifest.read_text(encoding='utf-8'))
+        data.update(ground_truth_source='home_assistant_position_sensor', position_sensor='sensor.encoder')
+        data['events'][1]['captured_at_utc'] = '2026-11-26T10:00:01+00:00'
+        event = data['events'][2]
+        event.update(position_pct=42.5, captured_at_utc='2026-11-26T10:00:03.500000+00:00')
+        manifest.write_text(json.dumps(data), encoding='utf-8')
+        _, detail = evaluate_csi.load_capture(manifest)
+        self.assertEqual(detail['position_reference']['position_pct'], 42.5)
+        self.assertEqual(detail['position_reference']['sensor'], 'sensor.encoder')
+
+        for bad in ({'position_pct': 100}, {'captured_at_utc': '2026-11-26T10:00:00+00:00'}):
+            with self.subTest(bad=bad):
+                data['events'][2] = {**event, **bad}
+                manifest.write_text(json.dumps(data), encoding='utf-8')
+                with self.assertRaisesRegex(ValueError, 'position sensor'):
+                    evaluate_csi.load_capture(manifest)
+
     def test_rejects_empty_capture_even_if_marked_complete(self):
         train = self.capture('round-a', 'train')
         holdout = self.capture('round-b', 'empty')

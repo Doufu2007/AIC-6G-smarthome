@@ -11,12 +11,11 @@ import time
 
 from platform_execution import HAError
 from rsi import ModelRegistry
-from sensing import observe_csi, run_demo
+from sensing import POSITION_WINDOW_GRACE_SECONDS, curtain_position_state, observe_csi, run_demo
 
 
 MAX_OBSERVATION_AGE_SECONDS = 30
 POSITION_READ_BUDGET_SECONDS = 0.5
-POSITION_WINDOW_GRACE_SECONDS = 2
 MIN_POSITION_CONFIDENCE = 0.8
 POSITION_STATES = ('open', 'closed', 'partial')
 
@@ -53,7 +52,7 @@ class PositionVerifier:
             return None
         if not isinstance(state['state'], (str, float, int)) or isinstance(state['state'], bool) or not 0 <= position <= 100:
             return None
-        measured = 'closed' if position == 0 else 'open' if position == 100 else 'partial'
+        measured = curtain_position_state(position)
         return {'reference_state': measured, 'position_pct': position, 'reference_observed_at': reported.isoformat()}
 
     def verify(self, prediction, *, now=None, deadline=None):
@@ -168,6 +167,11 @@ def _live_reports(source):
                 if (context.get('marker_source') == 'home_assistant_motion_transition'
                         and type(lag) in (int, float) and 0 <= lag <= 250):
                     action_context.update(marker_source='home_assistant_motion_transition', capture_lag_ms=lag)
+                    for field, pattern in (('cover_entity', r'cover\.[a-z0-9_]+'),
+                                           ('platform_context_id', r'[A-Za-z0-9_-]{1,128}')):
+                        value = context.get(field)
+                        if isinstance(value, str) and re.fullmatch(pattern, value):
+                            action_context[field] = value
                 report['action_context'] = action_context
         reports['live_' + file.stem] = report
     return reports
@@ -225,7 +229,7 @@ def sensing_report(*, replay=None, replay_area=None, observations=None, versions
                     if prediction is not None:
                         measurement = dict(prediction, source='live', area_id=area,
                                            observed_at=observation['observed_at'],
-                                           scope='post_action_state_inference')
+                                           scope='post_action_state_inference', action_context=context)
                         if position_verifier is not None:
                             reference = position_verifier.verify(measurement, deadline=deadline)
                             if reference is not None:
@@ -241,6 +245,35 @@ def sensing_report(*, replay=None, replay_area=None, observations=None, versions
         except (ValueError, OSError, sqlite3.Error):
             report['rsi']['status'] = 'unavailable'
     return report
+
+
+def cover_receipt_feedback(step, report, area):
+    """Join fresh evidence to the exact HA service context and compare the measured position."""
+    target = {'cover.open_cover': 100, 'cover.close_cover': 0}.get(step.get('service'))
+    if step.get('service') == 'cover.set_cover_position':
+        target = step.get('data', {}).get('position')
+    sent_at, command = step.get('dispatched_at'), step.get('platform_context_id')
+    if target is None or type(sent_at) not in (float, int) or not command:
+        return None
+    for prediction in report['wm']['predictions']:
+        context = prediction.get('action_context', {})
+        started = _utc(context.get('started_at'))
+        if (prediction.get('source') != 'live' or prediction.get('area_id') != area
+                or context.get('marker_source') != 'home_assistant_motion_transition'
+                or context.get('cover_entity') != step['entity_id'] or context.get('platform_context_id') != command
+                or started is None or started.timestamp() < sent_at):
+            continue
+        reference = prediction.get('position_verification', {})
+        position = reference.get('position_pct')
+        if position is None:
+            return None
+        return {'status': 'position_matches' if position == target else 'position_mismatch',
+                'target_pct': target, 'position_pct': position,
+                'csi_predicted_state': prediction.get('predicted_state'),
+                'csi_verification': reference.get('status'),
+                'observed_at': prediction.get('observed_at'),
+                'reference_observed_at': reference.get('reference_observed_at')}
+    return None
 
 
 def select_observation(report, area_id, *, now=None, max_age_seconds=MAX_OBSERVATION_AGE_SECONDS):

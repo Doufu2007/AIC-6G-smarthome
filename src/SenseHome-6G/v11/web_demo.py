@@ -2,6 +2,7 @@
 
 import argparse
 from contextlib import closing, contextmanager
+from hashlib import sha256
 import hmac
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -19,7 +20,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from agentarts import AgentArtsWorkflow, build_household_context, cloud_provenance
 from care import CareStore
-from catalog_planner import local_command_without_privacy_prefix, request_privacy_mode
+from catalog_planner import catalog_rules, local_command_without_privacy_prefix, request_privacy_mode, spoken_integer
 from checklist import (
     build_care_advisory,
     evaluate_cloud_candidate,
@@ -35,13 +36,13 @@ from household_intents import (
     IntentError, explicit_automation, local_time_at, parse_local_intent, resolve_intent,
     resolve_observation_trigger, validate_control_grounding, validate_query_grounding,
 )
-from inventory import DeviceInventory, demo_household, entity_metadata
+from inventory import DeviceInventory, demo_household, entity_metadata, room_names
 from mcp_server import SenseHomeMCPServer
 from native_ha_adapter import NativeHAAdapter
 from platform_execution import HAClient, HAError
 from proposal import canonical, state_identity
 from scheduler import LightScheduler
-from sensing_runtime import PositionVerifier, sensing_report
+from sensing_runtime import PositionVerifier, cover_receipt_feedback, sensing_report
 
 
 LOG = logging.getLogger(__name__)
@@ -76,6 +77,8 @@ class DemoApp:
             raise ValueError('CSI position verification requires Home Assistant, live observations and model versions')
         self.contexts = {}
         self.context_lock = threading.Lock()
+        self.pending_clarifications = {}
+        self.recent_targets = {}
         self.ha_client = None
         self.ha_registry = None
         self.ha_static_catalog = None
@@ -84,6 +87,13 @@ class DemoApp:
             db.execute('CREATE TABLE IF NOT EXISTS web_owners (kind TEXT, id TEXT, owner TEXT, PRIMARY KEY(kind,id))')
             db.execute('''CREATE TABLE IF NOT EXISTS web_batches (
                 id TEXT PRIMARY KEY, owner TEXT NOT NULL, created REAL NOT NULL, plan TEXT NOT NULL
+            )''')
+            db.execute('''CREATE TABLE IF NOT EXISTS web_auto_lights (
+                id TEXT PRIMARY KEY, owner TEXT NOT NULL, fingerprint TEXT NOT NULL
+            )''')
+            db.execute('''CREATE TABLE IF NOT EXISTS web_csi_receipts (
+                request_id TEXT NOT NULL, ordinal INTEGER NOT NULL, evidence TEXT NOT NULL,
+                PRIMARY KEY (request_id, ordinal)
             )''')
         catalog_file = self.directory / 'catalog.json'
         if ha_url:
@@ -280,27 +290,31 @@ class DemoApp:
             elif len(candidate['actions']) > 8:
                 return self.prepare_batches(text, owner, candidate, expected)
             if intent['kind'] == 'automation':
-                if source != 'local-intent' or len(candidate['actions']) != 1:
-                    raise IntentError('请在本地确认一个明确的定时动作。')
-                action = candidate['actions'][0]
+                actions = candidate['actions']
+                if source != 'local-intent' or not actions:
+                    raise IntentError('请在本地确认明确的定时动作。')
                 if set(trigger) == {'type', 'seconds'} and trigger['type'] == 'delay':
-                    task = self.scheduler.prepare_action(action, delay_seconds=trigger['seconds'])
+                    task = (self.scheduler.prepare_action(actions[0], delay_seconds=trigger['seconds'])
+                            if len(actions) == 1 else
+                            self.scheduler.prepare_actions(actions, delay_seconds=trigger['seconds']))
                     timing = f'确认后 {trigger["seconds"]} 秒执行。'
+                elif len(actions) != 1:
+                    raise IntentError('请为每个状态触发或钟点任务指定一个设备动作。')
                 elif trigger.get('type') == 'local_time':
                     zone = ZoneInfo(os.environ.get('SENSEHOME_TIME_ZONE', 'Asia/Shanghai'))
                     moment = local_time_at(trigger, self.scheduler.now(), zone)
-                    task = self.scheduler.prepare_action(action, execute_at=moment.timestamp())
+                    task = self.scheduler.prepare_action(actions[0], execute_at=moment.timestamp())
                     timing = f'将在 {moment.isoformat(timespec="minutes")}（{zone.key}）执行。'
                 elif trigger.get('type') == 'state_event':
                     selected = resolve_observation_trigger(trigger, self.inventory)
                     task = self.scheduler.prepare_action(
-                        action, trigger={key: selected[key] for key in ('entity_id', 'target_state')},
+                        actions[0], trigger={key: selected[key] for key in ('entity_id', 'target_state')},
                     )
                     timing = f'确认后监听 {selected["room"]}·{selected["name"]} 的状态变化，有效期 7 天。'
                 else:
                     raise IntentError('请给出明确的延时或家庭当地时间。')
                 self.bind('schedule', task['schedule_id'], owner)
-                return {**task, 'actions': [action], 'reason': timing, 'source': 'scheduler'}
+                return {**task, 'actions': actions, 'reason': timing, 'source': 'scheduler'}
             if source in ('deepseek', 'local_model'):
                 candidate['agent_role'] = source
             card = evaluate_cloud_candidate(
@@ -425,8 +439,6 @@ class DemoApp:
 
     def _save_clarification(self, owner, text, intent, options, source):
         with self.context_lock:
-            if not hasattr(self, 'pending_clarifications'):
-                self.pending_clarifications = {}
             now = time.monotonic()
             self.pending_clarifications = {
                 key: value for key, value in self.pending_clarifications.items() if value[0] > now
@@ -435,16 +447,28 @@ class DemoApp:
                 self.pending_clarifications[owner] = (now + 120, text, intent, options, source)
 
     def _continue_clarification(self, text, owner):
-        match = re.fullmatch(r'(?:就|选)?第([一二三四五六七八1-8])(?:个|盏|台)', self.normalized(text))
+        value = self.normalized(text)
+        match = re.fullmatch(r'(?:就|选)?第([一二三四五六七八1-8])(?:个|盏|台)', value)
         with self.context_lock:
-            pending = getattr(self, 'pending_clarifications', {}).pop(owner, None)
-        if not match:
-            return None
-        choice = int(match[1]) if match[1].isdigit() else '一二三四五六七八'.index(match[1]) + 1
-        if pending is None or time.monotonic() >= pending[0] or choice > len(pending[3]):
-            return self.clarify('needs_clarification', '选项已过期或不存在，请重述原指令。')
+            pending = self.pending_clarifications.pop(owner, None)
+        if pending is None or time.monotonic() >= pending[0]:
+            return self.clarify('needs_clarification', '选项已过期，请重述原指令。') if match else None
         _, original, intent, options, source = pending
-        selected = options[choice - 1]
+        if match:
+            choice = int(match[1]) if match[1].isdigit() else '一二三四五六七八'.index(match[1]) + 1
+            matches = options[choice - 1:choice]
+        else:
+            label = re.sub(r'那(?:一)?(?:个|盏|台)$', '', re.sub(r'^(?:我选|就选|选|就)', '', value))
+            matches = [item for item in options if label in {
+                self.normalized(name) for name in [item['name'], *item.get('aliases', ()),
+                                                  *room_names(item), item['room'] + item['name']]
+            }]
+            if not matches:
+                return None
+        if len(matches) != 1:
+            self._save_clarification(owner, original, intent, options, source)
+            return self.clarify('needs_clarification', '请按列表序号选择一台设备。')
+        selected, = matches
         current = next((item for item in self.inventory.list_devices() if item['entity_id'] == selected['entity_id']), None)
         fields = ('name', 'room', 'access', 'kind', 'supported_services', 'available')
         if current is None or any(current.get(field) != selected.get(field) for field in fields):
@@ -458,7 +482,73 @@ class DemoApp:
         return self.resolve_household_intent(original, owner, selected_intent, source=source,
                                              references={ref: selected['entity_id']})
 
+    def _continue_recent_adjustment(self, text, owner):
+        value = self.normalized(text)
+        adjustments = {
+            '再亮一点': 10, '再亮一些': 10, '亮一点': 10, '亮一些': 10,
+            '调亮一点': 10, '调亮一些': 10, '再调高一点': 10, '再调亮一点': 10,
+            '再暗一点': -10, '再暗一些': -10, '暗一点': -10, '暗一些': -10,
+            '调暗一点': -10, '调暗一些': -10, '再调低一点': -10, '再调暗一点': -10,
+        }
+        amount = adjustments.get(value)
+        kind = 'light'
+        if amount is None:
+            temperature = re.fullmatch(r'(?:再)?(?:调高|调低)([0-9零一二两三四五六七八九十百]+)度', value)
+            if temperature is None:
+                return None
+            try:
+                amount = spoken_integer(temperature[1])
+            except ValueError:
+                return self.clarify('needs_clarification', '请给出明确的温度变化。')
+            if not 1 <= amount <= 100:
+                return self.clarify('needs_clarification', '请给出明确的温度变化。')
+            if value.startswith('调低') or value.startswith('再调低'):
+                amount = -amount
+            kind = 'climate'
+        with self.context_lock:
+            previous = self.recent_targets.get(owner)
+        if previous is None or previous[0] <= time.monotonic():
+            return None
+        targets = previous[1]
+        if len(targets) != 1 or targets[0]['kind'] != kind:
+            label = '灯' if kind == 'light' else '空调'
+            return self.clarify('needs_clarification', f'请指出要调节的{label}。')
+        target, = targets
+        prior_action = next((action for action in previous[2] if action['entity_id'] == target['entity_id']), None)
+        reference = 'recent-target'
+        operation = 'adjust'
+        value_data = {'unit': 'percent' if kind == 'light' else 'celsius', 'magnitude': amount}
+        if kind == 'light' and prior_action is not None:
+            brightness = prior_action.get('data', {}).get('brightness_pct')
+            if type(brightness) is int:
+                operation = 'set'
+                value_data['magnitude'] = min(100, max(1, brightness + amount))
+        elif kind == 'climate' and prior_action is not None:
+            temperature = prior_action.get('data', {}).get('temperature')
+            if type(temperature) in (int, float):
+                operation = 'set'
+                value_data['magnitude'] = temperature + amount
+        intent = {'kind': 'control', 'steps': [{
+            'select': {'ref': reference}, 'operation': operation, 'value': value_data,
+        }]}
+        return self.resolve_household_intent(
+            text, owner, intent, source='local-intent', references={reference: target['entity_id']},
+        )
+
     def operator_proposal(self, text, owner, *, local_only=False):
+        card = self._operator_proposal(text, owner, local_only=local_only)
+        ids = {action['entity_id'] for action in card.get('actions', ())}
+        devices = tuple(device for device in self.inventory.list_devices() if device['entity_id'] in ids) if ids else ()
+        with self.context_lock:
+            self.recent_targets.pop(owner, None)
+            if card['status'] == 'awaiting_confirmation' and not card.get('schedule_id') and 1 <= len(devices) <= 8:
+                now = time.monotonic()
+                self.recent_targets = {key: value for key, value in self.recent_targets.items() if value[0] > now}
+                if len(self.recent_targets) < 128:
+                    self.recent_targets[owner] = (now + 120, devices, tuple(card.get('actions', ())))
+        return card
+
+    def _operator_proposal(self, text, owner, *, local_only=False):
         started = time.perf_counter()
         if not isinstance(text, str) or not 0 < len(text.strip()) <= 2000:
             raise ValueError('请输入 1 到 2000 个字符。')
@@ -482,7 +572,22 @@ class DemoApp:
         follow_up = self._continue_clarification(text, owner)
         if follow_up is not None:
             return follow_up
+        relative_follow_up = self._continue_recent_adjustment(text, owner)
+        if relative_follow_up is not None:
+            return relative_follow_up
         value = self.normalized(text)
+        if value in ('关掉它', '关闭它', '把它关了', '把它关掉'):
+            with self.context_lock:
+                previous = self.recent_targets.get(owner)
+            if previous and previous[0] > time.monotonic():
+                options = previous[1]
+                intent = {'kind': 'control', 'steps': [{'select': {'quantity': 'one'}, 'operation': 'off'}]}
+                self._save_clarification(owner, text, intent, options, 'local-intent')
+                if len(options) == 1:
+                    return self._continue_clarification('第一个', owner)
+                return {**self.clarify('needs_clarification', '要关闭哪一台？请回复名称、房间或序号。'),
+                        'options': [{'name': item['name'], 'room': item['room']} for item in options]}
+            return self.clarify('needs_clarification', '请指定要关闭的设备。')
         try:
             local_intent = parse_local_intent(text)
         except IntentError as exc:
@@ -610,7 +715,10 @@ class DemoApp:
             if local_candidate.get('care_advisory'):
                 card['care_advisory'] = local_candidate['care_advisory']
             return card
-        read = re.fullmatch(r'(?:帮我)?(?:看看|查看|查询)(.+?)(?:的状态)?', value)
+        read = re.fullmatch(
+            r'(?:请问|看看|查看|查询)?(.+?)(?:现在|目前)?'
+            r'(?:什么状态|(?:设定|设在|设置为)多少度|(?:开度|开了|开)多少)', value,
+        ) or re.fullmatch(r'(?:帮我)?(?:看看|查看|查询)(.+?)(?:的状态)?', value)
         if read:
             matches = self.device_candidates(read.group(1))
             if len(matches) != 1:
@@ -653,6 +761,12 @@ class DemoApp:
             return {**self.clarify(code, reason, source),
                     f'{source}_attempted': True, f'{source}_error': exc.code,
                     f'{source}_http_status': exc.http_status, 'local_retry_available': True}
+        origin = f'{source}_intent'
+        if intent['kind'] == 'clarify':
+            local = self.propose({'text': text}, owner=owner)
+            if local['status'] == 'awaiting_confirmation':
+                return {**local, 'planning_origin': 'local_after_model_clarification',
+                        f'{source}_attempted': True, f'{source}_runtime': runtime}
         if set(intent) & {'trigger', 'condition', 'exclude'}:
             card = self.clarify('needs_clarification', '请明确即时动作，或使用可在本地核对的条件、排除和定时。', source)
         else:
@@ -660,7 +774,7 @@ class DemoApp:
                                                  cloud_trace={'elapsed_ms': runtime['elapsed_ms']})
         if card['status'] == 'clarification':
             card['local_retry_available'] = True
-        return {**card, 'planning_origin': f'{source}_intent',
+        return {**card, 'planning_origin': origin,
                 f'{source}_attempted': True, f'{source}_runtime': runtime}
 
     def propose(self, body, *, owner):
@@ -871,7 +985,101 @@ class DemoApp:
         if set(body) != {'proposal_id', 'digest', 'request_id', 'confirmed'} or body['confirmed'] is not True:
             raise ValueError('explicit confirmation required')
         self.bind('receipt', request_id, owner)
-        return self.controller.confirm(body)
+        return self._with_cover_feedback(self.controller.confirm(body))
+
+    def _with_cover_feedback(self, receipt):
+        if self.csi_position_verifier is None or not any(step.get('platform_context_id') for step in receipt['steps']):
+            return receipt
+        request_id = receipt['request_id']
+        with self.db() as db:
+            cached = dict(db.execute('SELECT ordinal,evidence FROM web_csi_receipts WHERE request_id=?', (request_id,)))
+        covers = [row for row in self.inventory.list_devices() if row['kind'] == 'cover']
+        report = None
+        steps = []
+        for step in receipt['steps']:
+            if step['ordinal'] in cached:
+                step = {**step, 'csi_feedback': json.loads(cached[step['ordinal']])}
+            elif step.get('platform_context_id'):
+                areas = {row['room'] for row in covers if row['entity_id'] == step['entity_id']}
+                if len(areas) == 1 and sum(row['room'] in areas for row in covers) == 1:
+                    if report is None:
+                        report = self.sensing_report(verify_position=True)
+                    evidence = cover_receipt_feedback(step, report, areas.pop())
+                    if evidence is not None:
+                        with self.db() as db:
+                            db.execute('INSERT OR IGNORE INTO web_csi_receipts VALUES (?,?,?)',
+                                       (request_id, step['ordinal'], canonical(evidence)))
+                            saved, = db.execute('SELECT evidence FROM web_csi_receipts WHERE request_id=? AND ordinal=?',
+                                                (request_id, step['ordinal'])).fetchone()
+                        step = {**step, 'csi_feedback': json.loads(saved)}
+            steps.append(step)
+        return {**receipt, 'steps': steps}
+
+    def _auto_light_replay(self, request_id, row, owner, fingerprint):
+        if row != (owner, fingerprint):
+            raise ValueError('该指令编号已用于另一条请求。')
+        receipt = self.controller.receipt(request_id)
+        if receipt is None:
+            return {'status': 'unknown', 'request_id': request_id, 'duplicate': True,
+                    'reason': '原请求仍在处理或已中断。请查看设备状态后再发新指令。'}
+        return {**receipt, 'auto_authorized': True, 'duplicate': True}
+
+    def _operator_command(self, body, owner):
+        text = body['text']
+        local_only = body.get('local_only', False)
+        nonce = body.get('request_id')
+        if 'request_id' in body and (not isinstance(nonce, str) or not SESSION.fullmatch(nonce)):
+            raise ValueError('invalid command request ID')
+        if not isinstance(text, str) or not 0 < len(text.strip()) <= 2000:
+            raise ValueError('请输入 1 到 2000 个字符。')
+        request_id = 'auto-light-' + sha256(canonical([owner, nonce]).encode()).hexdigest()
+        fingerprint = sha256(canonical([text, local_only]).encode()).hexdigest()
+        lookup = 'SELECT owner, fingerprint FROM web_auto_lights WHERE id=?'
+        if nonce is not None:
+            with self.db() as db:
+                row = db.execute(lookup, (request_id,)).fetchone()
+            if row is not None:
+                return self._auto_light_replay(request_id, row, owner, fingerprint)
+        catalog = self.controller.catalog
+        reply = self.operator_proposal(text, owner, local_only=local_only)
+        if reply.get('status') in ('awaiting_confirmation', 'batch_review') and self.controller.catalog is not catalog:
+            if reply.get('schedule_id'):
+                self.scheduler.cancel(reply['schedule_id'])
+            return self.clarify('catalog_changed', '设备目录刚刚更新，请重新生成操作。')
+        if nonce is None or not self._light_auto_allowed(text, reply, catalog):
+            return reply
+        with self.db() as db:
+            inserted = db.execute('INSERT OR IGNORE INTO web_auto_lights VALUES (?,?,?)',
+                                  (request_id, owner, fingerprint)).rowcount
+            row = db.execute(lookup, (request_id,)).fetchone()
+        if not inserted:
+            return self._auto_light_replay(request_id, row, owner, fingerprint)
+        receipt = self.confirm({'proposal_id': reply['proposal_id'], 'digest': reply['digest'],
+                                'request_id': request_id, 'confirmed': True}, owner=owner)
+        return {**receipt, 'trace': reply.get('trace'), 'auto_authorized': True}
+
+    def _light_auto_allowed(self, text, card, catalog):
+        path = self.directory / 'auto_lights.json'
+        actions = card.get('actions', ())
+        if (not path.is_file() or len(actions) != 1 or card.get('status') != 'awaiting_confirmation'
+                or not card.get('proposal_id') or card.get('schedule_id') or card.get('batch_id')):
+            return False
+        action, = actions
+        service, entity, data = (action[key] for key in ('service', 'entity_id', 'data'))
+        operation = {('light.turn_off', ()): 'off', ('light.turn_on', ()): 'on',
+                     ('light.turn_on', ('brightness_pct',)): 'brightness'}.get((service, tuple(data)))
+        try:
+            policy = load(path)
+        except (OSError, ValueError):
+            LOG.warning('Invalid auto_lights.json, using manual confirmation')
+            return False
+        grants = policy.get(entity) if isinstance(policy, dict) else None
+        if operation is None or not isinstance(grants, list) or operation not in grants:
+            return False
+        # Independent interpretation is required before bypassing the confirmation UI.
+        # The controller still checks the original proposal's snapshot at dispatch.
+        result = catalog_rules({'request': text, 'catalog': catalog, 'states': self.controller.snapshot([entity])})
+        return result.get('actions') == actions
 
     def dispatch(self, method, path, query, body, role, owner):
         if method == 'POST' and path == '/mcp':
@@ -898,15 +1106,10 @@ class DemoApp:
         if method == 'POST' and path == '/api/v1/proposals':
             if role == 'tool':
                 return self.tool_proposal(body)
-            if 'text' not in body or set(body) - {'text', 'local_only'} or type(body.get('local_only', False)) is not bool:
-                raise ValueError('operator proposal requires text and optional local_only')
-            catalog = self.controller.catalog
-            reply = self.operator_proposal(body['text'], owner, local_only=body.get('local_only', False))
-            if reply.get('status') in ('awaiting_confirmation', 'batch_review') and self.controller.catalog is not catalog:
-                if reply.get('schedule_id'):
-                    self.scheduler.cancel(reply['schedule_id'])
-                return self.clarify('catalog_changed', '设备目录刚刚更新，请重新生成操作。')
-            return reply
+            if ('text' not in body or set(body) - {'text', 'local_only', 'request_id'}
+                    or type(body.get('local_only', False)) is not bool):
+                raise ValueError('operator proposal requires text and allows local_only and request_id')
+            return self._operator_command(body, owner)
         incident = re.fullmatch(r'/api/v1/care/incidents/([A-Za-z0-9_-]+)', path)
         if method == 'GET' and incident:
             result = self.care.get_incident(incident.group(1))
@@ -935,7 +1138,7 @@ class DemoApp:
             result = self.controller.receipt(request_id)
             if result is None:
                 raise KeyError(path)
-            return result
+            return self._with_cover_feedback(result)
         if method == 'GET' and path == '/api/v1/schedules':
             return dict(schedules=[task for task in self.scheduler.list_schedules()
                                    if self.owns('schedule', task['schedule_id'], owner)])

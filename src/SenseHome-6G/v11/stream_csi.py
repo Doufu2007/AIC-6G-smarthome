@@ -30,6 +30,7 @@ class ActionMarker:
     action: str
     started_at: datetime
     monotonic_start: float
+    platform_context_id: str | None = None
 
 
 def cover_action_marker(entity, previous, current, received_at, received_monotonic):
@@ -53,7 +54,11 @@ def cover_action_marker(entity, previous, current, received_at, received_monoton
         return None
     if not 0 <= lag <= MAX_MOTION_EVENT_LAG_SECONDS:
         return None
-    return ActionMarker(initial, action, changed.astimezone(timezone.utc), received_monotonic - lag)
+    context = current.get('context')
+    context_id = context.get('id') if isinstance(context, dict) else None
+    if not isinstance(context_id, str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,128}', context_id):
+        context_id = None
+    return ActionMarker(initial, action, changed.astimezone(timezone.utc), received_monotonic - lag, context_id)
 
 
 def collect_window(read, *, area, window_seconds, motion_threshold=5.0, action=None, marker=None,
@@ -157,6 +162,9 @@ def capture_cover_windows(registry, entity, stream, read, args):
             except MissedMotionWindow as exc:
                 print(exc, file=sys.stderr)
                 continue
+            observation['action_context']['cover_entity'] = entity
+            if marker.platform_context_id:
+                observation['action_context']['platform_context_id'] = marker.platform_context_id
             write_observation(args.output, observation)
             if args.once:
                 return

@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from sensing_runtime import PositionVerifier, sensing_report, select_observation
+from sensing_runtime import PositionVerifier, cover_receipt_feedback, sensing_report, select_observation
 from test_sensing import sample
 from test_rsi import trial
 from rsi import ModelRegistry
@@ -113,6 +113,22 @@ class SensingRuntimeTests(unittest.TestCase):
         self.assertEqual(select_observation(report, '卧室', now=now)['status'], 'unknown')
         expired = select_observation(report, '书房', now=now + timedelta(seconds=31))
         self.assertEqual((expired['status'], expired['observation_status']), ('unknown', 'stale'))
+
+    def test_csi_feedback_only_uses_the_matching_cover_command(self):
+        now = datetime.now(timezone.utc)
+        context = {'cover_entity': 'cover.study', 'platform_context_id': 'ha-command-a',
+                   'marker_source': 'home_assistant_motion_transition',
+                   'started_at': (now - timedelta(seconds=2)).isoformat()}
+        evidence = {'area_id': 'study', 'source': 'live', 'observed_at': now.isoformat(),
+                    'action_context': context, 'predicted_state': 'closed',
+                    'position_verification': {'status': 'conflict', 'position_pct': 50}}
+        report = {'wm': {'predictions': [evidence]}}
+        step = {'entity_id': 'cover.study', 'service': 'cover.close_cover', 'data': {},
+                'platform_context_id': 'ha-command-a', 'dispatched_at': (now - timedelta(seconds=3)).timestamp()}
+        self.assertEqual(cover_receipt_feedback(step, report, 'study')['status'], 'position_mismatch')
+        for updates in ({'platform_context_id': 'ha-command-b'}, {'entity_id': 'cover.other'},
+                        {'dispatched_at': now.timestamp()}):
+            self.assertIsNone(cover_receipt_feedback({**step, **updates}, report, 'study'))
 
     def test_live_window_uses_committed_room_model_for_read_only_prediction(self):
         now = datetime.now(timezone.utc)

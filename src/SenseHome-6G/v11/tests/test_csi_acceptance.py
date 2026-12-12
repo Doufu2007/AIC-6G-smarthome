@@ -65,6 +65,27 @@ class CaptureAcceptanceTests(unittest.TestCase):
             '--schedule', str(self.schedule), '--captures', str(self.directory), *args,
         ], capture_output=True, encoding='utf-8')
 
+    def test_capture_progress_reports_next_trial_after_an_interruption_and_retry(self):
+        interrupted = self.capture(self.trials[0])
+        description = json.loads(interrupted.read_text(encoding='utf-8'))
+        interrupted.write_text(json.dumps(dict(description, capture_status='interrupted')), encoding='utf-8')
+        retry = interrupted.with_name(interrupted.name.removesuffix('.metadata.json') + '.attempt-002.metadata.json')
+        retry.write_text(json.dumps(description), encoding='utf-8')
+
+        script = Path(__file__).resolve().parents[1] / 'sensing_experiment.py'
+        completed = subprocess.run([
+            sys.executable, '-X', 'utf8', '-B', str(script), 'capture-progress',
+            '--schedule', str(self.schedule), '--captures', str(self.directory), '--fixture',
+        ], capture_output=True, encoding='utf-8')
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        report = json.loads(completed.stdout)
+        self.assertEqual(report['counts'], {'ready': 1, 'missing': 95, 'needs_retry': 0})
+        self.assertEqual(report['next_trial']['trial_id'], self.trials[1]['trial_id'])
+        self.assertEqual(report['batches'][0]['counts']['ready'], 1)
+        first = report['batches'][0]['trials'][0]
+        self.assertEqual(Path(first['selected_manifest']), retry)
+        self.assertEqual(len(first['rejected_attempts']), 1)
+
     def test_fixture_runs_all_splits_and_rsi_evaluation_without_persisting_models(self):
         for trial in self.trials:
             self.capture(trial)

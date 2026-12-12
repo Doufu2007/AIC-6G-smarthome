@@ -121,6 +121,10 @@ def demo_household(catalog, states):
                                 aliases=[], available=True))
             states[entity] = dict(state=state, attributes=attributes, last_updated='initial')
     for entry in catalog:
+        alias = {'light.living': '起居室的顶灯', 'cover.study': '阅读区的窗帘',
+                 'light.kitchen': '灶台那边的灯'}.get(entry['entity_id'])
+        if alias:
+            entry['aliases'] = _names(*entry.get('aliases', ()), alias)
         entry['room_aliases'] = [name for name in room_names(entry)
                                  if isinstance(entry.get('room'), str) and _clean_name(name) != _clean_name(entry['room'])]
     extras = {

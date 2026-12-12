@@ -1,0 +1,187 @@
+{
+  "evidence_scope": "synthetic_software_rehearsal",
+  "capture_source": "fixture",
+  "ground_truth_source": "fixture",
+  "hardware_connected": false,
+  "environmental_drift_measured": false,
+  "fixture_generator": "src/SenseHome-6G/v11/tests/test_csi_acceptance.py",
+  "evaluation_entry": "sensing_experiment.compare_drift_rounds",
+  "generated_at_utc": "2026-12-11T16:47:30.052036+00:00",
+  "batches": {
+    "round-01": 12,
+    "round-02": 12,
+    "round-03": 12,
+    "round-04": 12,
+    "round-05": 12,
+    "round-06": 12,
+    "round-07": 12,
+    "round-08": 12
+  },
+  "split_assignments": {
+    "initial_train": "round-01",
+    "round_pool_holdout": [
+      [
+        "round-02",
+        "round-03"
+      ],
+      [
+        "round-04",
+        "round-05"
+      ],
+      [
+        "round-06",
+        "round-07"
+      ]
+    ],
+    "final_holdout": "round-08"
+  },
+  "mode": "offline_drift_comparison",
+  "area_id": "书房",
+  "seed": 42,
+  "label_budget_per_round": 6,
+  "rounds": [
+    {
+      "name": "fixture-round-1",
+      "selected": {
+        "fixed": [
+          "round-02-08",
+          "round-02-06",
+          "round-02-03",
+          "round-02-09",
+          "round-02-10",
+          "round-02-07"
+        ],
+        "adaptive": [
+          "round-02-08",
+          "round-02-06",
+          "round-02-03",
+          "round-02-09",
+          "round-02-10",
+          "round-02-07"
+        ]
+      },
+      "scores": {
+        "frozen": {
+          "total": 12,
+          "correct": 12,
+          "wrong": 0,
+          "abstain": 0
+        },
+        "fixed": {
+          "total": 12,
+          "correct": 12,
+          "wrong": 0,
+          "abstain": 0
+        },
+        "adaptive": {
+          "total": 12,
+          "correct": 12,
+          "wrong": 0,
+          "abstain": 0
+        }
+      }
+    },
+    {
+      "name": "fixture-round-2",
+      "selected": {
+        "fixed": [
+          "round-04-06",
+          "round-04-08",
+          "round-04-03",
+          "round-04-10",
+          "round-04-11",
+          "round-04-07"
+        ],
+        "adaptive": [
+          "round-04-03",
+          "round-04-11",
+          "round-04-07",
+          "round-04-05",
+          "round-04-09",
+          "round-04-01"
+        ]
+      },
+      "scores": {
+        "frozen": {
+          "total": 12,
+          "correct": 12,
+          "wrong": 0,
+          "abstain": 0
+        },
+        "fixed": {
+          "total": 12,
+          "correct": 12,
+          "wrong": 0,
+          "abstain": 0
+        },
+        "adaptive": {
+          "total": 12,
+          "correct": 12,
+          "wrong": 0,
+          "abstain": 0
+        }
+      }
+    },
+    {
+      "name": "fixture-round-3",
+      "selected": {
+        "fixed": [
+          "round-06-09",
+          "round-06-11",
+          "round-06-06",
+          "round-06-03",
+          "round-06-12",
+          "round-06-02"
+        ],
+        "adaptive": [
+          "round-06-09",
+          "round-06-11",
+          "round-06-06",
+          "round-06-03",
+          "round-06-12",
+          "round-06-02"
+        ]
+      },
+      "scores": {
+        "frozen": {
+          "total": 12,
+          "correct": 12,
+          "wrong": 0,
+          "abstain": 0
+        },
+        "fixed": {
+          "total": 12,
+          "correct": 12,
+          "wrong": 0,
+          "abstain": 0
+        },
+        "adaptive": {
+          "total": 12,
+          "correct": 12,
+          "wrong": 0,
+          "abstain": 0
+        }
+      }
+    }
+  ],
+  "final": {
+    "frozen": {
+      "total": 12,
+      "correct": 12,
+      "wrong": 0,
+      "abstain": 0
+    },
+    "fixed": {
+      "total": 12,
+      "correct": 12,
+      "wrong": 0,
+      "abstain": 0
+    },
+    "adaptive": {
+      "total": 12,
+      "correct": 12,
+      "wrong": 0,
+      "abstain": 0
+    }
+  }
+}

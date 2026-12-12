@@ -1,0 +1,22 @@
+{
+  "archive_date": "2026-12-11",
+  "status": "completed baseline, already evaluated; never report as a new holdout after tuning",
+  "corpus_sha256": "d7e69383706a7709061adf5b27113b6875caade07559121587b7a8d5acc27f51",
+  "files": {
+    "authors/author_A.csv": "8b26c00d93eb2d74ac86e184f45f600588ff95766e053e0104f76e75f021c043",
+    "authors/author_B.csv": "c017e22e66573b2abee150239317e21ec00ca7141c27315f3a80a1d3389c5c05",
+    "blind/blind_A_on_B.csv": "20e4de31fa15342377d8da7bda0437128a92dfa1ff86189003c56d40e1dbe99c",
+    "blind/blind_B_on_A.csv": "0899a4f7dc3fc5dc4ea49a6bca6ad59ba546ccc936a8da1b961ab67a697321cc",
+    "final/household_annotations_blind_120.csv": "d7e69383706a7709061adf5b27113b6875caade07559121587b7a8d5acc27f51",
+    "README.md": "b6abc11239e560f04f655d06adda8f58253f523f143ab61457a7339613733b02",
+    "reconciliation/disagreements.csv": "4a9089cfb6e46cf6af9fafd0282bd69705e49bf9d3e520c0fd711a3f5c72c813",
+    "reconciliation/disagreements.md": "6f188cdfcaf887b65497e270b260666a0080d5375b91526c8238a40d2d79033a",
+    "reviews/review_A_on_B.csv": "ad8851f336742e4b3f7b6fe10308360152be910421a5b738fa3f7fb9e6fb655f",
+    "reviews/review_B_on_A.csv": "17d78447f6935bdc2285bd586a3991ed017e9ffaa91ca984b26a51701bf1e4e2",
+    "summary.json": "0239b212a3444f35226c9fc6d30827cd011d0bad9fa768da4624f4befe2b7772",
+    "tools/build_corpus.py": "d69f98818e5e604c331d3d8eb060fa1dd403d0ae280f7f0b5bed44afd84dd9c4",
+    "tools/check_overlap.py": "f2f9ba094a98d28359a07fc6f4c4c1af121fb903f34441a21817da6872489fcc",
+    "tools/validate_format.py": "bc868bb9e3971b9b1b587ecea6d1327f8c7f3675823193b2e33297eb90fa3191"
+  },
+  "evaluation_report": "../deepseek_blind_eval_20261211.json"
+}

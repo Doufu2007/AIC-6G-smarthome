@@ -3,7 +3,7 @@ import json
 import queue
 import tempfile
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -12,6 +12,7 @@ from sensing import observe_csi
 
 from capture_csi import capture_serial
 from sensing_experiment import capture_schedule
+from sensing_runtime import PositionVerifier
 
 
 class FakeSerial:
@@ -88,6 +89,23 @@ class CaptureCsiTests(unittest.TestCase):
         self.assertEqual(capture.call_args.kwargs['schedule']['condition'], selected['condition'])
         self.assertEqual(len(capture.call_args.kwargs['schedule']['sha256']), 64)
 
+    def test_retry_uses_a_new_output_and_preserves_interrupted_attempt(self):
+        folder = self.output.parent
+        plan = folder / 'schedule.json'
+        rows = capture_schedule(seed=42, area='study')
+        plan.write_text(json.dumps(dict(mode='planned_schedule', seed=42, trials=rows)), encoding='utf-8')
+        first = folder / 'round-01' / 'round-01-01.csv'
+        first.parent.mkdir()
+        first.write_text('interrupted raw data\n', encoding='utf-8')
+        with patch('sys.argv', [
+            'capture_csi.py', '--port', 'COM7', '--schedule', str(plan), '--capture-root', str(folder),
+            '--trial-id', 'round-01-01', '--board', 'ESP32-C6', '--channel', '6',
+            '--distance-cm', '120', '--placement-notes', 'fixed', '--retry',
+        ]), patch('capture_csi.capture_serial', return_value={}) as capture, patch('builtins.print'):
+            capture_csi.main()
+        self.assertEqual(capture.call_args.args[1], first.with_name('round-01-01.attempt-002.csv'))
+        self.assertEqual(first.read_text(encoding='utf-8'), 'interrupted raw data\n')
+
     def test_captures_raw_frames_and_aligned_timestamps_and_trial_labels(self):
         serial = FakeSerial([
             b'UART log noise\r\n',
@@ -140,6 +158,39 @@ class CaptureCsiTests(unittest.TestCase):
                          ['action_prompted', 'action_started', 'ground_truth_observed'])
         self.assertEqual(description['events'][-1]['state'], 'partial')
         self.assertEqual([row['phase'] for row in timestamps], ['baseline', 'action'])
+
+    def test_fresh_encoder_reply_becomes_the_recorded_position_marker(self):
+        action_utc = datetime(2026, 11, 26, 10, 0, tzinfo=timezone.utc)
+        monotonic = 100.0
+
+        def advance(seconds):
+            nonlocal monotonic
+            monotonic += seconds
+
+        def now():
+            return action_utc + timedelta(seconds=monotonic - 100)
+
+        readings = iter([-1, 0.05])
+
+        def read_sensor(entity, _timeout):
+            updated = action_utc + timedelta(seconds=2 + next(readings))
+            return {'entity_id': entity, 'state': '37.5', 'last_reported': updated.isoformat(),
+                    'attributes': {'unit_of_measurement': '%'}}
+
+        position = PositionVerifier({'study': 'sensor.encoder'}, read_sensor)
+
+        class TestVerifier:
+            def verify(self, observation, *, deadline):
+                return position.verify(observation, now=now(), deadline=deadline)
+
+        with patch('capture_csi.time.monotonic', side_effect=lambda: monotonic), \
+                patch('capture_csi.time.sleep', side_effect=advance):
+            result = capture_csi.read_position_marker(TestVerifier(), 'study', 100, action_utc, 2)
+        self.assertEqual(result['kind'], 'ground_truth_observed')
+        self.assertEqual(result['position_pct'], 37.5)
+        self.assertEqual(result['state'], 'partial')
+        self.assertEqual(result['monotonic'], 102.05)
+        self.assertEqual(result['captured_at_utc'], '2026-11-26T10:00:02.050000+00:00')
 
     def test_reassembles_uart_line_split_across_timeouts(self):
         parts = [

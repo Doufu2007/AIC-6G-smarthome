@@ -10,6 +10,12 @@ from controller import Controller, SoftwareClient
 from scheduler import LightScheduler
 
 
+MULTI_ACTIONS = [
+    {'entity_id': 'light.reading', 'service': 'light.turn_on', 'data': {'brightness_pct': 35}},
+    {'entity_id': 'cover.study', 'service': 'cover.open_cover', 'data': {}},
+]
+
+
 class LightSchedulerTests(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
@@ -61,6 +67,57 @@ class LightSchedulerTests(unittest.TestCase):
             responses = list(pool.map(lambda scheduler: scheduler.run_due(), [worker, self.scheduler]))
         self.assertEqual(sum(map(len, responses)), 1)
         self.assertEqual(self.client.calls, 1)
+
+    def test_shared_delay_dispatches_the_persisted_plan_once(self):
+        draft = self.scheduler.prepare_actions(MULTI_ACTIONS, delay_seconds=7)
+        self.now += 3
+        restarted = self.reopen()
+        self.assertEqual(restarted.list_schedules()[0]['actions'], MULTI_ACTIONS)
+        self.assertEqual(restarted.run_due(), [])
+        self.assertEqual(self.client.calls, 0)
+        confirmed = restarted.confirm(draft['schedule_id'], draft['digest'])
+        self.assertEqual(confirmed['execute_at'], 1010)
+        self.now = 1009
+        self.assertEqual(self.reopen().run_due(), [])
+        self.now = 1010
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(lambda worker: worker.run_due(), [self.reopen(), restarted]))
+        finished, = [task for result in results for task in result]
+        self.assertEqual(finished['status'], 'succeeded')
+        self.assertEqual([step['entity_id'] for step in finished['receipt']['steps']],
+                         ['light.reading', 'cover.study'])
+        self.assertEqual(self.client.get_state('light.reading')['attributes']['brightness'], 89)
+        self.assertEqual(self.client.get_state('cover.study')['state'], 'open')
+        self.assertEqual(self.reopen().run_due(), [])
+        self.assertEqual(self.client.calls, 2)
+
+    def test_cancelling_one_schedule_cancels_its_full_plan(self):
+        draft = self.scheduler.prepare_actions(MULTI_ACTIONS, delay_seconds=7)
+        self.scheduler.confirm(draft['schedule_id'], draft['digest'])
+        cancelled = self.reopen().cancel(draft['schedule_id'])
+        self.assertEqual(cancelled['status'], 'cancelled')
+        self.assertEqual(cancelled['actions'], MULTI_ACTIONS)
+        self.now += 7
+        self.assertEqual(self.reopen().run_due(), [])
+        self.assertEqual(self.client.calls, 0)
+
+    def test_invalid_action_rejects_the_plan_before_persistence(self):
+        light, cover = MULTI_ACTIONS
+        for actions in ([], [light, light], [light, {**cover, 'service': 'light.turn_on'}],
+                        [light, {**cover, 'entity_id': 'cover.missing'}], [light, {'data': {}}]):
+            with self.subTest(actions=actions), self.assertRaises(ValueError):
+                self.scheduler.prepare_actions(actions, delay_seconds=7)
+        self.assertEqual(self.reopen().list_schedules(), [])
+        self.assertEqual(self.client.calls, 0)
+
+    def test_configuration_change_to_second_entity_rejects_the_full_plan(self):
+        draft = self.scheduler.prepare_actions(MULTI_ACTIONS, delay_seconds=7)
+        self.scheduler.confirm(draft['schedule_id'], draft['digest'])
+        self.controller.catalog[2]['room'] = '门口'
+        self.now += 7
+        finished, = self.reopen().run_due()
+        self.assertEqual(finished['status'], 'rejected')
+        self.assertEqual(self.client.calls, 0)
 
     def test_interrupted_dispatch_is_not_retried(self):
         task = self.prepare()

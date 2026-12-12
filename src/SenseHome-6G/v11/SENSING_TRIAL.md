@@ -90,6 +90,8 @@ python -X utf8 -B web_demo.py --ha-url http://127.0.0.1:8123 --csi-observations 
 
 从操作员网页打开感知页刷新。对新鲜同房间动作窗，网页通过 HA GET 查证，每次页面请求的附加查询总预算为 0.5 秒。有合格读数后，同一动作窗复用该读数。位置尚未上报时可在时间窗内重试。模型样本频率至少为 80% 时，页面分别显示「独立位置读回支持 CSI 推断」或「CSI 推断与独立位置读回冲突」。置信不足时显示独立参考位置。位置过期、异常或缺测时显示相应状态。查证结果仅用于感知页和模型版本审计。
 
+同一房间只有一扇已登记窗帘时，可以在执行回执中点击「更新窗帘核验」。匹配要求 HA 服务返回和采集事件携带相同的 HA 上下文 ID，并且采集在命令发出后开始。设备集成未返回可匹配的上下文时，仍可在感知页查看独立测量。回执收到关联的有效测量后，保存 CSI 推断、独立位置和目标开度。实测位置偏离目标时显示「窗帘实测未到位」。参考位置与推断冲突单独显示，设备平台读回保留在原执行记录中。
+
 现场核对独立位置读回后，可在 `web_demo.py` 启动命令末尾追加 `--csi-auto-rollback`。后台每 0.5 秒检查一次最新窗口。已批准候选版本连续三次出现有独立读数佐证的高置信冲突时，回到上一批准版本并写入审计记录。同一窗口只计一次。该功能仅切换推断模型版本。
 
 ## 随机分批和主动查证复评
@@ -109,10 +111,18 @@ python -X utf8 -B sensing_experiment.py compare-queries --trials C:\captures\que
 python -X utf8 -B sensing_experiment.py schedule --area 书房 --seed 42 --prefix study-v1 |
     Set-Content -Encoding UTF8 C:/captures/schedule.json
 
-python -X utf8 -B capture_csi.py --schedule C:/captures/schedule.json --capture-root C:/captures --trial-id study-v1-round-01-01 --port COM7 --board ESP32-C6 --firmware "TX和RX的实际版本" --channel 6 --distance-cm 120 --placement-notes "TX靠门，RX靠窗"
+$progress = python -X utf8 -B sensing_experiment.py capture-progress --schedule C:/captures/schedule.json --captures C:/captures --window-seconds 2 | ConvertFrom-Json
+$progress.counts
+$progress.next_trial
+
+python -X utf8 -B capture_csi.py --schedule C:/captures/schedule.json --capture-root C:/captures --trial-id $progress.next_trial.trial_id --port COM7 --board ESP32-C6 --firmware "TX和RX的实际版本" --channel 6 --distance-cm 120 --placement-notes "TX靠门，RX靠窗"
 ```
 
-按计划顺序替换试次 ID，操作员根据提示布置遮挡、复位初态并执行动作。采集器根据计划填入动作和可见性，将三份文件写入对应批次，并把计划哈希和计划条件写入清单。中途停止由操作员操作，终态按独立位置实测填写，偏离计划的实际情况另记现场日志。预采文件保存在其他目录。后续补采使用不同的 `--prefix`，使多轮试次的 ID 可以合并比较。已有无前缀的计划仍可读取。
+创建 `C:/captures` 后执行计划命令。每次采集后重新运行 `capture-progress`，查看计划中的下一试次和各批次完成数。终态和模型分数在正式报告中查看。操作员根据提示布置遮挡、复位初态并执行动作。采集器根据计划填入动作和可见性，将三份文件写入对应批次，并把计划哈希和计划条件写入清单。中途停止由操作员操作，偏离计划的实际情况另记现场日志。预采文件保存在其他目录。独立漂移轮次使用不同的 `--prefix`，使多轮试次的 ID 可以合并比较。已有无前缀的计划仍可读取。
+
+若下一试次状态是 `needs_retry`，先查看 `rejected_attempts` 并确认上一采集进程已退出。排除故障后对同一试次附加 `--retry --window-seconds 2`。原文件保留，新采集写入 `.attempt-002` 等递增编号。进度与正式报告都按编号读取第一份满足同一计划、来源和动作窗口要求的采集，正式报告记录被拒的早期尝试。已完成试次再传 `--retry` 会被拒绝。
+
+设备已通过 HA 接入独立行程编码器时，采集命令可附加 `--ha-url $env:SENSEHOME_HA_URL --position-sensor sensor.study_curtain_encoder --window-seconds 2`。在当前终端设置 `SENSEHOME_HA_TOKEN`，并保证编码器持续上报百分比。操作员发出动作时按回车，采集器在动作窗口结束后的两秒内查读一条时间对齐的编码器报告，记录实际百分比、传感器实体和上报时间。没有有效上报时保留为标签不完整。报告核对读数是否与标签及窗口一致，并统计各标签来源。
 
 ```powershell
 python -X utf8 -B sensing_experiment.py capture-report --schedule C:/captures/schedule.json --captures C:/captures --window-seconds 2 --max-model-ms 10 |

@@ -11,14 +11,15 @@ from catalog_planner import (catalog_rules, command_variants, extension_dependen
 from inventory import DEVICE_NAMES, room_names
 
 NUMBER = r'[0-9零一二两三四五六七八九十百]+'
-TURN_ON = r'打开|开启|拉开|开了|开'
-TURN_OFF = r'关闭|关掉|关了|关上|拉上|合上|关'
+TURN_ON = r'打开|开启|拉开|接通|通电|开了|开'
+TURN_OFF = r'关闭|关掉|关了|关上|拉上|合上|断电|关'
 TIME = r'(今天|明天|今晚|明晚)(早上|上午|下午|晚上)?(' + NUMBER + r')点(' + NUMBER + r'|半)?(?:分)?'
 _DURATION = rf'(?:{NUMBER}(?:秒钟?|分钟?|小时)|半小时|一刻钟)'
 _DELAY_PREFIX = re.compile(rf'(?:(?:请你|麻烦|请)?在)?(?:(?P<before>{_DURATION})(?:以后|之后|后)|过(?P<after>{_DURATION}))[,，]?(.+)')
 _DELAY_SUFFIX = re.compile(rf'(.+?)[,，]({_DURATION})(?:以后|之后|后)(?:再)?执行')
 _CONDITION = re.compile(
-    r'(?:(?:如果|若)(.+?)|(.+?)如果)(?:现在|目前)?(?:正|还|已经|是)?(?:亮着|开着|亮了|亮的)[，,]?(?:就)?(.+)'
+    r'(?:(?:如果|若)(.+?)|(.+?)如果)(?:现在|目前)?(?:正|还|已经|是)?'
+    r'(亮着|开着|亮了|亮的|关着|关了|熄灭)[，,]?(?:就)?(.+)'
 )
 _EXISTING_LIGHT = re.compile(r'(?:如果|若)(.+?)(?:还|仍)?有灯(?:亮着|开着)[，,]?(?:就)?(.+)')
 _EVENT_RULE = re.compile(r'(?:当|每当)(.+?)(打开|开启|关闭|关上)(?:时|后)[，,]?(?:就)?(.+)')
@@ -78,9 +79,106 @@ def _action_text(text):
             back = re.fullmatch(r'(?P<target>.+?)(?P<verb>' + verb + r')', value)
             action = front or back
             if action:
-                capability = 'cover' if action['verb'] in ('拉开', '拉上', '合上') else None
+                capability = {'拉开': 'cover', '拉上': 'cover', '合上': 'cover',
+                              '接通': 'switch', '通电': 'switch', '断电': 'switch'}.get(action['verb'])
                 return _step(_selection(name=action['target'], capability=capability), operation)
     raise IntentError('请明确要定时操作的单个设备及动作。')
+
+
+def _shared_power_steps(text):
+    for value in sorted(command_variants(text), key=len):
+        match = re.fullmatch(rf'(?P<verb>{TURN_ON}|{TURN_OFF})(?P<targets>.+)', value)
+        if match is None:
+            match = re.fullmatch(rf'(?P<targets>.+?)(?P<verb>{TURN_ON}|{TURN_OFF})', value)
+        if match:
+            targets = re.split(r'[、]|和|与|及', match['targets'].removesuffix('都').removesuffix('一起'))
+            if 2 <= len(targets) <= 64 and all(targets):
+                verb = match['verb']
+                return [_action_text(verb + target) for target in targets]
+    return None
+
+
+def _intent_from_stated_relative_value(text):
+    match = re.fullmatch(
+        r'(.+?)(?:现在|目前|当前)?([0-9]{1,3})(%|度)(?:太亮了|太暗了|太低了|太高了)?[，,]?(?:帮我|给我)?(.+)',
+        text,
+    )
+    if match is None:
+        return None
+    target, raw_base, unit, effect = match.groups()
+    base = int(raw_base)
+    effect = re.sub(r'^(?:再|继续)', '', effect)
+    if unit == '%':
+        change = re.fullmatch(rf'(?:亮度)?(提高|上升|增加|调高|调亮|降低|下降|减少|调低|调暗)({NUMBER})个百分点', effect)
+        if change:
+            amount = number(change[2])
+            if not 1 <= amount <= 100:
+                raise IntentError('请明确亮度变化的百分点。')
+            delta = amount if change[1] in ('提高', '上升', '增加', '调高', '调亮') else -amount
+        elif re.fullmatch(r'(?:调亮|变亮|更亮|亮)(?:一点|一些|点|些)?', effect):
+            delta = 10
+        elif re.fullmatch(r'(?:调暗|变暗|更暗|调低|降低|低|暗)(?:一点|一些|点|些)?', effect):
+            delta = -10
+        else:
+            return None
+        if not 0 <= base <= 100:
+            raise IntentError('请给出 0% 到 100% 的亮度。')
+        return dict(kind='control', steps=[_step(_selection(name=target, capability='light'), 'adjust',
+                                                dict(unit='percent', magnitude=delta))])
+    change = re.fullmatch(r'(调高|升高|提高|往上调|调低|降低|往下调)([0-9零一二两三四五六七八九十百]+)度', effect)
+    if change is None:
+        return None
+    amount = number(change[2])
+    if not 1 <= amount <= 100:
+        raise IntentError('请明确温度变化的度数。')
+    delta = amount if change[1] in ('调高', '升高', '提高', '往上调') else -amount
+    return dict(kind='control', steps=[_step(_selection(name=target, capability='climate'), 'adjust',
+                                            dict(unit='celsius', magnitude=delta))])
+
+
+def _negated_selector(text):
+    suffix = re.search(r'(?:不要动|别动|不要碰|别碰|不要断电|别断电|不要关|别关|不要开|别开|留着)$', text)
+    if suffix:
+        target = text[:suffix.start()]
+    else:
+        prefix = re.match(r'(?:先)?(?:不要动|别动|不要碰|别碰|不要关|别关|不要开|别开)(.+)', text)
+        if prefix is None:
+            return None
+        target = prefix[1]
+    target = target.removesuffix('都').removesuffix('全部')
+    if not target or target.startswith(('其他', '其余', '别的', '剩下')):
+        return None
+    if re.search(r'(?:灯|灯光|照明|窗帘|帘子|插座|开关|空调|风扇|设备|门磁|传感器|电视)$', target):
+        return {'name': target}
+    return {'area': target}
+
+
+def _explicit_exclusion_intent(text):
+    clauses = re.split(r'[，,]', text)
+    if len(clauses) != 2:
+        return None
+    left, right = clauses
+    for positive, negative in ((left, right), (right, left)):
+        excluded = _negated_selector(negative)
+        keep_others = re.fullmatch(r'(?:其他|其余|别的|剩下)(?:灯|设备)(?:都)?(?:不要动|别动|不要碰|别碰)', negative)
+        if excluded is None and not keep_others:
+            continue
+        positive = re.sub(r'^只(?:把|将)?', '', positive)
+        whole_home = re.fullmatch(r'(?:把)?(?:所有|全部|全屋(?:的)?)灯(?:都|全部)?(?:关掉|关闭|关)', positive)
+        reverse_home = re.fullmatch(r'(?:关掉|关闭|关)(?:所有|全部|全屋(?:的)?)灯', positive)
+        if whole_home or reverse_home:
+            if keep_others:
+                raise IntentError('请明确哪些灯需要保留。')
+            step = _step(_selection(capability='light', quantity='all'), 'off')
+        else:
+            if re.search(r'(?:和|及|与|、|已经|还|正|亮着|开着|都)', positive):
+                continue
+            try:
+                step = _action_text(positive)
+            except IntentError:
+                continue
+        return dict(kind='control', steps=[step], exclude=[excluded] if excluded else [])
+    return None
 
 
 def _duration_seconds(value):
@@ -100,26 +198,32 @@ def _immediate_condition(value):
     if match.re == _EXISTING_LIGHT:
         observed, action_text = match.groups()
         observed += '灯'
+        state = 'on'
     else:
-        leading, trailing, action_text = match.groups()
+        leading, trailing, predicate, action_text = match.groups()
         observed = leading or trailing
+        state = 'off' if predicate in ('关着', '关了', '熄灭') else 'on'
     action = _action_text(action_text)
     target = action['select']['name']
-    if action['operation'] != 'off' or target not in ('它', observed, observed.replace('的灯', '灯')):
-        raise IntentError('请明确需要核对并关闭的同一盏灯。')
-    return dict(kind='control', steps=[_step(_selection(name=observed, capability='light'), 'off')],
-                condition={'state': 'on'})
+    operation = 'on' if state == 'off' else 'off'
+    if action['operation'] != operation or target not in ('它', observed, observed.replace('的灯', '灯')):
+        raise IntentError('请明确需要核对并操作的同一盏灯。')
+    return dict(kind='control', steps=[_step(_selection(name=observed, capability='light'), operation)],
+                condition={'state': state})
 
 
 def parse_local_intent(text):
     value = normalize(text)
+    stated_relative = _intent_from_stated_relative_value(value)
+    if stated_relative is not None:
+        return stated_relative
     match = _DELAY_PREFIX.fullmatch(value)
     if match:
-        return dict(kind='automation', steps=[_action_text(match[3])], trigger=dict(
+        return dict(kind='automation', steps=_shared_power_steps(match[3]) or [_action_text(match[3])], trigger=dict(
             type='delay', seconds=_duration_seconds(match['before'] or match['after'])))
     match = _DELAY_SUFFIX.fullmatch(value)
     if match:
-        return dict(kind='automation', steps=[_action_text(match[1])], trigger=dict(
+        return dict(kind='automation', steps=_shared_power_steps(match[1]) or [_action_text(match[1])], trigger=dict(
             type='delay', seconds=_duration_seconds(match[2])))
     match = re.fullmatch(TIME + r'(.+)', value)
     if match:
@@ -136,6 +240,10 @@ def parse_local_intent(text):
     if match:
         return dict(kind='automation', steps=[_action_text(match[3])],
                     trigger=dict(type='state_event', name=match[1], opening=match[2] in ('打开', '开启')))
+    match = re.fullmatch(r'(?:现在|目前)?(?:家里|家中|全屋)(?:现在|还有)?(?:哪些|哪几盏)灯(?:还|仍)?(?:亮着|开着)', value)
+    if match:
+        return dict(kind='query', steps=[_step(_selection(capability='light', quantity='all'), 'read')],
+                    condition={'state': 'on'})
     match = re.fullmatch(
         r'(.+?)(?:里|内|中|上)?(?:(?:现在)?(?:还有|有没有|有)(?:什么|哪盏|哪些)?灯'
         r'(?:还)?(?:亮着|开着)(?:吗|没)?|(?:的)?灯(?:现在)?(?:是不是)?(?:还)?(?:亮着|开着)(?:吗|几盏|没)?)',
@@ -144,16 +252,31 @@ def parse_local_intent(text):
     if match:
         return dict(kind='query', steps=[_step(_selection(area=match[1], capability='light', quantity='all'), 'read')],
                     condition={'state': 'on'})
-    match = re.fullmatch(r'(?:请问)?(.+?)(?:里|内|中)?(?:的?(?:室温|温度))?(?:现在|目前)?(?:有)?(?:多少|几)(?:摄氏)?度', value)
+    match = re.fullmatch(
+        r'(?:请问)?(?:现在|目前)?((?:(?!空调|设定|设置|设在).)+?)(?:里|内|中)?'
+        r'(?:的?(?:室温|温度))?(?:现在|目前)?(?:有|是)?(?:多少|几)(?:摄氏)?度', value,
+    ) or re.fullmatch(
+        r'(?:请问)?(?:现在|目前)?(.+?)(?:里|内|中)?的?(?:室温|温度)(?:现在|目前)?(?:有|是)?多少', value,
+    )
     if match:
         return dict(kind='query', steps=[_step(_selection(area=match[1], capability='sensor.temperature'), 'read')])
-    match = re.fullmatch(r'(?:请问)?(.+?)(?:的)?门磁(?:现在)?(?:是)?(?:不是)?(?:开着|关着|打开|关闭)的?吗', value)
+    match = re.fullmatch(r'(?:请问|看看)?(.+?门磁)(?:现在)?(?:是不是|是否|是)?(?:开着|关着|打开|关闭)的?吗?', value)
     if match:
-        return dict(kind='query', steps=[_step(_selection(area=match[1], capability='binary_sensor.door'), 'read')])
+        area, separator, _ = match[1].partition('的门磁')
+        return dict(kind='query', steps=[_step(
+            _selection(area=area if separator else None, name=None if separator else match[1],
+                       capability='binary_sensor.door'), 'read')])
     match = re.fullmatch(r'(.+?)(?:太暗(?:啦|了)?|有点暗)[，,](?:给我|帮我)?(?:再)?亮一点', value)
     if match:
         return dict(kind='control', steps=[_step(_selection(area=match[1], capability='light.brightness'),
                                                  'adjust', dict(unit='percent', magnitude=10))])
+    match = re.fullmatch(r'(.+?)的?灯(?:光)?(?:再)?(亮|暗)一点[,，](.+?)(?:别动|保持原样)', value)
+    if match:
+        amount = 10 if match[2] == '亮' else -10
+        return dict(kind='control', exclude=[{'area': match[3]}], steps=[
+            _step(_selection(area=match[1], capability='light.brightness'),
+                  'adjust', dict(unit='percent', magnitude=amount)),
+        ])
     match = re.fullmatch(r'(?:先)?(?:别碰|不要动|别动)(.+?)[，,](?:把|将)(.+?)(?:已经|还|正)?亮着的灯(?:都)?关掉', value)
     if match:
         areas = re.split(r'和|与|、', match[2])
@@ -167,6 +290,13 @@ def parse_local_intent(text):
     if match:
         return dict(kind='control', steps=[_step(_selection(capability='light', quantity='all'), 'off')],
                     exclude=[{'area': match[1]}] if match[1] else [])
+    exclusion_intent = _explicit_exclusion_intent(value)
+    if exclusion_intent is not None:
+        return exclusion_intent
+    if value.count('、') >= 7:
+        steps = _shared_power_steps(value)
+        if steps and len(steps) > 8:
+            return dict(kind='control', steps=steps)
     return None
 
 
@@ -269,7 +399,8 @@ def resolve_intent(intent, inventory, controller, *, references=None, scoped=Fal
     if kind == 'clarify':
         raise IntentError('请补充具体房间、设备、动作或数值。')
     steps = intent.get('steps')
-    if kind not in ('control', 'query', 'automation') or not isinstance(steps, list) or not 1 <= len(steps) <= 8:
+    if (kind not in ('control', 'query', 'automation') or not isinstance(steps, list)
+            or not 1 <= len(steps) <= (64 if allow_batches else 8)):
         raise IntentError('意图或动作数量不受支持。')
     exclusions = intent.get('exclude', [])
     condition = intent.get('condition')
@@ -307,6 +438,8 @@ def resolve_intent(intent, inventory, controller, *, references=None, scoped=Fal
                 if condition is None or state.get('state') in (condition['state'], 'unknown', 'unavailable'):
                     observations.append(dict(entity_id=eid))
                 continue
+            if not device.get('supported_services'):
+                raise IntentError(f'{device["name"]}只支持状态查询，不能执行控制。')
             state = controller.snapshot([eid])[eid]
             watched[eid] = state
             if state.get('state') in ('unknown', 'unavailable') or state.get('read_error_type'):

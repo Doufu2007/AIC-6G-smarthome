@@ -26,11 +26,18 @@ operation 可为 on、off、set、adjust 或 read。查询的 operation 只能�
 灯亮度和窗帘位置用 percent，风扇速度和加湿器湿度设定用 percent，空调温度用 celsius。
 相对亮度用 adjust 和有符号的百分比点数。「亮一点」可设为 +10，「暗一点」可设为 -10。
 开和关都不带 value，窗帘开合也使用 on/off。适当识别方言、礼貌用语和目标效果。
+select、operation、value 是每一步的全部可用字段，operation 必须使用英文枚举。
 把句子里的条件、否定、例外和时间按原意理解。遇到复杂条件、排除或定时，或意图不明确，输出澄清。
 只输出上述字段。不要输出用户未指定的条件、排除项或触发器。
 不编造当前状态，不承诺已执行，不提供展示给用户的说明。以下是格式例子：
 {"schema_version":1,"kind":"control","steps":[{"select":{"area":"书房","capability":"light"},"operation":"on"}]}
 {"schema_version":1,"kind":"query","steps":[{"select":{"name":"客厅温度"},"operation":"read"}]}
+「让书房窗帘透点光」对应
+{"schema_version":1,"kind":"control","steps":[{"select":{"area":"书房","capability":"cover"},"operation":"on"}]}
+「让阅读灯亮一些」对应
+{"schema_version":1,"kind":"control","steps":[{"select":{"name":"阅读灯"},"operation":"adjust","value":{"unit":"percent","magnitude":10}}]}
+「让我读会书，点亮那盏阅读灯」对应
+{"schema_version":1,"kind":"control","steps":[{"select":{"name":"阅读灯"},"operation":"on"}]}
 {"schema_version":1,"kind":"clarify"}
 """
 

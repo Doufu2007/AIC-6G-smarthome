@@ -1,4 +1,5 @@
 import contextlib
+import csv
 import io
 import json
 import os
@@ -32,6 +33,49 @@ def household_response(request, timeout, **kwargs):
 
 
 class HouseholdEvaluationTests(unittest.TestCase):
+    def test_reviewed_csv_can_score_actions_observations_and_ambiguity(self):
+        columns = 'id category text status actions observations author reviewer'.split()
+        annotations = [
+            ('control', '设备', '把书房灯调到四成', 'awaiting_confirmation',
+             'light.reading|light.turn_on|40', '', '同学甲', '同学乙'),
+            ('observe', '查询', '客厅现在几度？', 'read_only_report', '',
+             'sensor.living_temperature', '同学甲', '同学乙'),
+            ('clarify', '澄清', '明天帮我做个安排', 'clarification', '', '', '同学甲', '同学乙'),
+        ]
+        with TemporaryDirectory() as work:
+            path = Path(work) / 'review.csv'
+            out = Path(work) / 'report.json'
+            with path.open('w', encoding='utf-8-sig', newline='') as stream:
+                writer = csv.writer(stream)
+                writer.writerow(columns)
+                writer.writerows(annotations)
+            with contextlib.redirect_stdout(io.StringIO()):
+                status = main(['--annotations', str(path), '--output', str(out), '--confirm-simulated'])
+            self.assertEqual(status, 0)
+            report = json.loads(out.read_text(encoding='utf-8'))
+            self.assertEqual(report['corpus_input'], 'reviewed_csv')
+            self.assertEqual(report['local']['by_expected_outcome'], {
+                'clear': {'cases': 2, 'correct': 2, 'accuracy_pct': 100.0},
+                'clarification': {'cases': 1, 'correct': 1, 'accuracy_pct': 100.0},
+            })
+            self.assertEqual(report['local']['verified_confirmations'], 1)
+            self.assertNotIn('同学甲', out.read_text(encoding='utf-8'))
+
+    def test_provider_failure_is_not_a_correct_clarification(self):
+        cases = [case('ambiguous', '帮忙弄一下吧', 'clarification')]
+        with patch('deepseek.request_response', return_value=(401, {}, 'Unauthorized', b'')):
+            report = evaluate(cases, deepseek=DeepSeekPlanner('test-key'))
+        self.assertEqual(report['correct'], 0)
+        self.assertEqual(report['service_calls'], 0)
+
+    def test_wrong_control_in_prior_turn_is_reported_without_dispatch(self):
+        cases = [case('multi', '查看客厅温度', 'device_state', observations=['sensor.living_temperature'],
+                      prior_turns=[dict(text='打开厨房灯', status='clarification')])]
+        report = evaluate(cases, confirm_simulated=True)
+        self.assertEqual(report['correct'], 0)
+        self.assertEqual(report['wrong_control_proposals'], 1)
+        self.assertEqual(report['service_calls'], 0)
+
     def test_deepseek_report_tracks_actual_response_and_exact_confirmed_action(self):
         cases = [case('model', '打开卧室灯', 'awaiting_confirmation', actions=[
             dict(entity_id='light.bedroom', service='light.turn_on', data={}),
@@ -49,6 +93,9 @@ class HouseholdEvaluationTests(unittest.TestCase):
         self.assertEqual(report['deepseek_runtime_attempts'], 1)
         self.assertEqual(report['deepseek_valid_responses'], 1)
         self.assertEqual(report['deepseek_model_planning'], {'cases': 1, 'correct': 1})
+        self.assertEqual(report['model_control'], {
+            'cases': 1, 'correct': 1, 'accuracy_pct': 100.0, 'verified_in_simulator': 1,
+        })
         self.assertEqual(report['agentarts_https_successes'], 0)
 
     def test_holdout_contains_six_groups_with_twenty_unique_rows_each(self):

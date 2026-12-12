@@ -67,6 +67,8 @@ python -X utf8 -B cli.py --home native_v11 --ha-url http://127.0.0.1:8123 --ha-n
 
 ## 华为云 IoTDA MQTT 台架
 
+本仓库提供使用 Raspberry Pi GPIO、独立光电反馈和 DS18B20 的设备端程序。硬件接线、产品模型和云端验收见 [IoTDA 设备端操作步骤](IOTDA_BENCH.md)。
+
 使用独立的 `--home` 目录。复制 `examples/iotda.example.json` 并配置实际区域、项目、设备 ID、服务、属性与命令。灯具产品模型使用布尔开关属性，命令接收布尔值。设备完成变更后通过 MQTT 上报实际属性。传感器只读取最近上报的标量值。设备认证由各设备与 IoTDA 完成，边缘调用凭据通过 `HUAWEICLOUD_SDK_AK` 与 `HUAWEICLOUD_SDK_SK` 私下配置。
 
 ```powershell

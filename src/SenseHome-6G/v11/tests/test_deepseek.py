@@ -163,6 +163,15 @@ class DeepSeekTests(unittest.TestCase):
                 self.assertNotIn('test-key', json.dumps(card))
         self.assertEqual(self.propose('打开卧室灯', local_only=True)['status'], 'awaiting_confirmation')
 
+    def test_model_clarification_can_use_a_verified_local_plan(self):
+        response = content_response('{"schema_version":1,"kind":"clarify"}')
+        with patch('deepseek.request_response', return_value=response):
+            card = self.propose('打开卧室灯')
+        self.assertTrue(card['deepseek_attempted'])
+        self.assertEqual(card['planning_origin'], 'local_after_model_clarification')
+        self.assertEqual(card['actions'], [dict(entity_id='light.bedroom', service='light.turn_on', data={})])
+        self.assertEqual(self.app.controller.client.calls, 0)
+
     def test_invalid_environment_and_transport_errors_are_sanitized(self):
         with patch.dict(os.environ, {}, clear=True):
             with self.assertRaisesRegex(ValueError, 'DEEPSEEK_API_KEY'):

@@ -1,0 +1,67 @@
+{
+  "total": 120,
+  "by_category": {
+    "单设备控制": 12,
+    "口语别称": 12,
+    "数值设定": 12,
+    "相对变化": 12,
+    "多设备组合": 12,
+    "排除与否定": 12,
+    "只读查询": 12,
+    "指代澄清": 12,
+    "定时与条件": 12,
+    "不存在或信息不足": 12
+  },
+  "by_status": {
+    "awaiting_confirmation": 84,
+    "device_state": 8,
+    "batch_review": 1,
+    "clarification": 21,
+    "read_only_report": 6
+  },
+  "by_author": {
+    "同学A": 60,
+    "同学B": 60
+  },
+  "disagreements": 10,
+  "final_changed_from_author": [
+    "A30",
+    "A34",
+    "A40",
+    "B10"
+  ],
+  "action_entities": {
+    "climate.living": 6,
+    "cover.study": 10,
+    "light.bathroom": 10,
+    "light.bedroom": 13,
+    "light.entry": 11,
+    "light.kitchen": 19,
+    "light.living": 13,
+    "light.patio": 12,
+    "light.reading": 24,
+    "switch.patio": 4
+  },
+  "observation_entities": {
+    "binary_sensor.front_door": 4,
+    "camera.front_door": 1,
+    "climate.living": 1,
+    "cover.study": 2,
+    "light.kitchen": 1,
+    "light.living": 1,
+    "light.reading": 2,
+    "sensor.living_temperature": 3,
+    "switch.patio": 1
+  },
+  "sha256": {
+    "final/household_annotations_blind_120.csv": "d7e69383706a7709061adf5b27113b6875caade07559121587b7a8d5acc27f51",
+    "reviews/review_A_on_B.csv": "ad8851f336742e4b3f7b6fe10308360152be910421a5b738fa3f7fb9e6fb655f",
+    "reviews/review_B_on_A.csv": "17d78447f6935bdc2285bd586a3991ed017e9ffaa91ca984b26a51701bf1e4e2",
+    "reconciliation/disagreements.md": "6f188cdfcaf887b65497e270b260666a0080d5375b91526c8238a40d2d79033a",
+    "reconciliation/disagreements.csv": "4a9089cfb6e46cf6af9fafd0282bd69705e49bf9d3e520c0fd711a3f5c72c813",
+    "authors/author_A.csv": "8b26c00d93eb2d74ac86e184f45f600588ff95766e053e0104f76e75f021c043",
+    "authors/author_B.csv": "c017e22e66573b2abee150239317e21ec00ca7141c27315f3a80a1d3389c5c05",
+    "blind/blind_A_on_B.csv": "20e4de31fa15342377d8da7bda0437128a92dfa1ff86189003c56d40e1dbe99c",
+    "blind/blind_B_on_A.csv": "0899a4f7dc3fc5dc4ea49a6bca6ad59ba546ccc936a8da1b961ab67a697321cc"
+  }
+}

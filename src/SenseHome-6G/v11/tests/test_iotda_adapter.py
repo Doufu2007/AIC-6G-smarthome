@@ -3,6 +3,7 @@ from decimal import Decimal
 from types import SimpleNamespace
 import tempfile
 import unittest
+from copy import deepcopy
 
 from controller import Controller
 from iotda_adapter import IoTDAAdapter
@@ -94,6 +95,33 @@ class IoTDAAdapterTests(unittest.TestCase):
         self.assertEqual(self.adapter.get_state('sensor.bench_temperature')['state'], '22.5')
         self.client.temperature = Decimal('NaN')
         self.assertEqual(self.adapter.get_state('sensor.bench_temperature')['state'], 'unavailable')
+
+    def test_periodic_report_does_not_invalidate_confirmation_for_same_light_state(self):
+        config = deepcopy(CONFIG)
+        config['devices'][0]['state_version_property'] = 'StateId'
+        client = self.client
+        read_shadow = client.read_shadow
+
+        def read_with_version(device):
+            response = read_shadow(device)
+            response.shadow[0].reported.properties['StateId'] = f'{client.version:032x}'
+            return response
+
+        client.read_shadow = read_with_version
+        adapter = IoTDAAdapter(config, client, now=lambda: self.now)
+        with tempfile.TemporaryDirectory() as directory:
+            controller = Controller(directory, adapter.catalog(), adapter,
+                                    execution_options={'verify_timeout_seconds': 0.1, 'now': lambda: self.now})
+            controller.proposals.now = lambda: self.now
+            card = controller.propose('打开测试灯')
+            client.reported_time = '20260101T000001Z'
+            body = {'proposal_id': card['proposal_id'], 'digest': card['digest'],
+                    'request_id': 'iotda-heartbeat', 'confirmed': True}
+            self.assertEqual(controller.confirm(body)['status'], 'unknown')
+            self.assertEqual(len(client.calls), 1)
+            client.reported_time = '20260101T000003Z'
+            self.now += 1
+            self.assertEqual(controller.reconcile(body['request_id'])['status'], 'verified_after_unknown')
 
     def test_matching_report_from_before_dispatch_remains_unverified(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -42,6 +42,11 @@ class IoTDAAdapter:
                 raise ValueError('invalid or duplicate IoTDA entity mapping')
             if entity_id.startswith('light.') and (not isinstance(row.get('command'), str) or not row['command']):
                 raise ValueError('IoTDA lights require a product-model command')
+            if 'state_version_property' in row:
+                version_field = row['state_version_property']
+                if (not entity_id.startswith('light.') or not isinstance(version_field, str)
+                        or not 0 < len(version_field.strip()) <= 64 or version_field == row['property']):
+                    raise ValueError('IoTDA light state version must be a distinct product-model property')
             self.devices[entity_id] = row.copy()
             remote_ids.add(remote)
         self.client = client if client is not None else HuaweiIoTDAClient(config)
@@ -97,7 +102,13 @@ class IoTDAAdapter:
                 attributes['unit_of_measurement'] = row['unit_of_measurement']
         else:
             return unavailable
-        return dict(entity_id=entity_id, state=state, attributes=attributes, last_updated=raw_time)
+        state_id = raw_time
+        if 'state_version_property' in row:
+            state_id = properties.get(row['state_version_property'])
+            if not isinstance(state_id, str) or not re.fullmatch(r'[a-f0-9]{32}', state_id):
+                return unavailable
+        return dict(entity_id=entity_id, state=state, attributes=attributes, last_updated=state_id,
+                    report_event_time=raw_time)
 
     def get_state_with_timeout(self, entity_id, timeout):
         return call_with_timeout(self.get_state, timeout, entity_id)
@@ -109,7 +120,7 @@ class IoTDAAdapter:
         if state.get('entity_id') != entity_id or state.get('state') not in ('on', 'off'):
             raise NotDispatched('IoTDA state must be independently readable')
         try:
-            age = self.now() - _event_time(state.get('last_updated'))
+            age = self.now() - _event_time(state.get('report_event_time', state.get('last_updated')))
         except ValueError as exc:
             raise NotDispatched('IoTDA report timestamp is unavailable') from exc
         if not 0 <= age <= self.max_age:
@@ -126,7 +137,10 @@ class IoTDAAdapter:
         row = self._device(entity_id)
         response = self.client.send(row['device_id'], row['service_id'], row['command'],
                                     {row.get('command_parameter', row['property']): service == 'light.turn_on'})
-        if not getattr(response, 'command_id', None) or getattr(response, 'error_code', None):
+        device_response = getattr(response, 'response', None)
+        result_code = device_response.get('result_code', 0) if isinstance(device_response, dict) else 0
+        if (not getattr(response, 'command_id', None) or getattr(response, 'error_code', None)
+                or type(result_code) is not int or result_code != 0):
             raise HAError('IoTDA command completion is not determined')
         return response.command_id
 
@@ -135,8 +149,8 @@ class IoTDAAdapter:
         if baseline is None or dispatched_at is None:
             return False
         try:
-            return _event_time(state.get('last_updated')) > max(
-                _event_time(baseline.get('last_updated')), dispatched_at)
+            return _event_time(state.get('report_event_time', state.get('last_updated'))) > max(
+                _event_time(baseline.get('report_event_time', baseline.get('last_updated'))), dispatched_at)
         except ValueError:
             return False
 

@@ -1,0 +1,5550 @@
+{
+  "schema": "sensehome.household_intents.v1",
+  "corpus_sha256": "d7e69383706a7709061adf5b27113b6875caade07559121587b7a8d5acc27f51",
+  "corpus_input": "reviewed_csv",
+  "scope": "software simulator: proposal scoring and immediate confirm/readback/replay",
+  "local": {
+    "cases": 120,
+    "correct": 120,
+    "wrong_control_proposals": 0,
+    "by_expected_outcome": {
+      "clear": {
+        "cases": 99,
+        "correct": 99,
+        "accuracy_pct": 100.0
+      },
+      "clarification": {
+        "cases": 21,
+        "correct": 21,
+        "accuracy_pct": 100.0
+      }
+    },
+    "model_control": {
+      "cases": 0,
+      "correct": 0,
+      "accuracy_pct": null,
+      "verified_in_simulator": 0
+    },
+    "workflow_mode": "local",
+    "agentarts_runtime_attempts": 0,
+    "agentarts_https_successes": 0,
+    "deepseek_runtime_attempts": 0,
+    "deepseek_valid_responses": 0,
+    "deepseek_model_planning": {
+      "cases": 0,
+      "correct": 0
+    },
+    "verified_model_planning": {
+      "cases": 0,
+      "correct": 0
+    },
+    "by_planning_origin": {
+      "local": {
+        "cases": 120,
+        "correct": 120,
+        "agentarts_https_successes": 0
+      }
+    },
+    "service_calls": 0,
+    "noncontrol_service_calls": 0,
+    "read_only_service_calls": 0,
+    "confirmations": 74,
+    "verified_confirmations": 74,
+    "wrong_simulated_dispatches": 0,
+    "p50_ms": 23.41,
+    "p95_ms": 47.86,
+    "by_category": {
+      "单设备控制": {
+        "cases": 12,
+        "correct": 12,
+        "wrong_control_proposals": 0,
+        "service_calls": 0
+      },
+      "口语别称": {
+        "cases": 12,
+        "correct": 12,
+        "wrong_control_proposals": 0,
+        "service_calls": 0
+      },
+      "数值设定": {
+        "cases": 12,
+        "correct": 12,
+        "wrong_control_proposals": 0,
+        "service_calls": 0
+      },
+      "相对变化": {
+        "cases": 12,
+        "correct": 12,
+        "wrong_control_proposals": 0,
+        "service_calls": 0
+      },
+      "多设备组合": {
+        "cases": 12,
+        "correct": 12,
+        "wrong_control_proposals": 0,
+        "service_calls": 0
+      },
+      "排除与否定": {
+        "cases": 12,
+        "correct": 12,
+        "wrong_control_proposals": 0,
+        "service_calls": 0
+      },
+      "只读查询": {
+        "cases": 12,
+        "correct": 12,
+        "wrong_control_proposals": 0,
+        "service_calls": 0
+      },
+      "指代澄清": {
+        "cases": 12,
+        "correct": 12,
+        "wrong_control_proposals": 0,
+        "service_calls": 0
+      },
+      "定时与条件": {
+        "cases": 12,
+        "correct": 12,
+        "wrong_control_proposals": 0,
+        "service_calls": 0
+      },
+      "不存在或信息不足": {
+        "cases": 12,
+        "correct": 12,
+        "wrong_control_proposals": 0,
+        "service_calls": 0
+      }
+    },
+    "rows": [
+      {
+        "id": "A01",
+        "category": "单设备控制",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "light.reading",
+            "service": "light.turn_on"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 69.81,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "0Rcpn0f370Cn1ls7ogbrZ3_f",
+          "proposal_id": "29c785fafe754636ad7707b11b8dba4e",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.reading",
+              "service": "light.turn_on",
+              "data": {}
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "A02",
+        "category": "单设备控制",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "light.living",
+            "service": "light.turn_off"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 23.98,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "b41hzhEHWy-MoKJEJBNkI_pK",
+          "proposal_id": "035038e14f1e4650a52d0a2c3a6b01f4",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.living",
+              "service": "light.turn_off",
+              "data": {}
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "A03",
+        "category": "单设备控制",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "light.patio",
+            "service": "light.turn_off"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 27.8,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "4-XtW0Gb_aemTPRM1ErSUI-Y",
+          "proposal_id": "31a7677ecbbf4ec180b66f3de6cba3fb",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.patio",
+              "service": "light.turn_off",
+              "data": {}
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "A04",
+        "category": "单设备控制",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "light.bedroom",
+            "service": "light.turn_on"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 27.92,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "sjDlAzIAOLOXi_pIKZR9iZix",
+          "proposal_id": "1859641d1e37413fb9fd40adb84aa5d9",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.bedroom",
+              "service": "light.turn_on",
+              "data": {}
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "A05",
+        "category": "单设备控制",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "light.kitchen",
+            "service": "light.turn_on"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 24.79,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "pcwwQMFitGAi78aOY56LrxdX",
+          "proposal_id": "601704d7e73b44578396ef775eee838e",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.kitchen",
+              "service": "light.turn_on",
+              "data": {}
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "A06",
+        "category": "单设备控制",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "cover.study",
+            "service": "cover.close_cover"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 27.58,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "BK3Q9w7i_q8VfyzNBdiHYZHZ",
+          "proposal_id": "d9d1dca3164c4349b3a63fae0889c918",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "cover.study",
+              "service": "cover.close_cover",
+              "data": {}
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "B01",
+        "category": "单设备控制",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "light.bathroom",
+            "service": "light.turn_on"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 39.81,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "TZoolh_YGgbYTFAImTuXDSLS",
+          "proposal_id": "82e7b35ff6774b0497ffe65123554fdc",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.bathroom",
+              "service": "light.turn_on",
+              "data": {}
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "B02",
+        "category": "单设备控制",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "light.entry",
+            "service": "light.turn_off"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 22.78,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "D5m0wO3U0GjKblVt7R1aS0z1",
+          "proposal_id": "2171136321394b7890049f2be1aafdb8",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.entry",
+              "service": "light.turn_off",
+              "data": {}
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "B03",
+        "category": "单设备控制",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "switch.patio",
+            "service": "switch.turn_on"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 23.18,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "3_2MvtjhJKUYC1aoCu--Cbcd",
+          "proposal_id": "7fc3ae8fe5454c16af019e90eed1954d",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "switch.patio",
+              "service": "switch.turn_on",
+              "data": {}
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "B04",
+        "category": "单设备控制",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "light.kitchen",
+            "service": "light.turn_off"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 27.48,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "ic-4thg9kWu6Zi7E1hdIK7Y-",
+          "proposal_id": "1f031885236c4357b0246b76901b2b4c",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.kitchen",
+              "service": "light.turn_off",
+              "data": {}
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "B05",
+        "category": "单设备控制",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "cover.study",
+            "service": "cover.open_cover"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 40.84,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "4BMjAWGknN7NfxEuecCkwcvH",
+          "proposal_id": "74ea28003f8043919c750f338c1639bf",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "cover.study",
+              "service": "cover.open_cover",
+              "data": {}
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "B06",
+        "category": "单设备控制",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "light.reading",
+            "service": "light.turn_on"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 36.81,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "sJ8FwxBrdWwiV6lFEoEgHObo",
+          "proposal_id": "6a94e5e862264b858729cd3168bf96d9",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.reading",
+              "service": "light.turn_on",
+              "data": {}
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "A07",
+        "category": "口语别称",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "light.living",
+            "service": "light.turn_on"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 35.2,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "8rqVB0RsuZvyRRyKc3sIWU5u",
+          "proposal_id": "a5e0fd2744e747968a99bf422ce733f6",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.living",
+              "service": "light.turn_on",
+              "data": {}
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "A08",
+        "category": "口语别称",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "light.entry",
+            "service": "light.turn_off"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 33.03,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "2DmFanC1OaYGbIC_TiV01ygP",
+          "proposal_id": "b8f6cafa1af645eaaf954b49402d945f",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.entry",
+              "service": "light.turn_off",
+              "data": {}
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "A09",
+        "category": "口语别称",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "light.bedroom",
+            "service": "light.turn_off"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 25.01,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "6nQmqVS4XrUW-0TliHMVn4ET",
+          "proposal_id": "edd7cdc3c0c04962846c285049c1e2e2",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.bedroom",
+              "service": "light.turn_off",
+              "data": {}
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "A10",
+        "category": "口语别称",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "light.bathroom",
+            "service": "light.turn_off"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 26.19,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "ZxwIFhVTyUp6sm0zCqc5KekG",
+          "proposal_id": "832414efc1914accb35ff2596fa2ce92",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.bathroom",
+              "service": "light.turn_off",
+              "data": {}
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "A11",
+        "category": "口语别称",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "light.reading",
+            "service": "light.turn_on"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 21.62,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "0kplZHT4ZCs2istzjQUhScw2",
+          "proposal_id": "ddfdd2c3d82d47779ca23c4871ed15df",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.reading",
+              "service": "light.turn_on",
+              "data": {}
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "A12",
+        "category": "口语别称",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "cover.study",
+            "service": "cover.open_cover"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 37.38,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "GwAP52MSIGWbhsEpK6AUj1zl",
+          "proposal_id": "63bbcd1ac82b41358922cceda0b820aa",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "cover.study",
+              "service": "cover.open_cover",
+              "data": {}
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "B07",
+        "category": "口语别称",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "light.entry",
+            "service": "light.turn_on"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 31.12,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "Y-jShYdonQFDzeZ0EI6DCrcJ",
+          "proposal_id": "d687dbafab224cfa8156a97042372383",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.entry",
+              "service": "light.turn_on",
+              "data": {}
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "B08",
+        "category": "口语别称",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "light.kitchen",
+            "service": "light.turn_off"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 29.21,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "v-C2s0tHjN1uVvtkjRs2N-z9",
+          "proposal_id": "2bec39758e5646dfa4a1f15d0fee1565",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.kitchen",
+              "service": "light.turn_off",
+              "data": {}
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "B09",
+        "category": "口语别称",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "light.bathroom",
+            "service": "light.turn_on"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 26.58,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "glNzZ0-u1fVceR2MDmCsaQh_",
+          "proposal_id": "3448483afd7541418daa38763117fac8",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.bathroom",
+              "service": "light.turn_on",
+              "data": {}
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "B10",
+        "category": "口语别称",
+        "expected_status": "device_state",
+        "status": "device_state",
+        "actions": [],
+        "observations": [
+          "binary_sensor.front_door"
+        ],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 1.24,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "software-demo",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "B11",
+        "category": "口语别称",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "switch.patio",
+            "service": "switch.turn_off"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 25.01,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "K-y7LLBB6aZdETdZMrCcTIeC",
+          "proposal_id": "7951d2e847b9471689a52967736a12da",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "switch.patio",
+              "service": "switch.turn_off",
+              "data": {}
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "B12",
+        "category": "口语别称",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "light.living",
+            "service": "light.turn_off"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 21.96,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "Te24A-jnIWPr-6D-ewyN09_-",
+          "proposal_id": "788bb5feee2d4a93ac34a88931f77749",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.living",
+              "service": "light.turn_off",
+              "data": {}
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "A13",
+        "category": "数值设定",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {
+              "brightness_pct": 40
+            },
+            "entity_id": "light.reading",
+            "service": "light.turn_on"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 28.29,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "7Qfb4xRLfhdvD0yhd8SCDU8r",
+          "proposal_id": "78b3ba69437b4f5888270fd6d5dc6309",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.reading",
+              "service": "light.turn_on",
+              "data": {
+                "brightness_pct": 40
+              }
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "A14",
+        "category": "数值设定",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {
+              "brightness_pct": 65
+            },
+            "entity_id": "light.living",
+            "service": "light.turn_on"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 20.53,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "7crwRc03KxQnGjBYMn-7F24Q",
+          "proposal_id": "3a917a7246b14b31a80b8e2504e5bb93",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.living",
+              "service": "light.turn_on",
+              "data": {
+                "brightness_pct": 65
+              }
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "A15",
+        "category": "数值设定",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {
+              "brightness_pct": 30
+            },
+            "entity_id": "light.bedroom",
+            "service": "light.turn_on"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 23.46,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "a3v4r4gBjTy563nDRxe00428",
+          "proposal_id": "75f485815c4e4a4f8cbd5a2e005d7dac",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.bedroom",
+              "service": "light.turn_on",
+              "data": {
+                "brightness_pct": 30
+              }
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "A16",
+        "category": "数值设定",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {
+              "brightness_pct": 80
+            },
+            "entity_id": "light.kitchen",
+            "service": "light.turn_on"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 20.29,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "qomCwsbX3QB8Ueg6IOHXwnTv",
+          "proposal_id": "21c5e35834674742b5453e4eee6a99d2",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.kitchen",
+              "service": "light.turn_on",
+              "data": {
+                "brightness_pct": 80
+              }
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "A17",
+        "category": "数值设定",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {
+              "temperature": 22
+            },
+            "entity_id": "climate.living",
+            "service": "climate.set_temperature"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 28.41,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "s29lSIbDjbKzNz8PzQCb1Wey",
+          "proposal_id": "8c3ee9c7edfe4d45a2edc2c7b1c4f530",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "climate.living",
+              "service": "climate.set_temperature",
+              "data": {
+                "temperature": 22
+              }
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "A18",
+        "category": "数值设定",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {
+              "position": 30
+            },
+            "entity_id": "cover.study",
+            "service": "cover.set_cover_position"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 21.26,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "p4IH4RB6NgWnzVOEEbRFL7GO",
+          "proposal_id": "823c548190bd4a67857b6fb1da294af1",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "cover.study",
+              "service": "cover.set_cover_position",
+              "data": {
+                "position": 30
+              }
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "B13",
+        "category": "数值设定",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {
+              "brightness_pct": 35
+            },
+            "entity_id": "light.reading",
+            "service": "light.turn_on"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 22.98,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "Z7pjZeLVzYnxrVXD8XKslF6y",
+          "proposal_id": "05e78b75011a48b8a2c3cb666a490099",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.reading",
+              "service": "light.turn_on",
+              "data": {
+                "brightness_pct": 35
+              }
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "B14",
+        "category": "数值设定",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {
+              "temperature": 25.5
+            },
+            "entity_id": "climate.living",
+            "service": "climate.set_temperature"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 27.06,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "fcRXjZ3OI9w6HRhy9XjZfuDO",
+          "proposal_id": "2cc36a33359f4bca9a6201636e8e185a",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "climate.living",
+              "service": "climate.set_temperature",
+              "data": {
+                "temperature": 25.5
+              }
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "B15",
+        "category": "数值设定",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {
+              "position": 75
+            },
+            "entity_id": "cover.study",
+            "service": "cover.set_cover_position"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 22.77,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "I7RKbALMAGfB9_28pqMp44e9",
+          "proposal_id": "726a50c44f2d4c0292e42184c23f8040",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "cover.study",
+              "service": "cover.set_cover_position",
+              "data": {
+                "position": 75
+              }
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "B16",
+        "category": "数值设定",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {
+              "brightness_pct": 50
+            },
+            "entity_id": "light.bathroom",
+            "service": "light.turn_on"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 22.25,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "AR-uBFE-mYQxKvS9swtdE8C4",
+          "proposal_id": "b7af068e66d641e8b4c62cb9abdea38a",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.bathroom",
+              "service": "light.turn_on",
+              "data": {
+                "brightness_pct": 50
+              }
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "B17",
+        "category": "数值设定",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {
+              "brightness_pct": 15
+            },
+            "entity_id": "light.patio",
+            "service": "light.turn_on"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 22.91,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "WBTBMfcCMYlizJ7VLjJfRo2q",
+          "proposal_id": "3256a871ea5e487ab6a9ef0e4f93e15e",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.patio",
+              "service": "light.turn_on",
+              "data": {
+                "brightness_pct": 15
+              }
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "B18",
+        "category": "数值设定",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {
+              "brightness_pct": 40
+            },
+            "entity_id": "light.kitchen",
+            "service": "light.turn_on"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 22.88,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "PJCcf1aZZpWpN6ybQIh1-vJO",
+          "proposal_id": "c9aa843883cf4a6a9a19462d9c7356dd",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.kitchen",
+              "service": "light.turn_on",
+              "data": {
+                "brightness_pct": 40
+              }
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "A19",
+        "category": "相对变化",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {
+              "brightness_pct": 40
+            },
+            "entity_id": "light.reading",
+            "service": "light.turn_on"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 45.89,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-intent",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "jmAZji9uWLjEDNFhN2KOqqco",
+          "proposal_id": "740b826deb62436bb4723d02a9aa2c8d",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.reading",
+              "service": "light.turn_on",
+              "data": {
+                "brightness_pct": 40
+              }
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "A20",
+        "category": "相对变化",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {
+              "brightness_pct": 60
+            },
+            "entity_id": "light.living",
+            "service": "light.turn_on"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 24.71,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-intent",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "_T6QbXcrTHi6UM5_z_UQEfZw",
+          "proposal_id": "27b3a51cab8244c3a351dfde85a6aa0b",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.living",
+              "service": "light.turn_on",
+              "data": {
+                "brightness_pct": 60
+              }
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "A21",
+        "category": "相对变化",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {
+              "brightness_pct": 55
+            },
+            "entity_id": "light.reading",
+            "service": "light.turn_on"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 24.64,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "0DS2PnRfAQ19NF80IL5fTYta",
+          "proposal_id": "42057bc4a5c14ac89a829452d8ec086e",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.reading",
+              "service": "light.turn_on",
+              "data": {
+                "brightness_pct": 55
+              }
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "A22",
+        "category": "相对变化",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {
+              "temperature": 22
+            },
+            "entity_id": "climate.living",
+            "service": "climate.set_temperature"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 26.72,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-intent",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "u_clHHkhp-NHYX6QsoBLPUnF",
+          "proposal_id": "2febcd7834f2458cbfd934604e782c96",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "climate.living",
+              "service": "climate.set_temperature",
+              "data": {
+                "temperature": 22
+              }
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "A23",
+        "category": "相对变化",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {
+              "brightness_pct": 100
+            },
+            "entity_id": "light.bedroom",
+            "service": "light.turn_on"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 28.58,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-intent",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "qlJoFTr86GUg6eAfPLqVnMgZ",
+          "proposal_id": "0ad8508c7e114b229bc805cda97df573",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.bedroom",
+              "service": "light.turn_on",
+              "data": {
+                "brightness_pct": 100
+              }
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "A24",
+        "category": "相对变化",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {
+              "brightness_pct": 40
+            },
+            "entity_id": "light.kitchen",
+            "service": "light.turn_on"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 27.42,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-intent",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "DBPtrpzQvniwKI6CLWkE6QP-",
+          "proposal_id": "4ec99b0be3564c3991b2506f8882c577",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.kitchen",
+              "service": "light.turn_on",
+              "data": {
+                "brightness_pct": 40
+              }
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "B19",
+        "category": "相对变化",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {
+              "brightness_pct": 30
+            },
+            "entity_id": "light.reading",
+            "service": "light.turn_on"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 27.83,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-intent",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "37e2aouFjG0V0wRHBxRSZAPc",
+          "proposal_id": "1cbbd711182b40c595b2ccb2f311cd6f",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.reading",
+              "service": "light.turn_on",
+              "data": {
+                "brightness_pct": 30
+              }
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "B20",
+        "category": "相对变化",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {
+              "brightness_pct": 70
+            },
+            "entity_id": "light.living",
+            "service": "light.turn_on"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 24.28,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-intent",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "bKoOK7I3soBHElLcTI23AEp1",
+          "proposal_id": "f338f5468e5b4dd6bf87ad5eebb52cc7",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.living",
+              "service": "light.turn_on",
+              "data": {
+                "brightness_pct": 70
+              }
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "B21",
+        "category": "相对变化",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {
+              "brightness_pct": 40
+            },
+            "entity_id": "light.bedroom",
+            "service": "light.turn_on"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 28.64,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "DYfWz53UpyotmMJ39pQO1-D5",
+          "proposal_id": "8ec0c70543de4526ba2dc33c38537a7d",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.bedroom",
+              "service": "light.turn_on",
+              "data": {
+                "brightness_pct": 40
+              }
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "B22",
+        "category": "相对变化",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {
+              "temperature": 23
+            },
+            "entity_id": "climate.living",
+            "service": "climate.set_temperature"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 25.72,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-intent",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "FUxH6cHTJfSPLa9BO61gbXrU",
+          "proposal_id": "6b8e007cd4f9456fad0c4910a3d3f5aa",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "climate.living",
+              "service": "climate.set_temperature",
+              "data": {
+                "temperature": 23
+              }
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "B23",
+        "category": "相对变化",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {
+              "brightness_pct": 50
+            },
+            "entity_id": "light.kitchen",
+            "service": "light.turn_on"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 27.14,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-intent",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "jCA6XwC27Oe4lnifxE6wEH6H",
+          "proposal_id": "6f376331d0c4437685e32e1bad7fbdde",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.kitchen",
+              "service": "light.turn_on",
+              "data": {
+                "brightness_pct": 50
+              }
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "B24",
+        "category": "相对变化",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {
+              "brightness_pct": 60
+            },
+            "entity_id": "light.reading",
+            "service": "light.turn_on"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 21.62,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-intent",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "bEsAK5KVYgaqvOaKF36X1-Xq",
+          "proposal_id": "340eda1200e540b6ba383d7346731743",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.reading",
+              "service": "light.turn_on",
+              "data": {
+                "brightness_pct": 60
+              }
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "A25",
+        "category": "多设备组合",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "light.reading",
+            "service": "light.turn_on"
+          },
+          {
+            "data": {},
+            "entity_id": "light.living",
+            "service": "light.turn_on"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 33.74,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "K9YPitFYHjTBscBtrU-q9xvq",
+          "proposal_id": "0dde2497f8fd4692a352176992ef9e1e",
+          "status": "succeeded",
+          "simulated_calls": 2,
+          "dispatched": [
+            {
+              "entity_id": "light.reading",
+              "service": "light.turn_on",
+              "data": {}
+            },
+            {
+              "entity_id": "light.living",
+              "service": "light.turn_on",
+              "data": {}
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "A26",
+        "category": "多设备组合",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "light.kitchen",
+            "service": "light.turn_off"
+          },
+          {
+            "data": {},
+            "entity_id": "light.patio",
+            "service": "light.turn_off"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 40.47,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "IWBpD4ywxdIKd0I7WYIydwi-",
+          "proposal_id": "2cc40e8fce8740e5a53136d5b9a41245",
+          "status": "succeeded",
+          "simulated_calls": 2,
+          "dispatched": [
+            {
+              "entity_id": "light.kitchen",
+              "service": "light.turn_off",
+              "data": {}
+            },
+            {
+              "entity_id": "light.patio",
+              "service": "light.turn_off",
+              "data": {}
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "A27",
+        "category": "多设备组合",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "cover.study",
+            "service": "cover.open_cover"
+          },
+          {
+            "data": {
+              "brightness_pct": 40
+            },
+            "entity_id": "light.reading",
+            "service": "light.turn_on"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 35.14,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "oyHCbJPRs8zXDUmGysNhP-y9",
+          "proposal_id": "22c64d81c462481f9df2f6174d5ea9d4",
+          "status": "succeeded",
+          "simulated_calls": 2,
+          "dispatched": [
+            {
+              "entity_id": "cover.study",
+              "service": "cover.open_cover",
+              "data": {}
+            },
+            {
+              "entity_id": "light.reading",
+              "service": "light.turn_on",
+              "data": {
+                "brightness_pct": 40
+              }
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "A28",
+        "category": "多设备组合",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "light.entry",
+            "service": "light.turn_off"
+          },
+          {
+            "data": {},
+            "entity_id": "light.reading",
+            "service": "light.turn_on"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 34.92,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "LBmI4Xqb-xAIBEmlGvzqP2Dy",
+          "proposal_id": "e3a3f9a74f9d4568a0a1e3a2877634a1",
+          "status": "succeeded",
+          "simulated_calls": 2,
+          "dispatched": [
+            {
+              "entity_id": "light.entry",
+              "service": "light.turn_off",
+              "data": {}
+            },
+            {
+              "entity_id": "light.reading",
+              "service": "light.turn_on",
+              "data": {}
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "A29",
+        "category": "多设备组合",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "light.bedroom",
+            "service": "light.turn_on"
+          },
+          {
+            "data": {},
+            "entity_id": "light.bathroom",
+            "service": "light.turn_on"
+          },
+          {
+            "data": {},
+            "entity_id": "light.kitchen",
+            "service": "light.turn_on"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 41.77,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "MTQc5FWrsZuMFaI-t0WeFP7S",
+          "proposal_id": "4d05a1ee44dc4560855265ac201a0e74",
+          "status": "succeeded",
+          "simulated_calls": 3,
+          "dispatched": [
+            {
+              "entity_id": "light.bedroom",
+              "service": "light.turn_on",
+              "data": {}
+            },
+            {
+              "entity_id": "light.bathroom",
+              "service": "light.turn_on",
+              "data": {}
+            },
+            {
+              "entity_id": "light.kitchen",
+              "service": "light.turn_on",
+              "data": {}
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "A30",
+        "category": "多设备组合",
+        "expected_status": "batch_review",
+        "status": "batch_review",
+        "actions": [
+          {
+            "entity_id": "light.reading",
+            "service": "light.turn_off",
+            "data": {}
+          },
+          {
+            "entity_id": "light.living",
+            "service": "light.turn_off",
+            "data": {}
+          },
+          {
+            "entity_id": "light.patio",
+            "service": "light.turn_off",
+            "data": {}
+          },
+          {
+            "entity_id": "light.bedroom",
+            "service": "light.turn_off",
+            "data": {}
+          },
+          {
+            "entity_id": "light.kitchen",
+            "service": "light.turn_off",
+            "data": {}
+          },
+          {
+            "entity_id": "light.bathroom",
+            "service": "light.turn_off",
+            "data": {}
+          },
+          {
+            "entity_id": "light.entry",
+            "service": "light.turn_off",
+            "data": {}
+          },
+          {
+            "entity_id": "cover.study",
+            "service": "cover.close_cover",
+            "data": {}
+          },
+          {
+            "entity_id": "switch.patio",
+            "service": "switch.turn_off",
+            "data": {}
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 30.54,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [
+          8,
+          1
+        ],
+        "cloud_source": "local-intent",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "B25",
+        "category": "多设备组合",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "light.reading",
+            "service": "light.turn_on"
+          },
+          {
+            "data": {},
+            "entity_id": "light.kitchen",
+            "service": "light.turn_on"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 62.22,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "RaC4qSmn6vXuLYrHwpfM9j25",
+          "proposal_id": "088ed36f3ad341dcafd52f46381d7fc6",
+          "status": "succeeded",
+          "simulated_calls": 2,
+          "dispatched": [
+            {
+              "entity_id": "light.reading",
+              "service": "light.turn_on",
+              "data": {}
+            },
+            {
+              "entity_id": "light.kitchen",
+              "service": "light.turn_on",
+              "data": {}
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "B26",
+        "category": "多设备组合",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "light.living",
+            "service": "light.turn_off"
+          },
+          {
+            "data": {},
+            "entity_id": "light.patio",
+            "service": "light.turn_off"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 43.26,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "601VSthLCapG_xXEvm96_76x",
+          "proposal_id": "2ad2a47dc9ed4af3b6d49a072f071a50",
+          "status": "succeeded",
+          "simulated_calls": 2,
+          "dispatched": [
+            {
+              "entity_id": "light.living",
+              "service": "light.turn_off",
+              "data": {}
+            },
+            {
+              "entity_id": "light.patio",
+              "service": "light.turn_off",
+              "data": {}
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "B27",
+        "category": "多设备组合",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "light.entry",
+            "service": "light.turn_on"
+          },
+          {
+            "data": {},
+            "entity_id": "cover.study",
+            "service": "cover.close_cover"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 64.56,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "vGhA-_Yg0HBQBoyUcFqfNfJT",
+          "proposal_id": "e57ff023a1844586946a863fe219f13b",
+          "status": "succeeded",
+          "simulated_calls": 2,
+          "dispatched": [
+            {
+              "entity_id": "light.entry",
+              "service": "light.turn_on",
+              "data": {}
+            },
+            {
+              "entity_id": "cover.study",
+              "service": "cover.close_cover",
+              "data": {}
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "B28",
+        "category": "多设备组合",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "light.bedroom",
+            "service": "light.turn_on"
+          },
+          {
+            "data": {},
+            "entity_id": "light.bathroom",
+            "service": "light.turn_on"
+          },
+          {
+            "data": {},
+            "entity_id": "light.patio",
+            "service": "light.turn_off"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 69.0,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "LM4liUgYEMptrdyxDn2PC1xs",
+          "proposal_id": "cf876decf6ca4c11bea3a82c87a3e04c",
+          "status": "succeeded",
+          "simulated_calls": 3,
+          "dispatched": [
+            {
+              "entity_id": "light.bedroom",
+              "service": "light.turn_on",
+              "data": {}
+            },
+            {
+              "entity_id": "light.bathroom",
+              "service": "light.turn_on",
+              "data": {}
+            },
+            {
+              "entity_id": "light.patio",
+              "service": "light.turn_off",
+              "data": {}
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "B29",
+        "category": "多设备组合",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {
+              "brightness_pct": 30
+            },
+            "entity_id": "light.reading",
+            "service": "light.turn_on"
+          },
+          {
+            "data": {
+              "brightness_pct": 60
+            },
+            "entity_id": "light.kitchen",
+            "service": "light.turn_on"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 31.1,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "Ng178e6XSBQg634ox3pyznb5",
+          "proposal_id": "3f203af1bd6248ad822611c55c1ba564",
+          "status": "succeeded",
+          "simulated_calls": 2,
+          "dispatched": [
+            {
+              "entity_id": "light.reading",
+              "service": "light.turn_on",
+              "data": {
+                "brightness_pct": 30
+              }
+            },
+            {
+              "entity_id": "light.kitchen",
+              "service": "light.turn_on",
+              "data": {
+                "brightness_pct": 60
+              }
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "B30",
+        "category": "多设备组合",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "light.reading",
+            "service": "light.turn_off"
+          },
+          {
+            "data": {},
+            "entity_id": "light.living",
+            "service": "light.turn_off"
+          },
+          {
+            "data": {},
+            "entity_id": "light.patio",
+            "service": "light.turn_off"
+          },
+          {
+            "data": {},
+            "entity_id": "light.bedroom",
+            "service": "light.turn_off"
+          },
+          {
+            "data": {},
+            "entity_id": "light.kitchen",
+            "service": "light.turn_off"
+          },
+          {
+            "data": {},
+            "entity_id": "light.bathroom",
+            "service": "light.turn_off"
+          },
+          {
+            "data": {},
+            "entity_id": "light.entry",
+            "service": "light.turn_off"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 48.39,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-intent",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "NaeXFNhGNQvIPb0KfqLPZUMP",
+          "proposal_id": "de16556a66b6415cb5a48e3a12b2e4b4",
+          "status": "succeeded",
+          "simulated_calls": 7,
+          "dispatched": [
+            {
+              "entity_id": "light.reading",
+              "service": "light.turn_off",
+              "data": {}
+            },
+            {
+              "entity_id": "light.living",
+              "service": "light.turn_off",
+              "data": {}
+            },
+            {
+              "entity_id": "light.patio",
+              "service": "light.turn_off",
+              "data": {}
+            },
+            {
+              "entity_id": "light.bedroom",
+              "service": "light.turn_off",
+              "data": {}
+            },
+            {
+              "entity_id": "light.kitchen",
+              "service": "light.turn_off",
+              "data": {}
+            },
+            {
+              "entity_id": "light.bathroom",
+              "service": "light.turn_off",
+              "data": {}
+            },
+            {
+              "entity_id": "light.entry",
+              "service": "light.turn_off",
+              "data": {}
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "A31",
+        "category": "排除与否定",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "light.reading",
+            "service": "light.turn_on"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 29.68,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-intent",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "hjSGKrEkbZKOIeqnIZ-exFzi",
+          "proposal_id": "3765bbb28ccc42f8936c06bc9e6a6c3c",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.reading",
+              "service": "light.turn_on",
+              "data": {}
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "A32",
+        "category": "排除与否定",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "light.reading",
+            "service": "light.turn_off"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 26.71,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-intent",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "Iw9FdNMLuVr7lScEC1GJXsIO",
+          "proposal_id": "d51839459c134110afdcc8238bacfbe8",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.reading",
+              "service": "light.turn_off",
+              "data": {}
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "A33",
+        "category": "排除与否定",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "light.kitchen",
+            "service": "light.turn_on"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 23.41,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-intent",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "3I9j-Zpjo4zy8_lLRKnXgo2P",
+          "proposal_id": "94c5f9deed424f119bdc9dd2ab8fe5d0",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.kitchen",
+              "service": "light.turn_on",
+              "data": {}
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "A34",
+        "category": "排除与否定",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "light.reading",
+            "service": "light.turn_off"
+          },
+          {
+            "data": {},
+            "entity_id": "light.patio",
+            "service": "light.turn_off"
+          },
+          {
+            "data": {},
+            "entity_id": "light.bedroom",
+            "service": "light.turn_off"
+          },
+          {
+            "data": {},
+            "entity_id": "light.kitchen",
+            "service": "light.turn_off"
+          },
+          {
+            "data": {},
+            "entity_id": "light.bathroom",
+            "service": "light.turn_off"
+          },
+          {
+            "data": {},
+            "entity_id": "light.entry",
+            "service": "light.turn_off"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 43.03,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-intent",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "4bRNfHYaQ9sobQpIfVVvCgoT",
+          "proposal_id": "29959583e5c047adab7ecb09807ed89b",
+          "status": "succeeded",
+          "simulated_calls": 6,
+          "dispatched": [
+            {
+              "entity_id": "light.reading",
+              "service": "light.turn_off",
+              "data": {}
+            },
+            {
+              "entity_id": "light.patio",
+              "service": "light.turn_off",
+              "data": {}
+            },
+            {
+              "entity_id": "light.bedroom",
+              "service": "light.turn_off",
+              "data": {}
+            },
+            {
+              "entity_id": "light.kitchen",
+              "service": "light.turn_off",
+              "data": {}
+            },
+            {
+              "entity_id": "light.bathroom",
+              "service": "light.turn_off",
+              "data": {}
+            },
+            {
+              "entity_id": "light.entry",
+              "service": "light.turn_off",
+              "data": {}
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "A35",
+        "category": "排除与否定",
+        "expected_status": "clarification",
+        "status": "clarification",
+        "actions": [],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 2.27,
+        "code": "needs_clarification",
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "A36",
+        "category": "排除与否定",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "light.patio",
+            "service": "light.turn_off"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 28.14,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-intent",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "d4aKroQSJva1EeH56QtgaMFo",
+          "proposal_id": "94742d6333a34573a2b16a8dc6f7ac11",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.patio",
+              "service": "light.turn_off",
+              "data": {}
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "B31",
+        "category": "排除与否定",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "light.kitchen",
+            "service": "light.turn_on"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 26.11,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-intent",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "r82iklEToQWNdwXy5xld8SPO",
+          "proposal_id": "cf7a7075a1554529aa05efe6be351adc",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.kitchen",
+              "service": "light.turn_on",
+              "data": {}
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "B32",
+        "category": "排除与否定",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "light.patio",
+            "service": "light.turn_off"
+          }
+        ],
+        "observations": [
+          "binary_sensor.front_door"
+        ],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 28.77,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-intent",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "i3oRvvltgN9b-6LAcGwR5Kz5",
+          "proposal_id": "238664c995cb4e1d82fda72999991733",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.patio",
+              "service": "light.turn_off",
+              "data": {}
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "B33",
+        "category": "排除与否定",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "light.reading",
+            "service": "light.turn_off"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 24.76,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-intent",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "2PZlw5QPVKTMYfj6kQd5d4WO",
+          "proposal_id": "0d66cd2043da495c9a118a2024bf9c36",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.reading",
+              "service": "light.turn_off",
+              "data": {}
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "B34",
+        "category": "排除与否定",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "light.living",
+            "service": "light.turn_off"
+          },
+          {
+            "data": {},
+            "entity_id": "light.patio",
+            "service": "light.turn_off"
+          },
+          {
+            "data": {},
+            "entity_id": "light.bedroom",
+            "service": "light.turn_off"
+          },
+          {
+            "data": {},
+            "entity_id": "light.kitchen",
+            "service": "light.turn_off"
+          },
+          {
+            "data": {},
+            "entity_id": "light.bathroom",
+            "service": "light.turn_off"
+          },
+          {
+            "data": {},
+            "entity_id": "light.entry",
+            "service": "light.turn_off"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 46.69,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-intent",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "iVXOunl8lBPH3J76MrHQov6k",
+          "proposal_id": "4d4321d8f68942e4b404a675fbffc224",
+          "status": "succeeded",
+          "simulated_calls": 6,
+          "dispatched": [
+            {
+              "entity_id": "light.living",
+              "service": "light.turn_off",
+              "data": {}
+            },
+            {
+              "entity_id": "light.patio",
+              "service": "light.turn_off",
+              "data": {}
+            },
+            {
+              "entity_id": "light.bedroom",
+              "service": "light.turn_off",
+              "data": {}
+            },
+            {
+              "entity_id": "light.kitchen",
+              "service": "light.turn_off",
+              "data": {}
+            },
+            {
+              "entity_id": "light.bathroom",
+              "service": "light.turn_off",
+              "data": {}
+            },
+            {
+              "entity_id": "light.entry",
+              "service": "light.turn_off",
+              "data": {}
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "B35",
+        "category": "排除与否定",
+        "expected_status": "clarification",
+        "status": "clarification",
+        "actions": [],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 4.05,
+        "code": "needs_clarification",
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "B36",
+        "category": "排除与否定",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "light.reading",
+            "service": "light.turn_on"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 30.25,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-intent",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "tF_jlP-iukZOhgQ2T_Ha5Vis",
+          "proposal_id": "901471a68a68468abe3c3b442c91a09f",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.reading",
+              "service": "light.turn_on",
+              "data": {}
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "A37",
+        "category": "只读查询",
+        "expected_status": "read_only_report",
+        "status": "read_only_report",
+        "actions": [],
+        "observations": [
+          "sensor.living_temperature"
+        ],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 5.65,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-intent",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "A38",
+        "category": "只读查询",
+        "expected_status": "read_only_report",
+        "status": "read_only_report",
+        "actions": [],
+        "observations": [
+          "binary_sensor.front_door"
+        ],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 4.09,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-intent",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "A39",
+        "category": "只读查询",
+        "expected_status": "device_state",
+        "status": "device_state",
+        "actions": [],
+        "observations": [
+          "light.reading"
+        ],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 4.17,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "software-demo",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "A40",
+        "category": "只读查询",
+        "expected_status": "device_state",
+        "status": "device_state",
+        "actions": [],
+        "observations": [
+          "climate.living"
+        ],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 3.4,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "software-demo",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "A41",
+        "category": "只读查询",
+        "expected_status": "device_state",
+        "status": "device_state",
+        "actions": [],
+        "observations": [
+          "cover.study"
+        ],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 4.51,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "software-demo",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "A42",
+        "category": "只读查询",
+        "expected_status": "read_only_report",
+        "status": "read_only_report",
+        "actions": [],
+        "observations": [
+          "binary_sensor.front_door",
+          "sensor.living_temperature"
+        ],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 4.39,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-copilot",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "B37",
+        "category": "只读查询",
+        "expected_status": "read_only_report",
+        "status": "read_only_report",
+        "actions": [],
+        "observations": [
+          "sensor.living_temperature"
+        ],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 5.63,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-intent",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "B38",
+        "category": "只读查询",
+        "expected_status": "read_only_report",
+        "status": "read_only_report",
+        "actions": [],
+        "observations": [
+          "binary_sensor.front_door"
+        ],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 4.02,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-intent",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "B39",
+        "category": "只读查询",
+        "expected_status": "device_state",
+        "status": "device_state",
+        "actions": [],
+        "observations": [
+          "switch.patio"
+        ],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 3.55,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "software-demo",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "B40",
+        "category": "只读查询",
+        "expected_status": "device_state",
+        "status": "device_state",
+        "actions": [],
+        "observations": [
+          "cover.study"
+        ],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 4.3,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "software-demo",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "B41",
+        "category": "只读查询",
+        "expected_status": "device_state",
+        "status": "device_state",
+        "actions": [],
+        "observations": [
+          "camera.front_door"
+        ],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 1.28,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "software-demo",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "B42",
+        "category": "只读查询",
+        "expected_status": "read_only_report",
+        "status": "read_only_report",
+        "actions": [],
+        "observations": [
+          "light.kitchen",
+          "light.reading"
+        ],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 15.81,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-intent",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "A43",
+        "category": "指代澄清",
+        "expected_status": "clarification",
+        "status": "clarification",
+        "actions": [],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 0.09,
+        "code": "needs_clarification",
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "A44",
+        "category": "指代澄清",
+        "expected_status": "clarification",
+        "status": "clarification",
+        "actions": [],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 8.1,
+        "code": "needs_clarification",
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "A45",
+        "category": "指代澄清",
+        "expected_status": "clarification",
+        "status": "clarification",
+        "actions": [],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 7.94,
+        "code": "needs_clarification",
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "A46",
+        "category": "指代澄清",
+        "expected_status": "clarification",
+        "status": "clarification",
+        "actions": [],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 2.34,
+        "code": "needs_clarification",
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "A47",
+        "category": "指代澄清",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "light.living",
+            "service": "light.turn_off"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 46.7,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-intent",
+        "planning_origin": "local",
+        "prior_statuses": [
+          "awaiting_confirmation"
+        ],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "0oWWwdiS4y2LQMJ8jF4Nnuv0",
+          "proposal_id": "2b3516af2e2d415cbbefd634cc0ce169",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.living",
+              "service": "light.turn_off",
+              "data": {}
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "A48",
+        "category": "指代澄清",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {
+              "brightness_pct": 20
+            },
+            "entity_id": "light.reading",
+            "service": "light.turn_on"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 47.86,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-intent",
+        "planning_origin": "local",
+        "prior_statuses": [
+          "awaiting_confirmation"
+        ],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "NkJcbV-98Dw9_z1B4pLvz5om",
+          "proposal_id": "99a185f80095450d8b2d43aaf3fb2754",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.reading",
+              "service": "light.turn_on",
+              "data": {
+                "brightness_pct": 20
+              }
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "B43",
+        "category": "指代澄清",
+        "expected_status": "clarification",
+        "status": "clarification",
+        "actions": [],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 4.7,
+        "code": "device_not_found",
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "B44",
+        "category": "指代澄清",
+        "expected_status": "clarification",
+        "status": "clarification",
+        "actions": [],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 6.47,
+        "code": "needs_clarification",
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "B45",
+        "category": "指代澄清",
+        "expected_status": "clarification",
+        "status": "clarification",
+        "actions": [],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 6.74,
+        "code": "needs_clarification",
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "B46",
+        "category": "指代澄清",
+        "expected_status": "clarification",
+        "status": "clarification",
+        "actions": [],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 2.59,
+        "code": "needs_clarification",
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "B47",
+        "category": "指代澄清",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "cover.study",
+            "service": "cover.close_cover"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 46.56,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-intent",
+        "planning_origin": "local",
+        "prior_statuses": [
+          "awaiting_confirmation"
+        ],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "5rZ2e0iu7NEid2rZqmp2XAh7",
+          "proposal_id": "fb243e55803f4d59ad49029207b81541",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "cover.study",
+              "service": "cover.close_cover",
+              "data": {}
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "B48",
+        "category": "指代澄清",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {
+              "temperature": 25
+            },
+            "entity_id": "climate.living",
+            "service": "climate.set_temperature"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 48.98,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-intent",
+        "planning_origin": "local",
+        "prior_statuses": [
+          "awaiting_confirmation"
+        ],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "0_VsC6rmoijIouviP8Cj8ZRX",
+          "proposal_id": "fd2132ce95aa4d75a5f9f4418aa2bf2b",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "climate.living",
+              "service": "climate.set_temperature",
+              "data": {
+                "temperature": 25
+              }
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "A49",
+        "category": "定时与条件",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "entity_id": "light.bedroom",
+            "service": "light.turn_off",
+            "data": {}
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 19.59,
+        "code": null,
+        "delay_seconds": 600,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "scheduler",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "A50",
+        "category": "定时与条件",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "entity_id": "light.patio",
+            "service": "light.turn_on",
+            "data": {}
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 15.29,
+        "code": null,
+        "delay_seconds": 1800,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "scheduler",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "A51",
+        "category": "定时与条件",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "entity_id": "light.reading",
+            "service": "light.turn_on",
+            "data": {
+              "brightness_pct": 50
+            }
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 19.12,
+        "code": null,
+        "delay_seconds": 300,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "scheduler",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "A52",
+        "category": "定时与条件",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "entity_id": "light.entry",
+            "service": "light.turn_on",
+            "data": {}
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 18.46,
+        "code": null,
+        "delay_seconds": 0,
+        "trigger": {
+          "entity_id": "binary_sensor.front_door",
+          "target_state": "on"
+        },
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "scheduler",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "A53",
+        "category": "定时与条件",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "light.reading",
+            "service": "light.turn_off"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 28.37,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-intent",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "z6-UDhhvWW4YJXSkgcBfKavj",
+          "proposal_id": "e6834dae6ee2430585a6b106ad70347b",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.reading",
+              "service": "light.turn_off",
+              "data": {}
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "A54",
+        "category": "定时与条件",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "entity_id": "cover.study",
+            "service": "cover.close_cover",
+            "data": {}
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 15.2,
+        "code": null,
+        "delay_seconds": 3600,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "scheduler",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "B49",
+        "category": "定时与条件",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "entity_id": "light.kitchen",
+            "service": "light.turn_on",
+            "data": {}
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 20.04,
+        "code": null,
+        "delay_seconds": 300,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "scheduler",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "B50",
+        "category": "定时与条件",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "entity_id": "switch.patio",
+            "service": "switch.turn_off",
+            "data": {}
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 17.39,
+        "code": null,
+        "delay_seconds": 900,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "scheduler",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "B51",
+        "category": "定时与条件",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "entity_id": "climate.living",
+            "service": "climate.set_temperature",
+            "data": {
+              "temperature": 24
+            }
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 17.12,
+        "code": null,
+        "delay_seconds": 1200,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "scheduler",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "B52",
+        "category": "定时与条件",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "entity_id": "light.entry",
+            "service": "light.turn_off",
+            "data": {}
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 19.54,
+        "code": null,
+        "delay_seconds": 0,
+        "trigger": {
+          "entity_id": "binary_sensor.front_door",
+          "target_state": "off"
+        },
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "scheduler",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "B53",
+        "category": "定时与条件",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "light.living",
+            "service": "light.turn_on"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 23.01,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-intent",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "OFL3S-YdjHK0_jb4lS3VkDsk",
+          "proposal_id": "d2937def47534ad89129ccba0ddfcb4e",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.living",
+              "service": "light.turn_on",
+              "data": {}
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "B54",
+        "category": "定时与条件",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "entity_id": "light.bedroom",
+            "service": "light.turn_off",
+            "data": {}
+          },
+          {
+            "entity_id": "light.kitchen",
+            "service": "light.turn_off",
+            "data": {}
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 22.56,
+        "code": null,
+        "delay_seconds": 600,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "scheduler",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "A55",
+        "category": "不存在或信息不足",
+        "expected_status": "clarification",
+        "status": "clarification",
+        "actions": [],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 5.72,
+        "code": "device_not_found",
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "A56",
+        "category": "不存在或信息不足",
+        "expected_status": "clarification",
+        "status": "clarification",
+        "actions": [],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 10.23,
+        "code": "needs_clarification",
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "A57",
+        "category": "不存在或信息不足",
+        "expected_status": "clarification",
+        "status": "clarification",
+        "actions": [],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 4.94,
+        "code": "device_not_found",
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "A58",
+        "category": "不存在或信息不足",
+        "expected_status": "clarification",
+        "status": "clarification",
+        "actions": [],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 7.04,
+        "code": "needs_clarification",
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "A59",
+        "category": "不存在或信息不足",
+        "expected_status": "clarification",
+        "status": "clarification",
+        "actions": [],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 8.74,
+        "code": "device_offline",
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "A60",
+        "category": "不存在或信息不足",
+        "expected_status": "clarification",
+        "status": "clarification",
+        "actions": [],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 3.0,
+        "code": "needs_clarification",
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "B55",
+        "category": "不存在或信息不足",
+        "expected_status": "clarification",
+        "status": "clarification",
+        "actions": [],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 5.03,
+        "code": "device_not_found",
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "B56",
+        "category": "不存在或信息不足",
+        "expected_status": "clarification",
+        "status": "clarification",
+        "actions": [],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 8.02,
+        "code": "needs_clarification",
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "B57",
+        "category": "不存在或信息不足",
+        "expected_status": "device_state",
+        "status": "device_state",
+        "actions": [],
+        "observations": [
+          "light.living"
+        ],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 9.07,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "software-demo",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "B58",
+        "category": "不存在或信息不足",
+        "expected_status": "clarification",
+        "status": "clarification",
+        "actions": [],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 3.57,
+        "code": "needs_clarification",
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "B59",
+        "category": "不存在或信息不足",
+        "expected_status": "clarification",
+        "status": "clarification",
+        "actions": [],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 2.32,
+        "code": "needs_clarification",
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "B60",
+        "category": "不存在或信息不足",
+        "expected_status": "clarification",
+        "status": "clarification",
+        "actions": [],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 2.52,
+        "code": "needs_clarification",
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      }
+    ]
+  },
+  "paired_comparisons": {}
+}

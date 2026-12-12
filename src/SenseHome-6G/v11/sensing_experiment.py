@@ -60,6 +60,91 @@ def load_capture_schedule(schedule_path):
     return schedule, hashlib.sha256(schedule_bytes).hexdigest()
 
 
+def trial_attempts(root, trial):
+    batch = root / trial['batch']
+    if batch.resolve() != batch:
+        raise ValueError(f'{batch}: Expected the scheduled batch directory')
+    trial_id = trial['trial_id']
+    pattern = re.compile(re.escape(trial_id) + r'(?:\.attempt-([0-9]{3}))?\.(?:metadata\.json|(?:timestamps\.)?csv)')
+    attempts = set()
+    for path in batch.glob(trial_id + '.*'):
+        if match := pattern.fullmatch(path.name):
+            if match[1] is None or int(match[1]) >= 2:
+                attempts.add(int(match[1] or 1))
+    return [batch / (trial_id + (f'.attempt-{number:03d}' if number > 1 else '') + '.metadata.json')
+            for number in sorted(attempts)]
+
+
+def _load_scheduled_capture(manifest, trial, schedule_sha256, *, window_seconds, source):
+    if manifest.resolve() != manifest:
+        raise ValueError(f'{manifest}: Capture manifest must be in its scheduled batch directory')
+    row, detail = load_capture(manifest, window_seconds=window_seconds, source=source)
+    for field in ('trial_id', 'area_id', 'initial_state', 'action', 'visibility'):
+        if detail[field] != trial[field]:
+            raise ValueError(f'{manifest}: {field} does not match the frozen schedule')
+    if detail['schedule'] != {'sha256': schedule_sha256, 'condition': trial['condition']}:
+        raise ValueError(f'{manifest}: capture does not identify the frozen schedule and condition')
+    label_sources = ('fixture',) if source == 'fixture' else (
+        'operator_recorded_position', 'home_assistant_position_sensor')
+    if detail['ground_truth_source'] not in label_sources:
+        raise ValueError(f'{manifest}: expected ground truth source from {", ".join(label_sources)}')
+    setup = detail['setup']
+    if any(not isinstance(setup[key], str) or not setup[key].strip() for key in ('board', 'placement_notes')):
+        raise ValueError(f'{manifest}: missing board or placement notes')
+    if type(setup['channel']) is not int or not 1 <= setup['channel'] <= 196:
+        raise ValueError(f'{manifest}: invalid channel')
+    distance = setup['distance_cm']
+    if type(distance) not in (int, float) or not 0 < distance <= 100000:
+        raise ValueError(f'{manifest}: invalid distance')
+    firmware = setup['firmware']
+    if firmware is not None and (not isinstance(firmware, str) or not firmware.strip()):
+        raise ValueError(f'{manifest}: invalid firmware identifier')
+    detail['planned_condition'] = trial['condition']
+    return row, detail
+
+
+def select_trial_capture(manifests, trial, schedule_sha256, *, source, window_seconds):
+    rejected = []
+    for path in manifests:
+        try:
+            sample = _load_scheduled_capture(path, trial, schedule_sha256,
+                                             source=source, window_seconds=window_seconds)
+        except ValueError as exc:
+            rejected.append({'manifest': str(path), 'reason': str(exc)})
+        else:
+            return sample, rejected
+    return None, rejected
+
+
+def capture_progress(schedule_path, captures_path, *, source, window_seconds):
+    schedule, schedule_sha256 = load_capture_schedule(schedule_path)
+    root = captures_path.resolve()
+    statuses = ('ready', 'missing', 'needs_retry')
+    counts = dict.fromkeys(statuses, 0)
+    batches = {}
+    next_trial = None
+    for trial in schedule['trials']:
+        manifests = trial_attempts(root, trial)
+        sample, rejected = select_trial_capture(manifests, trial, schedule_sha256,
+                                                source=source, window_seconds=window_seconds)
+        if sample is not None:
+            status = 'ready'
+        else:
+            status = 'needs_retry' if manifests else 'missing'
+        summary = dict(trial, status=status, selected_manifest=sample[1]['manifest'] if sample else None,
+                       rejected_attempts=rejected)
+        batch = batches.setdefault(trial['batch'], {'batch': trial['batch'], 'split': trial['split'],
+                                                   'counts': dict.fromkeys(statuses, 0), 'trials': []})
+        batch['counts'][status] += 1
+        batch['trials'].append(summary)
+        counts[status] += 1
+        if next_trial is None and status != 'ready':
+            next_trial = summary
+    return {'mode': 'capture_progress', 'capture_source': source, 'schedule_sha256': schedule_sha256,
+            'window_seconds': window_seconds, 'counts': counts, 'next_trial': next_trial,
+            'batches': list(batches.values())}
+
+
 def capture_report(schedule_path, captures_path, *, source, window_seconds,
                    database, baseline_version, candidate_version, operator, max_model_ms):
     schedule, schedule_sha256 = load_capture_schedule(schedule_path)
@@ -68,43 +153,31 @@ def capture_report(schedule_path, captures_path, *, source, window_seconds,
     root = captures_path.resolve()
     captures = {split: [] for split in ('train', 'calibration', 'blind', 'placement_challenge')}
     batch_setup = {}
-    label_source = 'fixture' if source == 'fixture' else 'operator_recorded_position'
+    retried_trials = {}
+    label_counts = Counter()
     for trial in trials:
-        manifest = root / trial['batch'] / (trial['trial_id'] + '.metadata.json')
-        if manifest.resolve() != manifest:
-            raise ValueError(f'{manifest}: Capture manifest must be in its scheduled batch directory')
-        row, detail = load_capture(manifest, window_seconds=window_seconds, source=source)
-        for field in ('trial_id', 'area_id', 'initial_state', 'action', 'visibility'):
-            if detail[field] != trial[field]:
-                raise ValueError(f'{manifest}: {field} does not match the frozen schedule')
-        recorded_schedule = detail['schedule']
-        if recorded_schedule != {'sha256': schedule_sha256, 'condition': trial['condition']}:
-            raise ValueError(f'{manifest}: capture does not identify the frozen schedule and condition')
-        if detail['ground_truth_source'] != label_source:
-            raise ValueError(f'{manifest}: expected ground truth source {label_source}')
+        sample, rejected = select_trial_capture(trial_attempts(root, trial), trial, schedule_sha256,
+                                                source=source, window_seconds=window_seconds)
+        if sample is None:
+            reason = rejected[-1]['reason'] if rejected else f"{trial['trial_id']}: capture is missing"
+            raise ValueError(reason)
+        _, detail = sample
+        label_counts[detail['ground_truth_source']] += 1
+        if rejected:
+            retried_trials[trial['trial_id']] = {'selected_manifest': detail['manifest'], 'rejected_attempts': rejected}
         setup = detail['setup']
-        if any(not isinstance(setup[key], str) or not setup[key].strip() for key in ('board', 'placement_notes')):
-            raise ValueError(f'{manifest}: missing board or placement notes')
-        if type(setup['channel']) is not int or not 1 <= setup['channel'] <= 196:
-            raise ValueError(f'{manifest}: invalid channel')
-        distance = setup['distance_cm']
-        if type(distance) not in (int, float) or not 0 < distance <= 100000:
-            raise ValueError(f'{manifest}: invalid distance')
-        firmware = setup['firmware']
-        if firmware is not None and (not isinstance(firmware, str) or not firmware.strip()):
-            raise ValueError(f'{manifest}: invalid firmware identifier')
         setups = batch_setup.setdefault(trial['batch'], [])
         if setup not in setups:
             setups.append(setup)
-        detail['planned_condition'] = trial['condition']
-        captures[trial['split']].append((row, detail))
+        captures[trial['split']].append(sample)
 
     train, fixed, blind, challenge = captures.values()
     validate_capture_splits(area, (train, fixed, blind, challenge))
     report = {
         'mode': 'offline_capture_report',
         'capture_source': source,
-        'ground_truth_source': label_source,
+        'ground_truth_source': next(iter(label_counts)) if len(label_counts) == 1 else 'mixed',
+        'ground_truth_source_counts': dict(label_counts),
         'trial_conditions_source': 'frozen_schedule',
         'trial_setup_source': 'capture_metadata',
         'area_id': area,
@@ -112,6 +185,7 @@ def capture_report(schedule_path, captures_path, *, source, window_seconds,
         'schedule_prefix': schedule.get('prefix', ''),
         'schedule_sha256': schedule_sha256,
         'batch_setup': batch_setup,
+        'retried_trials': retried_trials,
         'trials_by_split': {name: len(samples) for name, samples in captures.items()},
         'csi': evaluate_loaded_captures(train, blind, window_seconds=window_seconds),
         'placement_challenge': evaluate_loaded_captures(train, challenge, window_seconds=window_seconds),
@@ -302,6 +376,11 @@ def main():
     schedule = commands.add_parser('schedule')
     schedule.add_argument('--area', required=True)
     schedule.add_argument('--prefix', default='', help='Unique identifier for a new collection round')
+    progress = commands.add_parser('capture-progress', help='Find the next incomplete trial without scoring')
+    progress.add_argument('--schedule', type=Path, required=True)
+    progress.add_argument('--captures', type=Path, required=True)
+    progress.add_argument('--window-seconds', type=float, default=2.0)
+    progress.add_argument('--fixture', action='store_true', help='Inspect explicitly marked test fixtures')
     captures = commands.add_parser('capture-report')
     captures.add_argument('--schedule', type=Path, required=True, help='Frozen output of the schedule command')
     captures.add_argument('--captures', type=Path, required=True, help='Root containing the scheduled batch directories')
@@ -329,6 +408,9 @@ def main():
         if args.command == 'schedule':
             report = {'seed': args.seed, 'mode': 'planned_schedule', 'prefix': args.prefix,
                       'trials': capture_schedule(seed=args.seed, area=args.area, prefix=args.prefix)}
+        elif args.command == 'capture-progress':
+            report = capture_progress(args.schedule, args.captures, source='fixture' if args.fixture else 'esp_csi_serial',
+                                      window_seconds=args.window_seconds)
         elif args.command == 'capture-report':
             report = capture_report(
                 args.schedule, args.captures, source='fixture' if args.fixture else 'esp_csi_serial',

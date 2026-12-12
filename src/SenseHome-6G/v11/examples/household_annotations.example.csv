@@ -1,0 +1,5 @@
+id,category,text,status,actions,observations,author,reviewer,scenario_json
+example-01,数值,把书房灯调到四成,awaiting_confirmation,light.reading|light.turn_on|40,,样例作者,样例复核,
+example-02,只读,客厅现在几度？,read_only_report,,sensor.living_temperature,样例作者,样例复核,
+example-03,澄清,明天帮我做个安排,clarification,,,样例作者,样例复核,
+example-04,定时,一分钟以后打开门口的灯,awaiting_confirmation,light.entry|light.turn_on,,样例作者,样例复核,"{""delay_seconds"":60}"

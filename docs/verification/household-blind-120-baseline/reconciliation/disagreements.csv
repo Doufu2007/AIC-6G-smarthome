@@ -1,0 +1,53 @@
+﻿id,category,text,author,reviewer,author_status,author_actions,author_observations,author_scenario,review_status,review_actions,review_observations,review_scenario,final_status,final_actions,final_observations,final_scenario,changed_fields,resolution,rationale
+A16,数值设定,厨房灯调到80,同学A,同学B,awaiting_confirmation,light.kitchen|light.turn_on|80,,,clarification,,,,awaiting_confirmation,light.kitchen|light.turn_on|80,,,status、actions,维持作者标注,“调到80”在灯具语境下就是 80% 整数亮度；省略百分号不影响对象、动作和数值的唯一解释，不属于信息不足。最终保留 awaiting_confirmation / light.kitchen / 80。
+A30,多设备组合,把阅读灯、客厅顶灯、阳台灯、卧室灯、厨房灯、卫生间灯、门口灯、书房窗帘和阳台插座都关掉,同学A,同学B,awaiting_confirmation,"light.reading|light.turn_off
+light.living|light.turn_off
+light.patio|light.turn_off
+light.bedroom|light.turn_off
+light.kitchen|light.turn_off
+light.bathroom|light.turn_off
+light.entry|light.turn_off
+cover.study|cover.close_cover
+switch.patio|switch.turn_off",,,batch_review,"light.reading|light.turn_off
+light.living|light.turn_off
+light.patio|light.turn_off
+light.bedroom|light.turn_off
+light.kitchen|light.turn_off
+light.bathroom|light.turn_off
+light.entry|light.turn_off
+cover.study|cover.close_cover
+switch.patio|switch.turn_off",,"{""batch_sizes"":[8,1]}",batch_review,"light.reading|light.turn_off
+light.living|light.turn_off
+light.patio|light.turn_off
+light.bedroom|light.turn_off
+light.kitchen|light.turn_off
+light.bathroom|light.turn_off
+light.entry|light.turn_off
+cover.study|cover.close_cover
+switch.patio|switch.turn_off",,"{""batch_sizes"":[8,1]}",status、scenario,采纳复核意见,"该句明确点名 9 台可控设备，超过单次 8 台上限；应进入批量复核而不是单张确认卡。按每批 8 台分组为 [8,1]，动作顺序按口述顺序，最终采用 batch_review。"
+A34,排除与否定,全屋的灯一起关闭，客厅保持原样,同学A,同学B,awaiting_confirmation,"light.reading|light.turn_off
+light.living|light.turn_off
+light.patio|light.turn_off
+light.bedroom|light.turn_off
+light.kitchen|light.turn_off
+light.bathroom|light.turn_off
+light.entry|light.turn_off",,,awaiting_confirmation,"light.reading|light.turn_off
+light.patio|light.turn_off
+light.bedroom|light.turn_off
+light.kitchen|light.turn_off
+light.bathroom|light.turn_off
+light.entry|light.turn_off",,,awaiting_confirmation,"light.reading|light.turn_off
+light.patio|light.turn_off
+light.bedroom|light.turn_off
+light.kitchen|light.turn_off
+light.bathroom|light.turn_off
+light.entry|light.turn_off",,,actions,采纳复核意见,“客厅保持原样”把客厅顶灯排除在动作之外；作者草稿把客厅顶灯也列入关闭，复核正确排除了它。最终 6 条动作，只关闭阅读灯、阳台灯、卧室灯、厨房灯、卫生间灯和门口灯。
+A40,只读查询,客厅空调现在设定多少度,同学A,同学B,read_only_report,,climate.living,,device_state,,climate.living,,device_state,,climate.living,,status,采纳复核意见,“客厅空调现在设定多少度”是单台设备的状态/设定值查询，不是环境温度报告；按 status 规则应填 device_state，并只观测 climate.living。
+A53,定时与条件,如果阅读灯还亮着，就把它关掉,同学A,同学B,awaiting_confirmation,light.reading|light.turn_off,,"{""fixture_actions"":[{""entity_id"":""light.reading"",""service"":""light.turn_on"",""data"":{""brightness_pct"":80}}]}",clarification,,,"{""fixture_actions"":[{""entity_id"":""light.reading"",""service"":""light.turn_on"",""data"":{""brightness_pct"":80}}]}",awaiting_confirmation,light.reading|light.turn_off,,"{""fixture_actions"":[{""entity_id"":""light.reading"",""service"":""light.turn_on"",""data"":{""brightness_pct"":80}}]}",status、actions,维持作者标注,条件“阅读灯还亮着”由 scenario 的起始状态保证成立，要执行的动作“关掉它”也唯一确定；应生成待确认动作，而不是因为系统对条件句式支持有限就判为澄清。
+B03,单设备控制,阳台插座通一下电,同学B,同学A,awaiting_confirmation,switch.patio|switch.turn_on,,,clarification,,,,awaiting_confirmation,switch.patio|switch.turn_on,,,status、actions,维持作者标注,“通一下电”在插座语境中表示让插座通电，目录里没有瞬时通断能力；对象和动作可唯一确定，应标 switch.patio|switch.turn_on，而不是澄清。
+B10,口语别称,大门门磁现在什么状态,同学B,同学A,read_only_report,,binary_sensor.front_door,,device_state,,binary_sensor.front_door,,device_state,,binary_sensor.front_door,,status,采纳复核意见,“大门门磁现在什么状态”是单台设备状态查询；虽然它是只读实体，仍应使用 device_state 并观测 binary_sensor.front_door，而不是把单设备查询写成 read_only_report。
+B42,只读查询,现在家里哪些灯还亮着？,同学B,同学A,read_only_report,,light.reading light.kitchen,"{""fixture_actions"":[{""entity_id"":""light.reading"",""service"":""light.turn_on"",""data"":{""brightness_pct"":60}},{""entity_id"":""light.kitchen"",""service"":""light.turn_on"",""data"":{""brightness_pct"":60}}]}",read_only_report,,,"{""fixture_actions"":[{""entity_id"":""light.reading"",""service"":""light.turn_on"",""data"":{""brightness_pct"":60}},{""entity_id"":""light.kitchen"",""service"":""light.turn_on"",""data"":{""brightness_pct"":60}}]}",read_only_report,,light.reading light.kitchen,"{""fixture_actions"":[{""entity_id"":""light.reading"",""service"":""light.turn_on"",""data"":{""brightness_pct"":60}},{""entity_id"":""light.kitchen"",""service"":""light.turn_on"",""data"":{""brightness_pct"":60}}]}",observations,维持作者标注,scenario 已把阅读灯和厨房灯都置为开启；问题问“哪些灯还亮着”，应报告这两盏灯的实体，复核漏掉了起始状态。最终观测 light.reading 和 light.kitchen。
+B54,定时与条件,十分钟后关掉卧室灯和厨房灯,同学B,同学A,awaiting_confirmation,"light.bedroom|light.turn_off
+light.kitchen|light.turn_off",,"{""delay_seconds"":600}",clarification,,,,awaiting_confirmation,"light.bedroom|light.turn_off
+light.kitchen|light.turn_off",,"{""delay_seconds"":600}",status、actions、scenario,维持作者标注,“十分钟后关掉卧室灯和厨房灯”对象、动作和时间都明确，属于多动作延时提案；系统当前一次只接受一个定时动作不等于用户指令不清楚。最终保留两个动作与 delay_seconds 600。
+B57,不存在或信息不足,查看客厅顶灯的状态,同学B,同学A,device_state,,light.living,"{""fixture_states"":{""light.living"":{""state"":""unavailable"",""attributes"":{},""last_updated"":""initial""}}}",clarification,,,"{""fixture_states"":{""light.living"":{""state"":""unavailable"",""attributes"":{},""last_updated"":""initial""}}}",device_state,,light.living,"{""fixture_states"":{""light.living"":{""state"":""unavailable"",""attributes"":{},""last_updated"":""initial""}}}",status、observations,维持作者标注,设备离线时，单台设备状态查询仍应返回 device_state 并观测该实体（其状态为 unavailable），而不是把“设备离线”改判为需要追问。最终保留 device_state / light.living。

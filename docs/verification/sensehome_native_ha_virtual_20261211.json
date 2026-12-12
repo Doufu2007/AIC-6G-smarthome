@@ -1,0 +1,65 @@
+{
+  "schema": "sensehome-native-ha-virtual-v1",
+  "recorded_at_utc": "2026-12-11T12:48:08.201203+00:00",
+  "mode": "official Home Assistant container with virtual switch helper",
+  "ha_container_image": "ghcr.io/home-assistant/home-assistant:2026.11.3",
+  "physical_device": false,
+  "entity_id": "switch.sensehome_test_patio",
+  "room": "阳台",
+  "primary_request": "打开阳台测试插座",
+  "before_state": "off",
+  "proposal_status": "awaiting_confirmation",
+  "action": [
+    {
+      "request_id": "8e56b808f84d4822b0320bad7d775bf4",
+      "ordinal": 0,
+      "entity_id": "switch.sensehome_test_patio",
+      "service": "switch.turn_on",
+      "data": {},
+      "status": "verified",
+      "verification": {
+        "attributes": {
+          "brightness_supported": false,
+          "catalog_revision": 1,
+          "friendly_name": "SenseHome Test Patio",
+          "platform_adapter": "native-ha-rest",
+          "supported_services": [
+            "switch.turn_on",
+            "switch.turn_off"
+          ]
+        },
+        "context": {
+          "id": "01M9JJB1QEJ5VPAQEV3BSYF6CY",
+          "parent_id": null,
+          "user_id": "fb1b45549fae4cb49c2c3be1757e2e7c"
+        },
+        "entity_id": "switch.sensehome_test_patio",
+        "last_changed": "2026-12-11T12:48:07.920932+00:00",
+        "last_reported": "2026-12-11T12:48:07.920932+00:00",
+        "last_updated": "2026-12-11T12:48:07.920932+00:00",
+        "state": "on"
+      },
+      "error_type": null,
+      "dispatched_at": 1796993287.9086971,
+      "platform_context_id": null
+    }
+  ],
+  "receipt_status": "succeeded",
+  "after_state": "on",
+  "primary_dispatches": 1,
+  "replay_duplicate": true,
+  "state_after_cleanup": "off",
+  "cleanup_receipt_status": "succeeded",
+  "dispatch_log": [
+    {
+      "entity_id": "switch.sensehome_test_patio",
+      "service": "switch.turn_on",
+      "data": {}
+    },
+    {
+      "entity_id": "switch.sensehome_test_patio",
+      "service": "switch.turn_off",
+      "data": {}
+    }
+  ]
+}

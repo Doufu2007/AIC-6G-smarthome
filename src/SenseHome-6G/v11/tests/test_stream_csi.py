@@ -82,6 +82,7 @@ class CaptureStreamTests(unittest.TestCase):
                 registry.on_state_change({'entity_id': entity, 'state': 'closed'}, {
                     'entity_id': entity, 'state': 'opening',
                     'last_changed': datetime.now(timezone.utc).isoformat(),
+                    'context': {'id': 'ha-action-context'},
                 })
             stop.wait(1)
 
@@ -93,11 +94,13 @@ class CaptureStreamTests(unittest.TestCase):
             with (patch.dict(sys.modules, {'serial': SimpleNamespace(Serial=serial)}),
                   patch('sys.argv', argv), patch.dict('os.environ', {'SENSEHOME_HA_TOKEN': 'fixture'}),
                   patch('ha_registry.HomeAssistantRegistry') as registry_factory,
-                  patch('stream_csi.collect_window', return_value={'source': 'live'}) as collect):
+                  patch('stream_csi.collect_window', return_value={'source': 'live', 'action_context': {}}) as collect):
                 registry = registry_factory.return_value
                 registry.run.side_effect = publish_events
                 main()
-            self.assertEqual(json.loads(path.read_text(encoding='utf-8')), {'source': 'live'})
+            self.assertEqual(json.loads(path.read_text(encoding='utf-8')), {'source': 'live', 'action_context': {
+                'cover_entity': 'cover.study', 'platform_context_id': 'ha-action-context',
+            }})
             marker = collect.call_args.kwargs['marker']
             self.assertEqual((marker.initial_state, marker.action), ('closed', 'open'))
             serial.return_value.__enter__.return_value.reset_input_buffer.assert_called_once()

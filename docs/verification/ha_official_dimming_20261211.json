@@ -1,0 +1,64 @@
+[
+    {
+        "schema":  "sensehome.ha_light_acceptance.v1",
+        "observed_at":  "2026-12-10T18:50:51.270463+00:00",
+        "entity_id":  "light.study_dimming_lamp",
+        "room":  "书房",
+        "text":  "把书房灯调到四成",
+        "target_pct":  40,
+        "before":  {
+                       "state":  "off",
+                       "brightness":  null,
+                       "last_updated":  "2026-12-10T18:50:49.180279+00:00"
+                   },
+        "before_authorization":  {
+                                     "state":  "off",
+                                     "brightness":  null,
+                                     "last_updated":  "2026-12-10T18:50:49.180279+00:00"
+                                 },
+        "independent_ha_readback":  {
+                                        "state":  "on",
+                                        "brightness":  102,
+                                        "last_updated":  "2026-12-10T18:50:51.190588+00:00"
+                                    },
+        "request_id":  "4c1cc72e46a037bd955405bb30e7e51d",
+        "status":  "succeeded",
+        "authorization":  "explicit_cli_operator",
+        "ha_dispatches":  1,
+        "replay_duplicate":  true,
+        "ha_version":  "2026.11.3",
+        "virtual_fixture":  true,
+        "physical_observation":  "unrecorded"
+    },
+    {
+        "schema":  "sensehome.ha_light_acceptance.v1",
+        "observed_at":  "2026-12-10T18:50:52.355804+00:00",
+        "entity_id":  "light.study_dimming_lamp",
+        "room":  "书房",
+        "text":  "把书房灯调到四成",
+        "target_pct":  40,
+        "before":  {
+                       "state":  "off",
+                       "brightness":  null,
+                       "last_updated":  "2026-12-10T18:50:51.319897+00:00"
+                   },
+        "before_authorization":  {
+                                     "state":  "off",
+                                     "brightness":  null,
+                                     "last_updated":  "2026-12-10T18:50:51.319897+00:00"
+                                 },
+        "independent_ha_readback":  {
+                                        "state":  "on",
+                                        "brightness":  102,
+                                        "last_updated":  "2026-12-10T18:50:52.285651+00:00"
+                                    },
+        "request_id":  "auto-light-f856e11c128b24bd662a0a57f82e25c9a862a7d5bac9c81b7dd41c351d894686",
+        "status":  "succeeded",
+        "authorization":  "preauthorized",
+        "ha_dispatches":  1,
+        "replay_duplicate":  true,
+        "ha_version":  "2026.11.3",
+        "virtual_fixture":  true,
+        "physical_observation":  "unrecorded"
+    }
+]

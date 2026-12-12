@@ -19,6 +19,26 @@ class WebDemoTests(unittest.TestCase):
     def test_software_demo_has_no_home_assistant_care_monitor(self):
         self.assertIsNone(self.app.care_monitor)
 
+    def test_preauthorized_lamp_command_returns_a_readback_and_replays_once(self):
+        config = Path(self.directory.name) / 'auto_lights.json'
+        config.write_text('{"light.reading":["on","off","brightness"]}', encoding='utf-8')
+        app = DemoApp(self.directory.name, 'operator-secret', 'tool-secret')
+        path = '/api/v1/proposals'
+        request = {'text': '把阅读灯调到40%', 'request_id': 'household-test-01'}
+        reply = app.dispatch('POST', path, {}, request, 'operator', 'alice')
+        self.assertEqual(reply['status'], 'succeeded')
+        self.assertEqual(reply['steps'][0]['status'], 'verified')
+        restarted = DemoApp(self.directory.name, 'operator-secret', 'tool-secret')
+        replay = restarted.dispatch('POST', path, {}, request, 'operator', 'alice')
+        self.assertTrue(replay['duplicate'])
+        self.assertEqual(restarted.controller.client.calls, 0)
+        with self.assertRaises(ValueError):
+            restarted.dispatch('POST', path, {}, {**request, 'text': '关闭阅读灯'}, 'operator', 'alice')
+        ordinary = restarted.dispatch('POST', path, {}, {'text': '打开厨房灯',
+                                      'request_id': 'household-test-02'}, 'operator', 'alice')
+        self.assertEqual(ordinary['status'], 'awaiting_confirmation')
+        self.assertEqual(restarted.controller.client.calls, 0)
+
     def test_agent_tool_cannot_confirm_and_duplicate_is_replayed(self):
         card = self.app.propose({'text': '打开书房阅读灯'}, owner='alice')
         self.assertEqual(card['status'], 'awaiting_confirmation')

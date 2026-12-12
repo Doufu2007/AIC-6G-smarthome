@@ -30,6 +30,82 @@ class HouseholdIntentTests(unittest.TestCase):
         self.assertEqual(result['actions'], [])
         self.assertEqual(self.app.controller.client.calls, 0)
 
+    def test_model_cannot_crash_when_it_tries_to_control_a_read_only_camera(self):
+        self.app.intent_model_source = 'deepseek'
+        self.app.intent_model = lambda _text: ({
+            'schema_version': 1,
+            'kind': 'control',
+            'steps': [{'select': {'area': '门口', 'capability': 'camera'}, 'operation': 'on'}],
+        }, {'elapsed_ms': 1})
+
+        result = self.propose('打开门口的监控')
+
+        self.assertTrue(result['deepseek_attempted'])
+        self.assertEqual(result['status'], 'clarification')
+        self.assertEqual(result['actions'], [])
+        self.assertEqual(self.app.controller.client.calls, 0)
+
+    def test_relative_light_command_preserves_the_excluded_room(self):
+        self.app.controller.client.call_service('light.reading', 'light.turn_on', {'brightness_pct': 40})
+        result = self.propose('书房灯亮一点，客厅别动')
+        self.assertEqual(result['actions'], [
+            dict(entity_id='light.reading', service='light.turn_on', data={'brightness_pct': 50}),
+        ])
+        self.assertEqual(self.app.controller.client.calls, 1)
+
+    def test_pronoun_with_two_targets_asks_and_accepts_a_room_reply(self):
+        self.propose('打开厨房灯，再打开卧室灯')
+        self.assertEqual(self.propose('把它关了')['status'], 'clarification')
+        self.assertEqual(self.propose('卧室那盏')['actions'], [
+            dict(entity_id='light.bedroom', service='light.turn_off', data={}),
+        ])
+        self.assertEqual(self.app.controller.client.calls, 0)
+
+    def test_pronoun_follow_up_reuses_one_recent_target(self):
+        self.assertEqual(self.propose('打开客厅灯')['status'], 'awaiting_confirmation')
+
+        result = self.propose('把它关了')
+
+        self.assertEqual(result['status'], 'awaiting_confirmation')
+        self.assertEqual(result['actions'], [
+            dict(entity_id='light.living', service='light.turn_off', data={}),
+        ])
+        self.assertEqual(self.app.controller.client.calls, 0)
+
+    def test_relative_pronoun_follow_up_uses_the_recent_light_state(self):
+        self.app.controller.client.call_service('light.reading', 'light.turn_on', {'brightness_pct': 40})
+        self.assertEqual(self.propose('打开阅读灯')['status'], 'awaiting_confirmation')
+
+        result = self.propose('再亮一点')
+
+        self.assertEqual(result['status'], 'awaiting_confirmation')
+        self.assertEqual(result['actions'], [
+            dict(entity_id='light.reading', service='light.turn_on', data={'brightness_pct': 50}),
+        ])
+        self.assertEqual(self.app.controller.client.calls, 1)
+
+    def test_relative_pronoun_follow_up_adjusts_the_previous_brightness_proposal(self):
+        self.assertEqual(self.propose('把阅读灯调到30%')['actions'][0]['data'], {'brightness_pct': 30})
+
+        result = self.propose('再调低一点')
+
+        self.assertEqual(result['status'], 'awaiting_confirmation')
+        self.assertEqual(result['actions'], [
+            dict(entity_id='light.reading', service='light.turn_on', data={'brightness_pct': 20}),
+        ])
+        self.assertEqual(self.app.controller.client.calls, 0)
+
+    def test_temperature_follow_up_adjusts_the_previous_setpoint_proposal(self):
+        self.assertEqual(self.propose('把客厅空调调到24度')['actions'][0]['data'], {'temperature': 24})
+
+        result = self.propose('再调高一度')
+
+        self.assertEqual(result['status'], 'awaiting_confirmation')
+        self.assertEqual(result['actions'], [
+            dict(entity_id='climate.living', service='climate.set_temperature', data={'temperature': 25}),
+        ])
+        self.assertEqual(self.app.controller.client.calls, 0)
+
     def test_immediate_condition_is_read_before_proposing(self):
         text = '如果卧室灯正亮着，关掉它。'
         inactive = self.propose(text)
@@ -72,6 +148,85 @@ class HouseholdIntentTests(unittest.TestCase):
                 self.assertEqual(card['actions'][0], dict(entity_id=entity, service=service, data=data))
         self.assertEqual(self.app.controller.client.calls, 0)
 
+    def test_room_and_device_colloquialisms_resolve_only_inside_the_catalog(self):
+        cases = [
+            ('把起居室的顶灯打开', 'light.living', 'light.turn_on', {}),
+            ('玄关那盏灯给我灭一下', 'light.entry', 'light.turn_off', {}),
+            ('把阅读区的窗帘拉开', 'cover.study', 'cover.open_cover', {}),
+            ('做完饭了，灶台那边的灯关掉', 'light.kitchen', 'light.turn_off', {}),
+        ]
+        for text, entity, service, data in cases:
+            with self.subTest(text=text):
+                result = self.propose(text)
+                self.assertEqual(result['status'], 'awaiting_confirmation')
+                self.assertEqual(result['actions'], [dict(entity_id=entity, service=service, data=data)])
+        self.assertEqual(self.app.controller.client.calls, 0)
+
+    def test_plain_numeric_light_settings_are_percent_values_only_with_light_context(self):
+        cases = [
+            ('客厅顶灯亮度设成65%', 'light.living', 65),
+            ('厨房灯调到80', 'light.kitchen', 80),
+            ('阳台灯设成15%', 'light.patio', 15),
+            ('厨房灯亮度40', 'light.kitchen', 40),
+        ]
+        for text, entity, brightness in cases:
+            with self.subTest(text=text):
+                result = self.propose(text)
+                self.assertEqual(result['status'], 'awaiting_confirmation')
+                self.assertEqual(result['actions'], [
+                    dict(entity_id=entity, service='light.turn_on', data={'brightness_pct': brightness}),
+                ])
+        self.assertEqual(self.app.controller.client.calls, 0)
+
+    def test_relative_values_use_the_platform_brightness_or_temperature(self):
+        cases = [
+            ('阅读灯现在30%，帮我调亮一点', 'light.reading', 'light.turn_on', {'brightness_pct': 40}),
+            ('客厅顶灯70%太亮了，再低一些', 'light.living', 'light.turn_on', {'brightness_pct': 60}),
+            ('客厅空调现在24度，帮我调低两度', 'climate.living', 'climate.set_temperature', {'temperature': 22}),
+            ('卧室灯现在90%，再亮一点', 'light.bedroom', 'light.turn_on', {'brightness_pct': 100}),
+            ('厨房灯现在50%，调暗一点', 'light.kitchen', 'light.turn_on', {'brightness_pct': 40}),
+            ('阅读灯现在20%，再亮一些', 'light.reading', 'light.turn_on', {'brightness_pct': 30}),
+            ('客厅顶灯现在80%，调暗一点', 'light.living', 'light.turn_on', {'brightness_pct': 70}),
+            ('客厅空调现在22度，调高一度', 'climate.living', 'climate.set_temperature', {'temperature': 23}),
+            ('厨房灯现在60%，再暗一点', 'light.kitchen', 'light.turn_on', {'brightness_pct': 50}),
+            ('阅读灯现在50%，亮度提高十个百分点', 'light.reading', 'light.turn_on', {'brightness_pct': 60}),
+        ]
+        baselines = (30, 70, 24, 90, 50, 20, 80, 22, 60, 50)
+        for (text, entity, service, data), baseline in zip(cases, baselines, strict=True):
+            with self.subTest(text=text):
+                key, = data
+                self.app.controller.client.call_service(entity, service, {key: baseline})
+                calls = self.app.controller.client.calls
+                result = self.propose(text)
+                self.assertEqual(result['status'], 'awaiting_confirmation')
+                self.assertEqual(result['actions'], [dict(entity_id=entity, service=service, data=data)])
+                self.assertEqual(self.app.controller.client.calls, calls)
+
+        result = self.propose('厨房灯现在80%，再亮一点')
+        self.assertEqual(result['actions'][0]['data'], {'brightness_pct': 70})
+
+    def test_explicit_negated_targets_are_excluded_from_the_proposal(self):
+        cases = [
+            ('打开书房阅读灯，客厅灯别动', ['light.reading']),
+            ('把阅读灯关了，别碰客厅顶灯', ['light.reading']),
+            ('只开厨房灯，其他灯都别动', ['light.kitchen']),
+            ('阳台插座别断电，把阳台灯关掉', ['light.patio']),
+            ('打开厨房灯，卧室灯不要动', ['light.kitchen']),
+            ('关掉阳台灯，别关门口灯', ['light.patio']),
+            ('只把阅读灯关掉，其他设备都别动', ['light.reading']),
+            ('关掉所有灯，阅读灯留着', [
+                'light.living', 'light.patio', 'light.bedroom', 'light.kitchen',
+                'light.bathroom', 'light.entry',
+            ]),
+            ('书房窗帘别动，把阅读灯打开', ['light.reading']),
+        ]
+        for text, expected_entities in cases:
+            with self.subTest(text=text):
+                result = self.propose(text)
+                self.assertEqual(result['status'], 'awaiting_confirmation')
+                self.assertEqual([action['entity_id'] for action in result['actions']], expected_entities)
+        self.assertEqual(self.app.controller.client.calls, 0)
+
     def test_colloquial_automation_and_reads_are_scoped(self):
         card = self.propose('过半小时，把书房窗帘拉开')
         self.assertEqual(card['delay_seconds'], 1800)
@@ -108,7 +263,7 @@ class HouseholdIntentTests(unittest.TestCase):
         self.assertEqual(self.app.controller.client.calls, 1)
 
     def test_natural_read_requests_select_only_the_asked_sensor(self):
-        for text in ('请问起居室现在多少摄氏度？', '起居室室温现在多少度？'):
+        for text in ('请问起居室现在多少摄氏度？', '起居室室温现在多少度？', '起居室室温现在多少？'):
             with self.subTest(text=text):
                 card = self.propose(text)
                 self.assertEqual(card['status'], 'read_only_report')
@@ -119,6 +274,30 @@ class HouseholdIntentTests(unittest.TestCase):
         self.assertEqual([item['entity_id'] for item in card['checklist']['observations']],
                          ['binary_sensor.front_door'])
         self.assertEqual(self.propose('书房现在多少度？')['status'], 'clarification')
+        self.assertEqual(self.app.controller.client.calls, 0)
+
+    def test_property_queries_and_boolean_queries_keep_their_read_only_outcome(self):
+        cases = [
+            ('现在客厅温度是多少度？', 'read_only_report', 'sensor.living_temperature'),
+            ('看看大门门磁现在是不是开着', 'read_only_report', 'binary_sensor.front_door'),
+            ('大门门磁关着吗？', 'read_only_report', 'binary_sensor.front_door'),
+            ('客厅空调现在设定多少度', 'device_state', 'climate.living'),
+            ('书房窗帘现在开度多少', 'device_state', 'cover.study'),
+            ('看看书房窗帘现在开多少', 'device_state', 'cover.study'),
+            ('大门门磁现在什么状态', 'device_state', 'binary_sensor.front_door'),
+        ]
+        for text, status, entity in cases:
+            with self.subTest(text=text):
+                result = self.propose(text)
+                self.assertEqual(result['status'], status)
+                if status == 'device_state':
+                    self.assertEqual(result['device']['entity_id'], entity)
+                else:
+                    self.assertEqual([item['entity_id'] for item in result['checklist']['observations']], [entity])
+                self.assertEqual(result['actions'], [])
+        result = self.propose('现在家里哪些灯还亮着？')
+        self.assertEqual(result['status'], 'read_only_report')
+        self.assertEqual(result['actions'], [])
         self.assertEqual(self.app.controller.client.calls, 0)
 
     def test_room_alias_uses_same_device_as_primary_room(self):

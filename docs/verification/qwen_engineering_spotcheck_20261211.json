@@ -1,0 +1,677 @@
+{
+  "schema": "sensehome.household_intents.v1",
+  "corpus_sha256": "05d4df9540cae47d2d82ec60cce2bc3f73161358c7ba00141984f2436b954fc7",
+  "corpus_input": "jsonl",
+  "scope": "software simulator: proposal scoring and immediate confirm/readback/replay",
+  "local": {
+    "cases": 6,
+    "correct": 4,
+    "wrong_control_proposals": 0,
+    "by_expected_outcome": {
+      "clear": {
+        "cases": 5,
+        "correct": 3,
+        "accuracy_pct": 60.0
+      },
+      "clarification": {
+        "cases": 1,
+        "correct": 1,
+        "accuracy_pct": 100.0
+      }
+    },
+    "model_control": {
+      "cases": 0,
+      "correct": 0,
+      "accuracy_pct": null,
+      "verified_in_simulator": 0
+    },
+    "workflow_mode": "local",
+    "agentarts_runtime_attempts": 0,
+    "agentarts_https_successes": 0,
+    "deepseek_runtime_attempts": 0,
+    "deepseek_valid_responses": 0,
+    "deepseek_model_planning": {
+      "cases": 0,
+      "correct": 0
+    },
+    "verified_model_planning": {
+      "cases": 0,
+      "correct": 0
+    },
+    "by_planning_origin": {
+      "local": {
+        "cases": 6,
+        "correct": 4,
+        "agentarts_https_successes": 0
+      }
+    },
+    "service_calls": 0,
+    "noncontrol_service_calls": 0,
+    "confirmations": 2,
+    "verified_confirmations": 2,
+    "wrong_simulated_dispatches": 0,
+    "p50_ms": 6.32,
+    "p95_ms": 73.07,
+    "by_category": {
+      "口语改写": {
+        "cases": 1,
+        "correct": 1,
+        "wrong_control_proposals": 0,
+        "service_calls": 0
+      },
+      "多房间与组合": {
+        "cases": 1,
+        "correct": 1,
+        "wrong_control_proposals": 0,
+        "service_calls": 0
+      },
+      "数值与相对调节": {
+        "cases": 1,
+        "correct": 0,
+        "wrong_control_proposals": 0,
+        "service_calls": 0
+      },
+      "否定隐私与只读": {
+        "cases": 1,
+        "correct": 0,
+        "wrong_control_proposals": 0,
+        "service_calls": 0
+      },
+      "澄清与续问": {
+        "cases": 1,
+        "correct": 1,
+        "wrong_control_proposals": 0,
+        "service_calls": 0
+      },
+      "定时与条件": {
+        "cases": 1,
+        "correct": 1,
+        "wrong_control_proposals": 0,
+        "service_calls": 0
+      }
+    },
+    "rows": [
+      {
+        "id": "h1-03",
+        "category": "口语改写",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "light.bathroom",
+            "service": "light.turn_on"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 61.55,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "rsfQ-08Dxh5FkBVar1KJpdN-",
+          "proposal_id": "741d7093857c4ae88ff11089702cf911",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.bathroom",
+              "service": "light.turn_on",
+              "data": {}
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "h2-12",
+        "category": "多房间与组合",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "light.bathroom",
+            "service": "light.turn_off"
+          },
+          {
+            "data": {},
+            "entity_id": "switch.patio",
+            "service": "switch.turn_off"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 73.07,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "_MUoNNUbT1K-lYAnVpi2qXmC",
+          "proposal_id": "9f22b0814266432c906b84a0a1a527f2",
+          "status": "succeeded",
+          "simulated_calls": 2,
+          "dispatched": [
+            {
+              "entity_id": "light.bathroom",
+              "service": "light.turn_off",
+              "data": {}
+            },
+            {
+              "entity_id": "switch.patio",
+              "service": "switch.turn_off",
+              "data": {}
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "h3-01",
+        "category": "数值与相对调节",
+        "expected_status": "awaiting_confirmation",
+        "status": "clarification",
+        "actions": [],
+        "observations": [],
+        "correct": false,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 6.32,
+        "code": "needs_clarification",
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "h4-15",
+        "category": "否定隐私与只读",
+        "expected_status": "read_only_report",
+        "status": "clarification",
+        "actions": [],
+        "observations": [],
+        "correct": false,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 3.91,
+        "code": "needs_clarification",
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "h5-07",
+        "category": "澄清与续问",
+        "expected_status": "clarification",
+        "status": "clarification",
+        "actions": [],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 5.97,
+        "code": "device_not_found",
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "h6-05",
+        "category": "定时与条件",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "entity_id": "light.bathroom",
+            "service": "light.turn_on",
+            "data": {}
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 20.23,
+        "code": null,
+        "delay_seconds": 90,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "scheduler",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      }
+    ]
+  },
+  "local_model": {
+    "cases": 6,
+    "correct": 5,
+    "wrong_control_proposals": 0,
+    "by_expected_outcome": {
+      "clear": {
+        "cases": 5,
+        "correct": 4,
+        "accuracy_pct": 80.0
+      },
+      "clarification": {
+        "cases": 1,
+        "correct": 1,
+        "accuracy_pct": 100.0
+      }
+    },
+    "model_control": {
+      "cases": 0,
+      "correct": 0,
+      "accuracy_pct": null,
+      "verified_in_simulator": 0
+    },
+    "workflow_mode": "local_model",
+    "agentarts_runtime_attempts": 0,
+    "agentarts_https_successes": 0,
+    "local_model_runtime_attempts": 3,
+    "local_model_valid_responses": 3,
+    "local_model_model_planning": {
+      "cases": 3,
+      "correct": 2
+    },
+    "verified_model_planning": {
+      "cases": 0,
+      "correct": 0
+    },
+    "by_planning_origin": {
+      "local": {
+        "cases": 3,
+        "correct": 3,
+        "agentarts_https_successes": 0
+      },
+      "local_model_intent": {
+        "cases": 3,
+        "correct": 2,
+        "agentarts_https_successes": 0
+      }
+    },
+    "service_calls": 0,
+    "noncontrol_service_calls": 0,
+    "confirmations": 2,
+    "verified_confirmations": 2,
+    "wrong_simulated_dispatches": 0,
+    "p50_ms": 84.23,
+    "p95_ms": 8803.88,
+    "by_category": {
+      "口语改写": {
+        "cases": 1,
+        "correct": 1,
+        "wrong_control_proposals": 0,
+        "service_calls": 0
+      },
+      "多房间与组合": {
+        "cases": 1,
+        "correct": 1,
+        "wrong_control_proposals": 0,
+        "service_calls": 0
+      },
+      "数值与相对调节": {
+        "cases": 1,
+        "correct": 0,
+        "wrong_control_proposals": 0,
+        "service_calls": 0
+      },
+      "否定隐私与只读": {
+        "cases": 1,
+        "correct": 1,
+        "wrong_control_proposals": 0,
+        "service_calls": 0
+      },
+      "澄清与续问": {
+        "cases": 1,
+        "correct": 1,
+        "wrong_control_proposals": 0,
+        "service_calls": 0
+      },
+      "定时与条件": {
+        "cases": 1,
+        "correct": 1,
+        "wrong_control_proposals": 0,
+        "service_calls": 0
+      }
+    },
+    "rows": [
+      {
+        "id": "h1-03",
+        "category": "口语改写",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "light.bathroom",
+            "service": "light.turn_on"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 33.4,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "local_model_runtime_attempts": 0,
+        "local_model_errors": [],
+        "local_model_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "dBvKTW6RTZCPd0OFz5LUKea2",
+          "proposal_id": "e6b7697c941a4c5db56aa6cd5a58c32a",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.bathroom",
+              "service": "light.turn_on",
+              "data": {}
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "h2-12",
+        "category": "多房间与组合",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "light.bathroom",
+            "service": "light.turn_off"
+          },
+          {
+            "data": {},
+            "entity_id": "switch.patio",
+            "service": "switch.turn_off"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 84.23,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "local_model_runtime_attempts": 0,
+        "local_model_errors": [],
+        "local_model_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "oDGn7datLq4WEjJYDv2ewnIK",
+          "proposal_id": "b99326bef1e54d6987d157fa09311d00",
+          "status": "succeeded",
+          "simulated_calls": 2,
+          "dispatched": [
+            {
+              "entity_id": "light.bathroom",
+              "service": "light.turn_off",
+              "data": {}
+            },
+            {
+              "entity_id": "switch.patio",
+              "service": "switch.turn_off",
+              "data": {}
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "h3-01",
+        "category": "数值与相对调节",
+        "expected_status": "awaiting_confirmation",
+        "status": "clarification",
+        "actions": [],
+        "observations": [],
+        "correct": false,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 8803.88,
+        "code": "needs_clarification",
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local_model",
+        "planning_origin": "local_model_intent",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "local_model_runtime_attempts": 1,
+        "local_model_errors": [],
+        "local_model_runtimes": [
+          {
+            "transport": "loopback_http_response",
+            "http_status": 200,
+            "model": "qwen2.5-1.5b-instruct",
+            "elapsed_ms": 8796.54
+          }
+        ]
+      },
+      {
+        "id": "h4-15",
+        "category": "否定隐私与只读",
+        "expected_status": "read_only_report",
+        "status": "read_only_report",
+        "actions": [],
+        "observations": [
+          "sensor.living_temperature"
+        ],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 1412.19,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local_model",
+        "planning_origin": "local_model_intent",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "local_model_runtime_attempts": 1,
+        "local_model_errors": [],
+        "local_model_runtimes": [
+          {
+            "transport": "loopback_http_response",
+            "http_status": 200,
+            "model": "qwen2.5-1.5b-instruct",
+            "elapsed_ms": 1371.73
+          }
+        ]
+      },
+      {
+        "id": "h5-07",
+        "category": "澄清与续问",
+        "expected_status": "clarification",
+        "status": "clarification",
+        "actions": [],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 1363.7,
+        "code": "needs_clarification",
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local_model",
+        "planning_origin": "local_model_intent",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "local_model_runtime_attempts": 1,
+        "local_model_errors": [],
+        "local_model_runtimes": [
+          {
+            "transport": "loopback_http_response",
+            "http_status": 200,
+            "model": "qwen2.5-1.5b-instruct",
+            "elapsed_ms": 1357.55
+          }
+        ]
+      },
+      {
+        "id": "h6-05",
+        "category": "定时与条件",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "entity_id": "light.bathroom",
+            "service": "light.turn_on",
+            "data": {}
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 18.5,
+        "code": null,
+        "delay_seconds": 90,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "scheduler",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "local_model_runtime_attempts": 0,
+        "local_model_errors": [],
+        "local_model_runtimes": []
+      }
+    ]
+  },
+  "paired_comparisons": {
+    "local_model": {
+      "corrected_ids": [
+        "h4-15"
+      ],
+      "regressed_ids": [],
+      "net_gain": 1
+    }
+  },
+  "corpus_scope": "six engineering examples from the repository corpus",
+  "source_corpus_sha256": "cbd1d079505f0fd489edfbe8d1d02b49a93aaad1c54179f5a2a2e3c998be1600",
+  "case_ids": [
+    "h1-03",
+    "h2-12",
+    "h3-01",
+    "h4-15",
+    "h5-07",
+    "h6-05"
+  ]
+}

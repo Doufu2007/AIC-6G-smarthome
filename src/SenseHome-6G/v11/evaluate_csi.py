@@ -2,14 +2,17 @@
 
 import argparse
 import csv
+from datetime import datetime
 import hashlib
 from itertools import zip_longest
 import json
 import math
 from pathlib import Path
+import re
 from time import perf_counter
 
-from sensing import ActionStateModel, OfflineModelTrial, Transition, observe_csi
+from sensing import (POSITION_WINDOW_GRACE_SECONDS, ActionStateModel, OfflineModelTrial, Transition,
+                     curtain_position_state, observe_csi)
 
 
 _STATES = {'open', 'closed', 'partial'}
@@ -31,6 +34,25 @@ def _elapsed(value):
     if type(value) not in (int, float) or not math.isfinite(value) or value < 0:
         raise ValueError('Invalid elapsed time')
     return value
+
+
+def _position_reference(sensor, start, observed, window_seconds):
+    try:
+        initial = datetime.fromisoformat(start['captured_at_utc'])
+        captured = datetime.fromisoformat(observed['captured_at_utc'])
+        position = observed['position_pct']
+        if (not isinstance(sensor, str) or not re.fullmatch(r'sensor\.[a-z0-9_]+', sensor)
+                or initial.utcoffset() is None or captured.utcoffset() is None
+                or curtain_position_state(position) != observed['state']):
+            raise ValueError('Inconsistent sensor or position')
+        wall_delta = (captured - initial).total_seconds()
+        elapsed_delta = round(observed['elapsed_seconds'] - start['elapsed_seconds'], 6)
+        if (abs(wall_delta - elapsed_delta) > 0.01
+                or not window_seconds <= wall_delta <= window_seconds + POSITION_WINDOW_GRACE_SECONDS):
+            raise ValueError('Reading timestamp outside evaluation window')
+    except (KeyError, TypeError, ValueError, OverflowError) as exc:
+        raise ValueError('Independent position sensor evidence does not match the trial label and action window') from exc
+    return {'sensor': sensor, 'position_pct': position, 'captured_at_utc': captured.isoformat()}
 
 
 def _load_transition(manifest, window_seconds, source):
@@ -60,6 +82,10 @@ def _load_transition(manifest, window_seconds, source):
         end = round(begin + window_seconds, 6)
         if not begin < end <= observed_at <= duration:
             raise ValueError('Independent ground truth must be recorded at or after the action window ends, within capture')
+        position_reference = None
+        if metadata.get('ground_truth_source') == 'home_assistant_position_sensor':
+            position_reference = _position_reference(metadata.get('position_sensor'), start[0], observed[0],
+                                                     window_seconds)
         raw_path = _sidecar(manifest, metadata['raw_csv'])
         timing_path = _sidecar(manifest, metadata['timestamps_csv'])
         if raw_path == timing_path:
@@ -104,6 +130,7 @@ def _load_transition(manifest, window_seconds, source):
         'raw_csi_sha256': raw_sha256.hexdigest(),
         'source': metadata['source'], 'visibility': trial.get('visibility'),
         'schedule': metadata.get('schedule'), 'ground_truth_source': metadata.get('ground_truth_source'),
+        'position_reference': position_reference,
         'setup': {key: trial.get(key) for key in ('board', 'channel', 'distance_cm', 'placement_notes')}
         | {'firmware': metadata.get('firmware')},
         'area_id': trial.get('room'),

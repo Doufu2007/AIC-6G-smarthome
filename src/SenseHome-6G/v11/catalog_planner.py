@@ -54,18 +54,18 @@ SEMANTIC_PROMPT = (
     '候选提案仍需用户核对意图并显式确认。'
 )
 
-_OPEN = ('打开', '开启', '拉开', '点亮', '点上', '亮起来', '接通', '通电', '供电', '供一下电', '开了', '开开', '开')
-_CLOSE = ('关闭', '关掉', '关上', '拉上', '合上', '熄灭', '熄掉', '熄灯', '熄了', '按灭', '断电', '停电', '关了', '关')
-_LIGHT_VERBS = {'点亮', '点上', '亮起来', '熄灭', '熄掉', '熄灯', '熄了', '按灭'}
-_SWITCH_VERBS = {'通电', '接通', '供电', '供一下电', '断电', '停电'}
+_OPEN = ('打开', '开启', '拉开', '点亮', '点上', '亮起来', '接通', '通电', '通一下电', '供电', '供一下电', '开了', '开开', '开')
+_CLOSE = ('关闭', '关掉', '关上', '拉上', '合上', '熄灭', '熄掉', '熄灯', '熄了', '按灭', '灭掉', '灭', '断电', '停电', '关了', '关')
+_LIGHT_VERBS = {'点亮', '点上', '亮起来', '熄灭', '熄掉', '熄灯', '熄了', '按灭', '灭掉', '灭'}
+_SWITCH_VERBS = {'通电', '通一下电', '接通', '供电', '供一下电', '断电', '停电'}
 _VERBS = tuple(sorted(_OPEN + _CLOSE, key=len, reverse=True))
-_BRIGHTNESS = r'(?:设置为|设置到|调整到|调节到|调到|调成|调为|设为|设到|为|到)'
+_BRIGHTNESS = r'(?:设置为|设置到|设置成|调整到|调节到|调到|调成|调为|设为|设到|设成|为|到)'
 _KINDS = DEVICE_NAMES
 _SEQUENCE = re.compile(r'[,;。](?:然后|并且|接着)?|然后|并且|接着|同时|再把|再将|再')
 _JOIN = re.compile(r'和|及|与|、')
 _DIGITS = dict(zip('零一二三四五六七八九', range(10))) | {'两': 2}
 _CHINESE_INTEGER = r'[零一二两三四五六七八九十百]+'
-_PERCENT = rf'(?:[0-9]{{1,3}}%|百分之(?:[0-9]{{1,3}}|{_CHINESE_INTEGER})|[一二两三四五六七八九十]成|一半|[二两三四五六七八九十]分之[一二两三四五六七八九])'
+_PERCENT = rf'(?:[0-9]{{1,3}}%|[0-9]{{1,3}}|百分之(?:[0-9]{{1,3}}|{_CHINESE_INTEGER})|[一二两三四五六七八九十]成|一半|[二两三四五六七八九十]分之[一二两三四五六七八九])'
 _DEGREES = rf'(?P<number>-?[0-9]{{1,3}}(?:\.[0-9]{{1,3}})?|负?{_CHINESE_INTEGER}(?:点[零一二三四五六七八九]{{1,3}})?)(?:摄氏度|°C|度)'
 _MAX_PARSE_ATTEMPTS = 256
 _NO_UPLOAD = re.compile(
@@ -218,6 +218,10 @@ def _objects(expr, view, budget):
 def command_variants(clause):
     result = [clause]
     current = clause
+    context = re.match(r'(?:做完饭了|饭做好了|吃完饭了)[,，]', current)
+    if context:
+        current = current[context.end():]
+        result.append(current)
     for _ in range(8):
         match = re.match(r'请你|请|麻烦|帮我|劳驾|给我|给|按顺序|接着', current)
         if not match:
@@ -232,7 +236,7 @@ def command_variants(clause):
         result.append(current[1:])
     for value in list(result):
         for _ in range(3):
-            ending = re.search(r'(?:谢谢|一下|吧|啦|喽)$', value)
+            ending = re.search(r'(?:[,，]?谢谢|一下|吧|啦|喽)$', value)
             if ending is None:
                 break
             value = value[:ending.start()]
@@ -262,6 +266,8 @@ def spoken_integer(text):
 def spoken_percent(text):
     if text.endswith('%'):
         value = spoken_integer(text[:-1])
+    elif text.isascii() and text.isdecimal():
+        value = spoken_integer(text)
     elif text.startswith('百分之'):
         value = spoken_integer(text[3:])
     elif text.endswith('成'):
@@ -325,6 +331,11 @@ def named_setting(value):
         match = re.fullmatch(rf'(.+?){metric}(?:{operator})({_PERCENT}){suffix}', value)
         if match:
             return match[1], verb, spoken_percent(match[2])
+    brightness_only = re.fullmatch(
+        rf'(.+?)(?:的?亮度)([0-9]{{1,3}}%?|百分之(?:[0-9]{{1,3}}|{_CHINESE_INTEGER}))', value,
+    )
+    if brightness_only:
+        return brightness_only[1], 'brightness', spoken_percent(brightness_only[2])
     return None
 
 

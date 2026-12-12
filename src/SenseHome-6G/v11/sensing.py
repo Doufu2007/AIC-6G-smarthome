@@ -15,6 +15,19 @@ from pathlib import Path
 from statistics import mean
 
 
+POSITION_WINDOW_GRACE_SECONDS = 2
+
+
+def curtain_position_state(position_pct):
+    if type(position_pct) not in (int, float) or not 0 <= position_pct <= 100:
+        raise ValueError('Curtain position must be a finite percentage between 0 and 100')
+    if position_pct == 0:
+        return 'closed'
+    if position_pct == 100:
+        return 'open'
+    return 'partial'
+
+
 def observe_csi(rows, *, source='esp_csi_csv', min_frames=4, motion_threshold=5.0):
     """Summarize one capture window with an uncalibrated amplitude heuristic."""
     if min_frames < 2 or not math.isfinite(motion_threshold) or motion_threshold <= 0:

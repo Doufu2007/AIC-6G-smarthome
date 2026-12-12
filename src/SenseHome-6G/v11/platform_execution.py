@@ -203,8 +203,10 @@ class ExecutionStore:
                                       ('operator_resolution', 'TEXT')]:
                 if name not in columns:
                     db.execute('ALTER TABLE requests ADD COLUMN ' + name + ' ' + declaration)
-            if 'dispatched_at' not in {row['name'] for row in db.execute('PRAGMA table_info(steps)')}:
-                db.execute('ALTER TABLE steps ADD COLUMN dispatched_at REAL')
+            step_columns = {row['name'] for row in db.execute('PRAGMA table_info(steps)')}
+            for name, declaration in [('dispatched_at', 'REAL'), ('platform_context_id', 'TEXT')]:
+                if name not in step_columns:
+                    db.execute('ALTER TABLE steps ADD COLUMN ' + name + ' ' + declaration)
 
     @contextmanager
     def _db(self):
@@ -605,11 +607,23 @@ class ExecutionStore:
                     if expires is not None and self.now() >= expires:
                         raise NotDispatched('authorization_expired_before_send')
                     if hasattr(self.client, 'call_service_checked'):
-                        self.client.call_service_checked(row['entity_id'], row['service'], step['data'],
+                        response = self.client.call_service_checked(row['entity_id'], row['service'], step['data'],
                             state=expected[row['entity_id']], authorization_expires_at=expires, now=self.now)
                     else:
-                        self.client.call_service(row['entity_id'], row['service'], step['data'])
+                        response = self.client.call_service(row['entity_id'], row['service'], step['data'])
                     any_sent = True
+                    if row['entity_id'].startswith('cover.') and isinstance(response, list):
+                        contexts = {
+                            change['context']['id'] for change in response
+                            if isinstance(change, dict) and change.get('entity_id') == row['entity_id']
+                            and isinstance(change.get('context'), dict)
+                            and isinstance(change['context'].get('id'), str)
+                            and re.fullmatch(r'[A-Za-z0-9_-]{1,128}', change['context']['id'])
+                        }
+                        if len(contexts) == 1:
+                            with self._db() as db:
+                                db.execute('UPDATE steps SET platform_context_id=? WHERE request_id=? AND ordinal=?',
+                                           (contexts.pop(), request_id, row['ordinal']))
                 except NotDispatched as exc:
                     # Typed local adapter rejection is proven not to have sent.
                     with self._db() as db:

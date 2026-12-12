@@ -24,7 +24,7 @@ let deviceStates = {};
 let appMode = 'software-demo';
 let room = '';
 let proposal = null;
-let lastConfirmedPayload = null;
+let lastReplay = null;
 let view = 'home';
 let confirming = false;
 const careAdvisories = new Map();
@@ -289,11 +289,15 @@ function renderReply(reply) {
   confirm.hidden = !proposal;
   confirm.textContent = proposal?.schedule_id ? '确认定时任务' : '确认执行检查单';
   drift.hidden = !(proposal && proposal.proposal_id && appMode === 'software-demo');
-  replay.hidden = !(reply.status === 'succeeded' && lastConfirmedPayload);
+  replay.hidden = !(reply.status === 'succeeded' && lastReplay);
   updateCountdown();
 
   const meta = node('div', '', 'proposal-meta');
-  meta.append(tag(reply.status));
+  if (reply.steps?.some((step) => step.csi_feedback?.status === 'position_mismatch')) {
+    meta.append(node('span', '窗帘实测未到位', 'tag warn'));
+  } else {
+    meta.append(tag(reply.status));
+  }
   const planningOrigins = {
     local_intent: '本地意图解析',
     agentarts_intent: 'AgentArts 意图 · 本地校验',
@@ -385,15 +389,35 @@ function renderReply(reply) {
         action.status && stateLabel(action.status),
         state != null && ('独立读回: ' + stateLabel(state)),
       ].filter(Boolean).join(' · ');
-      return node('li', detail);
+      const item = node('li', detail);
+      const evidence = action.csi_feedback;
+      if (evidence) {
+        const label = evidence.status === 'position_matches' ? '独立位置达到目标' : '窗帘实际位置未达到目标';
+        item.append(node('p', `${label} · 实测 ${evidence.position_pct}% · 目标 ${evidence.target_pct}%`,
+          evidence.status === 'position_mismatch' ? 'checklist-warn' : 'detail'));
+        if (evidence.csi_verification === 'conflict') {
+          item.append(node('p', 'CSI 推断与独立位置读数冲突。', 'checklist-warn'));
+        }
+      }
+      return item;
     }));
+  }
+  if (reply.request_id && reply.steps?.some((step) => step.platform_context_id && !step.csi_feedback)) {
+    const refresh = button('更新窗帘核验', () => busy(refresh, 'command-feedback', async () => {
+      const updated = await api('/receipts/' + encodeURIComponent(reply.request_id));
+      renderReply(updated);
+      descriptions('command-feedback', updated.steps.some((step) => step.csi_feedback)
+        ? '已取得独立位置反馈。' : '暂无与本次命令对应的 CSI 和独立位置读数。');
+    }));
+    output.append(refresh);
   }
 
   const device = (reply.state && typeof reply.state === 'object' ? reply.state : null)
     || reply.device_state || reply.device || reply;
   if (device.state != null && typeof device.state !== 'object' && !checklist) {
-    output.append(node('p', [deviceName(device.entity_id), stateLabel(device.state),
-      displayTime(device.last_updated)].filter(Boolean).join(' · ')));
+    const metadata = reply.device || devices.find((item) => item.entity_id === device.entity_id) || {};
+    output.append(node('p', [deviceName(device.entity_id), formatDeviceStateText(metadata, device)]
+      .filter(Boolean).join(' · ')));
   }
   if (reply.delay_seconds != null) output.append(node('p', '确认后 ' + reply.delay_seconds + ' 秒执行'));
   if (reply.execute_at) output.append(node('p', '计划执行时间 ' + displayTime(reply.execute_at), 'detail'));
@@ -415,7 +439,7 @@ async function confirmCurrent() {
     let reply;
     if (card.schedule_id) {
       reply = await api('/schedules/' + encodeURIComponent(card.schedule_id) + '/confirm', { digest: card.digest });
-      lastConfirmedPayload = null;
+      lastReplay = null;
     } else {
       const payload = {
         proposal_id: card.proposal_id,
@@ -424,7 +448,7 @@ async function confirmCurrent() {
         confirmed: true,
       };
       reply = await api(card.batch_id ? `/batches/${card.batch_id}/${card.batch_index}/confirm` : '/confirm', payload);
-      lastConfirmedPayload = card.batch_id ? null : payload;
+      lastReplay = card.batch_id ? null : { endpoint: '/confirm', payload };
     }
     if (proposal === card) {
       renderReply(reply);
@@ -433,7 +457,7 @@ async function confirmCurrent() {
       else if (card.schedule_id && ['armed', 'scheduled'].includes(reply.status)) feedback = '任务已授权，等待触发。';
       else if (reply.status === 'succeeded') {
         feedback = card.batch_id ? `已完成 ${reply.batches_completed}/${reply.total_batches} 批。`
-          : '执行完成并通过独立读回核验。';
+          : '执行完成并通过平台状态读回。';
       }
       descriptions('command-feedback', feedback);
     }
@@ -467,12 +491,14 @@ async function injectStateDrift() {
   });
 }
 
-async function replayLastConfirm() {
-  if (!lastConfirmedPayload) return;
+async function replayLastCommand() {
+  if (!lastReplay) return;
+  const { endpoint, payload } = lastReplay;
   await busy(el('replay-button'), 'command-feedback', async () => {
-    const reply = await api('/confirm', lastConfirmedPayload);
+    const reply = await api(endpoint, payload);
     renderReply(reply);
-    descriptions('command-feedback', '幂等防重演练通过：同一 Request ID 命中原 SQLite 回执（duplicate=true），物理设备零重复派发。');
+    descriptions('command-feedback', reply.duplicate
+      ? '同一请求返回原执行回执。' : '未能核实原执行回执。', !reply.duplicate);
   });
 }
 
@@ -593,7 +619,8 @@ async function loadSchedules() {
   const visible = schedules.filter((item) => item.status !== 'awaiting_confirmation');
   if (!visible.length) return empty(list, '暂无定时任务');
   for (const item of visible) {
-    const { article, header } = record(actionLabel(item), item.status);
+    const actions = item.actions?.length ? item.actions : [item];
+    const { article, header } = record(actions.map(actionLabel).join('、'), item.status);
     if (item.status === 'scheduled' || item.status === 'armed') {
       const cancel = button('取消任务', () => busy(cancel, 'schedule-feedback', async () => {
         await api('/schedules/' + encodeURIComponent(item.schedule_id) + '/cancel', {});
@@ -859,7 +886,8 @@ document.querySelectorAll('[data-view]').forEach((item) => item.addEventListener
 
 function clearActiveProposal(hintText = '场景已就绪，点击「生成可核对检查单」发起本次核查。') {
   proposal = null;
-  lastConfirmedPayload = null;
+  lastReplay = null;
+  pendingCommand = null;
   el('confirm-button').hidden = true;
   el('drift-button').hidden = true;
   el('replay-button').hidden = true;
@@ -891,6 +919,7 @@ document.querySelectorAll('[data-command]').forEach((item) => item.addEventListe
   });
 }));
 
+let pendingCommand = null;
 el('command-form').addEventListener('submit', (event) => {
   event.preventDefault();
   if (confirming) return;
@@ -903,8 +932,15 @@ el('command-form').addEventListener('submit', (event) => {
     el('drift-button').hidden = true;
     el('replay-button').hidden = true;
     updateCountdown();
+    lastReplay = null;
     descriptions('command-feedback', '正在执行意图编排与边缘安全护栏校验…');
-    const reply = await api('/proposals', { text });
+    if (pendingCommand?.text !== text) pendingCommand = { text, request_id: randomId() };
+    const payload = pendingCommand;
+    const reply = await api('/proposals', payload);
+    pendingCommand = null;
+    if (reply.auto_authorized && reply.status === 'succeeded') {
+      lastReplay = { endpoint: '/proposals', payload };
+    }
     renderReply(reply);
     if (reply.local_retry_available) {
       const retry = button('在本地重试', () => busy(retry, 'command-feedback', async () => {
@@ -912,13 +948,18 @@ el('command-form').addEventListener('submit', (event) => {
       }));
       el('proposal-output').append(retry);
     }
-    descriptions('command-feedback', '');
+    if (reply.auto_authorized && reply.status === 'succeeded') {
+      descriptions('command-feedback', '已按预授权执行，并完成设备状态读回。');
+      await loadDevices();
+    } else {
+      descriptions('command-feedback', '');
+    }
   });
 });
 
 el('confirm-button').addEventListener('click', confirmCurrent);
 el('drift-button').addEventListener('click', injectStateDrift);
-el('replay-button').addEventListener('click', replayLastConfirm);
+el('replay-button').addEventListener('click', replayLastCommand);
 
 el('care-form').addEventListener('submit', (event) => {
   event.preventDefault();
