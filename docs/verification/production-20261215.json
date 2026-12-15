@@ -1,0 +1,53 @@
+{
+  "csv_sha256": "750d1d24e88fa281a0e4ab5e456b05b207342db98ea22e9b3a67ed584c768304",
+  "calls": [
+    {
+      "case": "care",
+      "http": 200,
+      "seconds": 1.14,
+      "session_sha256": "29decf058daa6fd6b2b2d934dfc0db74b415df63ddda24efc7dbe61c07032f99",
+      "span_sha256": "c12e1398ae6972e44b55933c72737bc4896ddd84c4cd2b636eef5ca1421bbc09",
+      "sse_sha256": "d30a037ae9ade3d87cc88905c91c626d64f53443b4be9ae86d49d393ce57f6ae",
+      "span_start_cst": "2026-12-15 12:58:58",
+      "tokens": 0,
+      "matched": true,
+      "business_success": false
+    },
+    {
+      "case": "inspection",
+      "http": 200,
+      "seconds": 12.46,
+      "session_sha256": "59ff71caba4ee8175a98597b8669b53921c919443be0ca2d2465c9ac3710a693",
+      "span_sha256": "2b82bf0a9297c8b9ab5e84a8ff3d54ce75c7bf55e3c92ba33b0eeeabc6bda8cf",
+      "sse_sha256": "fcf92fc53af17a2396f3a3959f78326b91cbeece5995c3a25be1a3c987738926",
+      "span_start_cst": "2026-12-15 12:59:11",
+      "tokens": 0,
+      "matched": true,
+      "business_success": false
+    },
+    {
+      "case": "leave",
+      "http": 200,
+      "seconds": 0.95,
+      "session_sha256": "57533ec1483e580a8b4ebb00b8206f9e158f06460044ad0ff7b462a5b714ba67",
+      "span_sha256": "dd6272cf0a3b27ac19dc08474ab2b33cc1b0180f7280029957049fc2f4b26fa2",
+      "sse_sha256": "e4f49acc3921a9cd230449dc48eb1f275a681905d638b2ea61d6345f3c391865",
+      "span_start_cst": "2026-12-15 12:59:12",
+      "tokens": 0,
+      "matched": true,
+      "business_success": false
+    },
+    {
+      "case": "combined",
+      "http": 200,
+      "seconds": 1.06,
+      "session_sha256": "f07bbf97b81ed2c915c85c4440f316b6ed3ecd6f336ec44e52690a95ef0ddcf2",
+      "span_sha256": "ba8ec0e33ed2feabdec288df7a70568b71b54008013e1a2dc59a4360d64a6395",
+      "sse_sha256": "5d1b2b7f650e65bad312915eac143b5778d43fc243a0f7169513578b02825a54",
+      "span_start_cst": "2026-12-15 12:59:13",
+      "tokens": 0,
+      "matched": true,
+      "business_success": false
+    }
+  ]
+}
