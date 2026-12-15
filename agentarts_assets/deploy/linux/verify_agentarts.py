@@ -15,6 +15,8 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
+from datetime import datetime, timezone
 from pathlib import Path
 import sys
 from urllib.error import HTTPError, URLError
@@ -34,6 +36,29 @@ VALID_KINDS = frozenset(('proposal', 'read_only_report', 'clarification'))
 VALID_STATUSES = frozenset(('awaiting_confirmation', 'read_only_report', 'clarification'))
 
 
+def match_read(result, events, started, finished):
+    """Require one current, matching read and no device dispatches."""
+    rid = result.get('read_id')
+    if not isinstance(rid, str) or not re.fullmatch('[0-9a-f]{10}', rid):
+        raise ValueError('Expected a gateway read_id')
+    rows = [event for event in events if event.get('read_id') == rid]
+    if len(rows) != 1:
+        raise ValueError('Missing or ambiguous gateway read')
+    row = rows[0]
+    instant = datetime.fromisoformat(row['at'])
+    if (not started <= instant <= finished or row.get('method') != 'tools/call'
+            or row.get('tool') != 'sensehome_get_device_state'
+            or row.get('error') is not False or row.get('writes') != 0):
+        raise ValueError('Stale or unsuccessful gateway read')
+    seen = result['checklist']['observations']
+    pairs = [(item['entity_id'], str(item['state'])) for item in seen]
+    if (not pairs or result.get('actions') != [] or
+            len(dict(pairs)) != len(pairs) or
+            sorted(pairs) != sorted((key, str(value)) for key, value in row['states'])):
+        raise ValueError('Gateway state mismatch')
+    return {'read_id': rid, 'gateway_at': row['at'], 'matched': True}
+
+
 def verify_agentarts_runtime(
     workflow_url: str,
     runtime_key: str,
@@ -44,11 +69,21 @@ def verify_agentarts_runtime(
     expect_readonly: bool = True,
     expected_observations: frozenset[str] | None = None,
     workflow_factory=AgentArtsWorkflow,
+    agent=False,
+    events_file=None,
 ) -> dict:
     if not workflow_url or not runtime_key:
         raise ValueError('Both AGENTARTS_WORKFLOW_URL and AGENTARTS_RUNTIME_KEY must be set in environment')
-    workflow = workflow_factory(workflow_url, runtime_key, result_path=result_path, timeout=timeout)
+    options = {'mode': 'agent'} if agent else {}
+    workflow = workflow_factory(workflow_url, runtime_key, result_path=result_path, timeout=timeout, **options)
+    if events_file is not None:
+        if not expect_readonly:
+            raise ValueError('Correlation requires read-only validation')
+        path = Path(events_file)
+        mark = path.stat().st_size
+    started = datetime.now(timezone.utc)
     result = workflow(query, '')
+    finished = datetime.now(timezone.utc)
     trace = getattr(workflow, 'last_trace', {}) or {}
     if not isinstance(result, dict):
         raise ValueError('AgentArts runtime returned a non-object payload')
@@ -84,8 +119,15 @@ def verify_agentarts_runtime(
         if expected and set(observation_ids) != expected:
             raise ValueError('read-only probe requires exactly these observations: ' + ', '.join(sorted(expected)))
 
+    evidence = {}
+    if events_file is not None:
+        with path.open('rb') as fp:
+            fp.seek(mark)
+            events = [json.loads(line) for line in fp if line.strip()]
+        evidence['gateway_match'] = match_read(result, events, started, finished)
     resolved = trace.get('resolved_path', result_path)
     return {
+        **evidence,
         'status': 'ok',
         'endpoint_host': trace.get('endpoint_host', ''),
         'session_id': trace.get('session_id', ''),
@@ -110,6 +152,8 @@ def main(argv=None) -> int:
     parser.add_argument('--allow-actions', action='store_true', help='Permit non-empty actions for control-query probes')
     parser.add_argument('--expect-observation', action='append', help='Require these observation entity IDs exactly')
     parser.add_argument('--timeout', type=float, default=None, help='Override AGENTARTS_TIMEOUT (seconds)')
+    parser.add_argument('--agent', action='store_true', help='Use agent query body instead of workflow inputs')
+    parser.add_argument('--events-file', help='Verify the new inspection read against a local gateway JSONL file')
     args = parser.parse_args(argv)
 
     workflow_url = os.environ.get('AGENTARTS_WORKFLOW_URL', '').strip()
@@ -129,6 +173,7 @@ def main(argv=None) -> int:
             result_path=result_path,
             timeout=timeout,
             query=args.query,
+            agent=args.agent, events_file=args.events_file,
             expect_readonly=not args.allow_actions,
             expected_observations=frozenset(args.expect_observation) if args.expect_observation else None,
         )

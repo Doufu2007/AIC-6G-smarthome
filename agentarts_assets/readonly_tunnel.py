@@ -1,5 +1,5 @@
 """Temporary loopback bridge for SenseHome synthetic MCP reads only."""
-import sys, json, secrets, subprocess, threading, tempfile
+import argparse, sys, json, secrets, threading, tempfile
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from datetime import datetime, timezone
@@ -28,6 +28,15 @@ def workflow_result(result):
 
 
 class Handler(BaseHTTPRequestHandler):
+    timeout = 35
+
+    def handle(self):
+        try:
+            super().handle()
+        except (ConnectionResetError, BrokenPipeError):
+            # The relay drops idle preconnected sockets when reconnecting.
+            pass
+
 
     def log_message(self, *args):
         pass
@@ -72,16 +81,21 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(raw)
         except Exception:
             self.send_error(400)
+
+
 if __name__ == '__main__':
+    from tunnel_session import supervise
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--hours', type=float, default=1.0)
+    parser.add_argument('--test-reconnect', action='store_true')
+    args = parser.parse_args()
     with tempfile.TemporaryDirectory() as d, ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server:
         app = ReadonlyCaptureApp(d, secrets.token_urlsafe(32), secrets.token_urlsafe(32))
-        print('Private path:', route, 'Temporary log:', d, flush=True)
+        print('Temporary log:', d, flush=True)
         threading.Thread(target=server.serve_forever, daemon=True).start()
-        with subprocess.Popen(['npx.cmd', '--yes', 'localtunnel@2.0.2', '--local-host', '127.0.0.1', '--port', str(server.server_port)]) as proxy:
-            try:
-                proxy.wait(timeout=3600)
-            except (KeyboardInterrupt, subprocess.TimeoutExpired):
-                pass
-            finally:
-                server.shutdown()
-                proxy.terminate()
+        try:
+            supervise(server.server_port, route, d, args.hours, args.test_reconnect)
+        except KeyboardInterrupt:
+            pass
+        finally:
+            server.shutdown()

@@ -220,8 +220,8 @@ class AgentArtsWorkflow:
             raise ValueError('AgentArts runtime key is required')
         if type(timeout) not in (int, float) or not 0 < timeout <= 300:
             raise ValueError('AgentArts timeout must be within 0..300 seconds')
-        if mode not in ('gateway', 'household'):
-            raise ValueError('AgentArts workflow mode must be gateway or household')
+        if mode not in ('gateway', 'household', 'agent'):
+            raise ValueError('AgentArts workflow mode must be gateway, household or agent')
         self.url, self.key, self.timeout = url, key, timeout
         self.mode = mode
         self.endpoint_host = endpoint.hostname
@@ -251,11 +251,14 @@ class AgentArtsWorkflow:
                 inputs['home_context'] = json.dumps(home_context, ensure_ascii=False, separators=(',', ':'))
             elif home_context is not None:
                 raise ValueError('household context requires household workflow mode')
+            if self.mode == 'agent' and context:
+                raise ValueError('agent mode accepts only a query')
+            body = {'query': text} if self.mode == 'agent' else {'inputs': inputs}
             request = Request(self.url, method='POST', headers={
                 'Content-Type': 'application/json',
                 'Authorization': 'Bearer ' + self.key,
                 'x-hw-agentarts-session-id': session_id,
-            }, data=json.dumps({'inputs': inputs}, ensure_ascii=False).encode('utf-8'))
+            }, data=json.dumps(body, ensure_ascii=False).encode('utf-8'))
             status, headers, reason, raw_bytes = request_response(request, self.timeout)
             trace.update(transport='https_response', http_status=status)
             received_headers = {name.lower(): value for name, value in headers.items()}

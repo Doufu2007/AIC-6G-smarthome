@@ -6,7 +6,7 @@
 
 在仓库根目录运行 `python -B agentarts_assets/check_readonly_tunnel.py`。此检查只访问回环地址，验证门磁 off、温度 24、非白名单调用 403、错误路径 404 及零写入。
 
-在装有 Node.js 和 npx.cmd 的 Windows 上运行 `python -B agentarts_assets/readonly_tunnel.py`。npx 会获取 LocalTunnel 2.0.2。将输出的 HTTPS 域名和随机路径拼接，在 AgentArts 的 Streamable HTTP 服务中配置完整地址。地址仅限临时隔离模拟器，持有者可读取模拟数据，不能用于真实家庭。不要上传该地址。网关最多运行一小时，重启需更新云端地址。临时目录 events.jsonl 在退出时清理。仓库脚本从当日脚本整理而来，日志改存临时目录。
+在装有 Node.js 和 npx.cmd 的 Windows 上运行 `python -B agentarts_assets/readonly_tunnel.py`。npx 会获取 LocalTunnel 2.0.2。复制脚本输出的完整临时 HTTPS 地址，在 AgentArts 的 Streamable HTTP 服务中配置完整地址。地址仅限临时隔离模拟器，持有者可读取模拟数据，不能用于真实家庭。不要上传该地址。默认运行一小时，--hours 8 可设为八小时。进程重启后需更新云端地址和工作流绑定，见[重连与观测测试](runtime-20261215.md)。临时目录 events.jsonl 在退出时清理。仓库脚本从当日脚本整理而来，日志改存临时目录。
 
 ## 观察
 
