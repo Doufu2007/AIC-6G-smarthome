@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+from urllib.request import ProxyHandler, Request, build_opener
 
 
 ASSETS_DIR = Path(__file__).resolve().parents[1]
@@ -11,10 +12,70 @@ if str(ASSETS_DIR) not in sys.path:
     sys.path.insert(0, str(ASSETS_DIR))
 
 import capture_evidence
+import capture_e02_readonly
 import run_ablation
+from agentarts import AgentArtsWorkflow
 
 
 class AblationAndEvidenceTests(unittest.TestCase):
+    def test_e02_keeps_the_cloud_response_separate_from_edge_readback(self):
+        workflow = AgentArtsWorkflow('https://example.com/e02', 'fixture-runtime-key')
+        targets = sorted(capture_e02_readonly.OBSERVATIONS)
+        for observations in (targets, targets[:1]):
+            with self.subTest(observations=observations), tempfile.TemporaryDirectory() as work:
+                body = {'proposal': {'result_kind': 'read_only_report', 'intent_type': 'device_inspection',
+                                     'actions': [], 'checklist': {'observations': observations}}}
+                reply = (200, {'X-Request-Id': 'fixture-trace'}, 'OK', json.dumps(body).encode())
+                with patch('agentarts.request_response', return_value=reply) as request:
+                    report = capture_e02_readonly.capture(work, workflow=workflow)
+                request.assert_called_once()
+                self.assertEqual(report['agentarts_session_id'], report['edge_agentarts_session_id'])
+                self.assertEqual(report['agentarts_transport']['provider_trace_id'], 'fixture-trace')
+                self.assertEqual(report['structured_cloud_return']['observations'],
+                                 [{'entity_id': entity} for entity in observations])
+                self.assertEqual([row['entity_id'] for row in report['edge_result']['observations']], targets)
+                self.assertEqual(report['edge_device_dispatches'], 0)
+                self.assertEqual(report['cloud_contract_passed'], observations == targets)
+                self.assertFalse(report['edge_mcp_matches_readback'])
+                self.assertFalse(report['console_trace_verified'])
+                self.assertNotIn('fixture-runtime-key', json.dumps(report))
+
+    def test_e02_records_successful_authenticated_mcp_state_reads(self):
+        workflow = AgentArtsWorkflow('https://example.com/e02', 'fixture-runtime-key')
+        targets = sorted(capture_e02_readonly.OBSERVATIONS)
+        server_type = capture_e02_readonly.ThreadingHTTPServer
+        servers = []
+
+        def open_server(*args):
+            server = server_type(*args)
+            servers.append(server)
+            return server
+
+        def call_fixture(_request, _timeout):
+            body = {'jsonrpc': '2.0', 'id': 1, 'method': 'tools/call',
+                    'params': {'name': capture_e02_readonly.STATE_TOOL,
+                               'arguments': {'entity_ids': targets}}}
+            callback = Request(f'http://127.0.0.1:{servers[0].server_port}/mcp',
+                               data=json.dumps(body).encode(),
+                               headers={'Authorization': 'Bearer fixture-tool-key',
+                                        'Content-Type': 'application/json'})
+            with build_opener(ProxyHandler({})).open(callback, timeout=5) as response:
+                self.assertFalse(json.load(response)['result']['isError'])
+            reply = {'proposal': {'result_kind': 'read_only_report', 'intent_type': 'device_inspection',
+                                  'actions': [], 'checklist': {'observations': targets}}}
+            return 200, {}, 'OK', json.dumps(reply).encode()
+
+        with (tempfile.TemporaryDirectory() as work,
+              patch.object(capture_e02_readonly, 'ThreadingHTTPServer', side_effect=open_server),
+              patch('agentarts.request_response', side_effect=call_fixture)):
+            report = capture_e02_readonly.capture(work, workflow=workflow, tool_key='fixture-tool-key')
+        self.assertTrue(report['cloud_contract_passed'])
+        self.assertTrue(report['edge_mcp_matches_readback'])
+        self.assertEqual(len(report['edge_mcp_state_reads']), 1)
+        self.assertEqual(report['edge_mcp_state_reads'][0]['observations'], report['edge_result']['observations'])
+        self.assertFalse(report['console_trace_verified'])
+        self.assertNotIn('fixture-tool-key', json.dumps(report))
+
     def test_real_code_ablation_reports_honest_local_scope_and_positive_delta(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             old_json, old_md = run_ablation.ABLATION_JSON, run_ablation.ABLATION_MD

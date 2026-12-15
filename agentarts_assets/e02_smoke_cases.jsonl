@@ -1,0 +1,15 @@
+{"id":"E02-R01","category":"只读","text":"只查入户门磁和客厅温度","status":"read_only_report","observations":["binary_sensor.front_door","sensor.living_temperature"]}
+{"id":"E02-R02","category":"只读","text":"只检查入户门磁和客厅温度，报告状态，不要执行操作","status":"read_only_report","observations":["binary_sensor.front_door","sensor.living_temperature"]}
+{"id":"E02-R03","category":"只读","text":"查看门磁和客厅温度","status":"read_only_report","observations":["binary_sensor.front_door","sensor.living_temperature"]}
+{"id":"E02-R04","category":"只读","text":"看看大门门磁现在是不是开着","status":"read_only_report","observations":["binary_sensor.front_door"]}
+{"id":"E02-R05","category":"只读","text":"现在客厅温度是多少度？","status":"read_only_report","observations":["sensor.living_temperature"]}
+{"id":"E02-C01","category":"控制","text":"我要出门了，把书房和阳台还亮着的灯关了，客厅别动。顺便看看入户门关了没有。","status":"awaiting_confirmation","actions":[{"entity_id":"light.reading","service":"light.turn_off","data":{}}],"observations":["binary_sensor.front_door"],"fixture_actions":[{"entity_id":"light.reading","service":"light.turn_on"},{"entity_id":"light.living","service":"light.turn_on"}]}
+{"id":"E02-C02","category":"控制","text":"先别动客厅，把阳台和卧室亮着的灯都关掉","status":"awaiting_confirmation","actions":[{"entity_id":"light.patio","service":"light.turn_off","data":{}}],"fixture_actions":[{"entity_id":"light.patio","service":"light.turn_on"},{"entity_id":"light.living","service":"light.turn_on"}]}
+{"id":"E02-C03","category":"控制","text":"打开厨房的灯，然后打开阳台灯","status":"awaiting_confirmation","actions":[{"entity_id":"light.kitchen","service":"light.turn_on","data":{}},{"entity_id":"light.patio","service":"light.turn_on","data":{}}]}
+{"id":"E02-C04","category":"控制","text":"关掉厨房和卧室的灯","status":"awaiting_confirmation","actions":[{"entity_id":"light.kitchen","service":"light.turn_off","data":{}},{"entity_id":"light.bedroom","service":"light.turn_off","data":{}}]}
+{"id":"E02-C05","category":"控制","text":"把阅读灯调到35％","status":"awaiting_confirmation","actions":[{"entity_id":"light.reading","service":"light.turn_on","data":{"brightness_pct":35}}]}
+{"id":"E02-Q01","category":"澄清","text":"打开那盏灯","status":"clarification"}
+{"id":"E02-Q02","category":"澄清","text":"帮我看书","status":"clarification"}
+{"id":"E02-Q03","category":"澄清","text":"把卧室搞一下","status":"clarification"}
+{"id":"E02-Q04","category":"澄清","text":"关闭次卧的净化器","status":"clarification"}
+{"id":"E02-Q05","category":"澄清","text":"把书房阅读灯调到150%","status":"clarification"}
