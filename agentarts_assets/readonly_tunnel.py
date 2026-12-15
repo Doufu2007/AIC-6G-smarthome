@@ -1,5 +1,5 @@
 """Temporary loopback bridge for SenseHome synthetic MCP reads only."""
-import sys, json, secrets, time, subprocess, threading, tempfile
+import sys, json, secrets, subprocess, threading, tempfile
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from datetime import datetime, timezone
@@ -8,6 +8,24 @@ sys.path.insert(0, str(root / 'agentarts_assets'))
 from capture_e02_readonly import ReadonlyCaptureApp
 allowed = ['sensehome_list_devices', 'sensehome_get_device_state', 'sensehome_get_household_rules']
 route = '/' + secrets.token_urlsafe(22) + '/mcp'
+
+def workflow_result(result):
+    """Expose a single text value to clients that unpack the structured result."""
+    payload = result.get('structuredContent')
+    if result.get('isError') or not isinstance(payload, dict) or 'states' not in payload:
+        return
+    reading = {
+        'read_id': secrets.token_hex(5),
+        'states': [{k: row[k] for k in ('entity_id', 'state', 'observed_at', 'sampled_at')
+                    if k in row} for row in payload['states']],
+    }
+    text = json.dumps(reading, ensure_ascii=False, separators=(',', ':'))
+    # Accommodate workflow engines selecting content after unpacking the payload.
+    block = [{'type': 'text', 'text': text}]
+    result['structuredContent'] = dict(reading, observed=text, content=block, isError=False)
+    result['content'] = [{'type': 'text', 'text': json.dumps(
+        {'observed': text, 'content': block, 'isError': False}, ensure_ascii=False)}]
+
 
 class Handler(BaseHTTPRequestHandler):
 
@@ -33,12 +51,19 @@ class Handler(BaseHTTPRequestHandler):
             out = app.mcp.handle_jsonrpc(msg)
             if method == 'tools/list':
                 out['result']['tools'] = [x for x in out['result']['tools'] if x['name'] in allowed]
+                for i, item in enumerate(out['result']['tools']):
+                    if item['name'] == allowed[1]:
+                        out['result']['tools'][i] = dict(item, outputSchema={
+                            'type': 'object', 'properties': {'observed': {'type': 'string'}},
+                            'required': ['observed']})
+            if method == 'tools/call' and tool == allowed[1]:
+                workflow_result(out.get('result', {}))
             if method == 'initialize':
                 out['result']['capabilities'] = {'tools': {'listChanged': False}}
             result = (out or {}).get('result', {})
             states = result.get('structuredContent', {}).get('states', [])
             with (Path(d) / 'events.jsonl').open('a', encoding='utf8') as fp:
-                print(json.dumps(dict(at=datetime.now(timezone.utc).isoformat(), method=method, tool=tool, error=result.get('isError'), states=[(x.get('entity_id'), x.get('state')) for x in states], writes=app.controller.client.calls)), file=fp)
+                print(json.dumps(dict(read_id=result.get("structuredContent", {}).get("read_id"), at=datetime.now(timezone.utc).isoformat(), method=method, tool=tool, error=result.get('isError'), states=[(x.get('entity_id'), x.get('state')) for x in states], writes=app.controller.client.calls)), file=fp)
             raw = json.dumps(out, ensure_ascii=False).encode() if out else b''
             self.send_response(200 if out else 202)
             self.send_header('Content-Type', 'application/json')
