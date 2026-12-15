@@ -159,9 +159,10 @@ def main(argv=None) -> int:
     workflow_url = os.environ.get('AGENTARTS_WORKFLOW_URL', '').strip()
     runtime_key = os.environ.get('AGENTARTS_RUNTIME_KEY', '').strip()
     result_path = os.environ.get('AGENTARTS_RESULT_PATH', 'proposal').strip()
-    timeout_raw = os.environ.get('AGENTARTS_TIMEOUT', '60').strip()
+    default_timeout = '120' if args.agent else '60'
+    timeout_raw = os.environ.get('AGENTARTS_TIMEOUT', '').strip()
     try:
-        timeout = args.timeout if args.timeout is not None else float(timeout_raw or '60')
+        timeout = args.timeout if args.timeout is not None else float(timeout_raw or default_timeout)
     except ValueError:
         print('FAIL: AGENTARTS_TIMEOUT must be a valid number', file=sys.stderr)
         return 1

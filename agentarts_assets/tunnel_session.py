@@ -1,4 +1,5 @@
 """Session-scoped LocalTunnel supervisor. No background installation or paid resources."""
+import hmac
 import json
 import queue
 import re
@@ -27,6 +28,16 @@ def check(url, *, direct=False):
     with build_opener(*handlers).open(request, timeout=10) as res:
         obj = json.loads(res.read(4096))
         return obj == dict(jsonrpc='2.0', id=nonce, result={})
+
+
+def verify_relay(origin, key, *, direct=False):
+    nonce = secrets.token_hex(16)
+    handlers = [NoRedirect]
+    if direct:
+        handlers.append(ProxyHandler({}))
+    req = Request(origin + '/health/' + nonce)
+    with build_opener(*handlers).open(req, timeout=10) as response:
+        return secrets.compare_digest(response.read(33), hmac.digest(key, nonce.encode(), 'sha256'))
 
 
 def start(cmd, expected, timeout):
@@ -71,7 +82,7 @@ def resume_endpoint(url):
     return match.groups()
 
 
-def supervise(port, route, folder, hours, reconnect_test=False, *, direct=False, name=None):
+def supervise(port, route, folder, hours, reconnect_test=False, *, health_key, direct=False, name=None):
     if not 0 < hours <= 24:
         raise ValueError('Choose a duration above zero and at most 24 hours')
     npm = shutil.which('npm.cmd') or shutil.which('npm')
@@ -99,7 +110,8 @@ def supervise(port, route, folder, hours, reconnect_test=False, *, direct=False,
             misses = 0
             while proc.poll() is None and time.monotonic() < deadline:
                 try:
-                    ok = check(origin + route, direct=direct)
+                    ok = (verify_relay(origin, health_key, direct=direct)
+                          and check(origin + route, direct=direct))
                 except (OSError, ValueError, HTTPException):
                     ok = False
                 if ok:
@@ -117,7 +129,7 @@ def supervise(port, route, folder, hours, reconnect_test=False, *, direct=False,
                     if misses >= 3:
                         break
                 try:
-                    proc.wait(timeout=max(0, min(120 if ok else 10, deadline - time.monotonic())))
+                    proc.wait(timeout=max(0, min(30 if ok else 5, deadline - time.monotonic())))
                 except subprocess.TimeoutExpired:
                     continue
         except (queue.Empty, RuntimeError):

@@ -1,4 +1,5 @@
 """Temporary loopback bridge for SenseHome synthetic MCP reads only."""
+import hmac, re
 import argparse, sys, json, secrets, threading, tempfile
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -7,6 +8,7 @@ root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root / 'agentarts_assets'))
 from capture_e02_readonly import ReadonlyCaptureApp
 allowed = ['sensehome_list_devices', 'sensehome_get_device_state', 'sensehome_get_household_rules']
+health_key = secrets.token_bytes(32)
 route = '/' + secrets.token_urlsafe(22) + '/mcp'
 
 def workflow_result(result):
@@ -42,7 +44,15 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     def do_GET(self):
-        self.send_error(405)
+        match = re.fullmatch(r'/health/([a-f0-9]{32})', self.path)
+        if not match:
+            return self.send_error(405)
+        body = hmac.digest(health_key, match[1].encode(), 'sha256')
+        self.send_response(200)
+        self.send_header('Content-Length', str(len(body)))
+        self.send_header('Cache-Control', 'no-store')
+        self.end_headers()
+        self.wfile.write(body)
 
     def do_POST(self):
         if not secrets.compare_digest(self.path, route):
@@ -104,7 +114,7 @@ if __name__ == '__main__':
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
             supervise(server.server_port, route, d, args.hours, args.test_reconnect,
-                      direct=args.direct_probe, name=name)
+                      health_key=health_key, direct=args.direct_probe, name=name)
         except KeyboardInterrupt:
             pass
         finally:

@@ -11,6 +11,17 @@ import tunnel_session as relay
 
 
 class TunnelGuardTests(unittest.TestCase):
+    def test_relay_proofs_are_bound_to_nonce_and_local_process(self):
+        import hmac
+        key = b'local-only'
+        with patch.object(relay, 'build_opener') as build:
+            def answer(req, timeout):
+                nonce = req.full_url.split('/')[-1]
+                return io.BytesIO(hmac.digest(key, nonce.encode(), 'sha256'))
+            build.return_value.open.side_effect = answer
+            self.assertTrue(relay.verify_relay('https://test.invalid', key))
+            self.assertFalse(relay.verify_relay('https://test.invalid', b'other'))
+
     def test_resume_only_generated_address(self):
         name = 'sh' + 'a' * 16
         route = '/' + 'Z_' * 15 + '/mcp'
@@ -51,4 +62,4 @@ class TunnelGuardTests(unittest.TestCase):
     def test_time_limits(self):
         for hours in [0, -1, 25, float('nan')]:
             with self.assertRaises(ValueError):
-                relay.supervise(1234, '/test', 'unused', hours)
+                relay.supervise(1234, '/test', 'unused', hours, health_key=b'test')

@@ -128,6 +128,61 @@ def _parse_json_loose(raw: str | bytes):
     raise ValueError('AgentArts response is not valid JSON')
 
 
+def _readonly_answer(text):
+    """Handle the low-code runtime's corrected reports, never competing proposals."""
+    blocks = _CODE_FENCE.findall(text)
+    values = [json.loads(part) for part in blocks or [text]]
+    if not all(isinstance(v, dict) for v in values):
+        raise ValueError('expected a structured workflow answer')
+    if len(values) > 1:
+        for v in values:
+            if (v.get('result_kind') != 'read_only_report' or v.get('actions') != []
+                    or v.get('agent_role') != 'inspection-agent' or not v.get('read_id')):
+                raise ValueError('ambiguous workflow answers')
+    for value in values:
+        if value.get('agent_role') == 'inspection-care':
+            inspection = value.get('inspection')
+            care = value.get('care')
+            if (not isinstance(inspection, dict) or not isinstance(care, dict)
+                    or inspection.get('agent_role') not in ('check_agent', 'inspection-agent')
+                    or care.get('agent_role') != 'care-copilot-agent'
+                    or any(obj.get('result_kind') != 'read_only_report' for obj in (inspection, care))
+                    or value.get('result_kind', 'read_only_report') != 'read_only_report'
+                    or not value.get('read_id') or inspection.get('read_id') != value['read_id']
+                    or any(obj.get('actions') != [] for obj in (value, inspection, care))):
+                raise ValueError('inconsistent combined report')
+            value['inspection'] = _readonly_answer(json.dumps(inspection))
+            value['care'] = _readonly_answer(json.dumps(care))
+            if 'checklist' in value and value['checklist'] != value['inspection'].get('checklist'):
+                raise ValueError('conflicting combined checklist')
+            value['result_kind'] = 'read_only_report'
+            value['checklist'] = value['inspection']['checklist']
+        if value.get('result_kind') != 'read_only_report':
+            continue
+        tables = [value, value.get('check', {}), value.get('checklist', {})]
+        if any(not isinstance(t, dict) or t.get('actions', []) != [] for t in tables):
+            raise ValueError('invalid read-only response')
+        observations = [t[k] for t in tables for k in ('observations', 'check.observations')
+                        if k in t and (k == 'observations' or t[k] is not None)]
+        if observations:
+            if not isinstance(observations[0], list) or any(x != observations[0] for x in observations):
+                raise ValueError('conflicting observations')
+            value.setdefault('checklist', {})['observations'] = observations[0]
+            value.pop('observations', None)
+            alias = value.get('check')
+            if alias is not None and set(alias) <= {'observations', 'check.observations', 'scope'}:
+                if 'scope' in alias and alias['scope'] != [
+                        row.get('entity_id') for row in observations[0] if isinstance(row, dict)]:
+                    raise ValueError('inconsistent inspection scope')
+                value.pop('check')
+            value.pop('check.observations', None)
+        if 'actions' not in value and value.get('checklist', {}).get('actions') == []:
+            value['actions'] = []
+    if any(v != values[-1] for v in values):
+        raise ValueError('conflicting workflow answers')
+    return values[-1]
+
+
 def _parse_sse_response(raw_text: str):
     """Extract the final JSON object or assembled delta text from an SSE stream."""
     events = []
@@ -158,6 +213,22 @@ def _parse_sse_response(raw_text: str):
         elif isinstance(parsed, str):
             chunks.append(parsed)
 
+    names = [e.get('event') for e in events]
+    if 'error' in names:
+        raise ValueError('AgentArts reported an SSE error')
+    if any(k in names for k in ('task_start', 'workflow_started', 'workflow_finished', 'workflow_end')):
+        if names[-1] != 'end':
+            raise ValueError('incomplete SSE response')
+        if 'workflow_finished' in names:
+            data = next(e['data'] for e in reversed(events) if e.get('event') == 'workflow_finished')
+            if data.get('status', {}).get('desc') != 'succeeded':
+                raise ValueError('workflow failed')
+            answer = data['outputs']['responseContent']
+        elif 'workflow_end' in names and names[-2] == 'task_end':
+            answer = next(e['data']['answer'] for e in reversed(events) if e.get('event') == 'workflow_end')
+        else:
+            raise ValueError('missing final workflow result')
+        return _readonly_answer(answer)
     for event in reversed(events):
         if set(event) & (_PAYLOAD_MARKERS | {'proposal', 'outputs', 'data'}):
             return event
@@ -212,12 +283,14 @@ def extract_agentarts_result(root, result_path: list[str]) -> tuple[dict, str]:
 
 
 class AgentArtsWorkflow:
-    def __init__(self, url, key, *, result_path='proposal', timeout=20, mode='gateway'):
+    def __init__(self, url, key, *, result_path='proposal', timeout=None, mode='gateway'):
         endpoint = urlsplit(url)
         if endpoint.scheme != 'https' or not endpoint.hostname or endpoint.username or endpoint.password:
             raise ValueError('AgentArts workflow URL must be HTTPS')
         if not key:
             raise ValueError('AgentArts runtime key is required')
+        if timeout is None:
+            timeout = 120 if mode == 'agent' else 20
         if type(timeout) not in (int, float) or not 0 < timeout <= 300:
             raise ValueError('AgentArts timeout must be within 0..300 seconds')
         if mode not in ('gateway', 'household', 'agent'):
@@ -231,6 +304,36 @@ class AgentArtsWorkflow:
     @property
     def last_trace(self):
         return copy.deepcopy(getattr(self._local, 'trace', {}))
+
+    def parallel_inspection_care(self):
+        """Opt-in: two independent billable read-only queries, no retry or write path."""
+        from concurrent.futures import ThreadPoolExecutor
+
+        if self.mode != 'agent':
+            raise ValueError('agent mode required')
+        self._local.trace = {}
+
+        def query(prompt):
+            return self(prompt, ''), self.last_trace
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            (inspection, first), (care, second) = pool.map(query, (
+                '只检查入户门磁和客厅温度，报告状态，不执行操作。',
+                '仅解释SOS超时无人确认的照护预案，不通知，不操作设备。',
+            ))
+        combined = _readonly_answer(json.dumps({
+            'agent_role': 'inspection-care', 'actions': [], 'inspection': inspection,
+            'care': care, 'read_id': inspection.get('read_id'),
+        }))
+        rows = combined['checklist'].get('observations')
+        if (not isinstance(rows, list) or len(rows) != 2
+                or {r.get('entity_id') for r in rows if isinstance(r, dict) and r.get('state') is not None}
+                != {'binary_sensor.front_door', 'sensor.living_temperature'}
+                or not re.fullmatch('[0-9a-f]{10}', combined['read_id'])
+                or 'SOP-002' not in care.get('rule_refs', [])):
+            raise ValueError('incomplete inspection or care report')
+        self._local.trace = {'inspection': first, 'care': second}
+        return combined
 
     def __call__(self, text, context, *, home_context=None):
         session_id = uuid4().hex
