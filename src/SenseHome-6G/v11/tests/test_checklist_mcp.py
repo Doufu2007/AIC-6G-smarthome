@@ -48,6 +48,85 @@ class ChecklistAndMCPTests(unittest.TestCase):
         self.assertIn('light.living', [p['entity_id'] for p in reply['checklist']['preserved']])
         self.assertEqual(reply['checklist']['observations'][0]['state'], 'off')
 
+    def test_leave_home_reads_named_contact_with_native_ha_entity_id(self):
+        self.app.apply_demo_preset({'preset': 'leave_home_ready'})
+        extras = self.app.inventory.extra_states
+        default = extras.pop('binary_sensor.front_door')
+        door = 'binary_sensor.entry_test_contact'
+        extras[door] = dict(default, entity_id=door, name='门磁', aliases=['入户门磁'])
+        unrelated = 'binary_sensor.entry_cabinet_contact'
+        extras[unrelated] = dict(default, entity_id=unrelated, name='鞋柜门磁', aliases=[], state='off')
+        text = '我要出门了，帮我把书房和阳台还亮着的灯关了，客厅别动。顺便看看入户门关了没有。'
+        actions = [{'entity_id': 'light.reading', 'service': 'light.turn_off', 'data': {}}]
+        candidate = {'result_kind': 'proposal', 'intent_type': 'leave_home', 'actions': actions,
+                     'checklist': {'observations': []}}
+
+        for route, card in (
+            ('local', self.app.operator_proposal(text, 'alice')),
+            ('cloud', evaluate_cloud_candidate(text, candidate, self.app.controller, self.app.inventory)),
+        ):
+            with self.subTest(route=route):
+                self.assertEqual(card['status'], 'awaiting_confirmation')
+                self.assertEqual(card['actions'], actions)
+                self.assertIn('RULE-003', card['rule_refs'])
+                self.assertEqual(
+                    [(item['entity_id'], item['state'], item['access'])
+                     for item in card['checklist']['observations']],
+                    [(door, 'on', 'read_only')],
+                )
+
+        del extras[door]
+        card = self.app.operator_proposal(text, 'alice')
+        self.assertEqual(card['checklist']['observations'], [])
+
+    def test_household_leave_home_grounds_cloud_actions_against_local_checklist(self):
+        self.app.apply_demo_preset({'preset': 'leave_home_ready'})
+        text = '我要出门了，帮我把书房和阳台还亮着的灯关了，客厅别动。顺便看看入户门关了没有。'
+
+        class HouseholdWorkflow:
+            mode = 'household'
+            include_study = True
+
+            def __call__(self, query, context, *, home_context):
+                refs = {row['room']: row['ref'] for row in home_context['candidates'] if row['kind'] == 'light'}
+                rooms = ('书房', '阳台') if self.include_study else ('阳台',)
+                return {'intent': {
+                    'schema_version': 1, 'kind': 'control', 'condition': {'state': 'on'},
+                    'steps': [{'select': {'ref': refs[room]}, 'operation': 'off'} for room in rooms],
+                    'exclude': [{'ref': refs['客厅']}],
+                }}
+
+        workflow = self.app.workflow = HouseholdWorkflow()
+        client = self.app.controller.client
+        dispatches = client.calls
+        with self.subTest(candidate='matched'):
+            card = self.app.operator_proposal(text, 'alice')
+            self.assertEqual(card['status'], 'awaiting_confirmation')
+            self.assertEqual(card['planning_origin'], 'agentarts_intent')
+            self.assertEqual(card['actions'], [{'entity_id': 'light.reading', 'service': 'light.turn_off', 'data': {}}])
+            checklist = card['checklist']
+            self.assertEqual([item['entity_id'] for item in checklist['skipped']], ['light.patio'])
+            self.assertEqual({item['entity_id'] for item in checklist['preserved']}, {'light.living', 'climate.living'})
+            self.assertEqual([(item['entity_id'], item['state']) for item in checklist['observations']],
+                             [('binary_sensor.front_door', 'on')])
+            self.assertIn('light.patio', checklist['watched_dependencies'])
+            self.assertEqual(client.calls, dispatches)
+            self.app.apply_demo_preset({'preset': 'inject_state_drift', 'entity_id': 'light.patio'})
+            dispatches = client.calls
+            with self.assertRaisesRegex(ValueError, 'dependency changed'):
+                self.app.confirm({'proposal_id': card['proposal_id'], 'digest': card['digest'],
+                                  'request_id': 'req-cloud-drift', 'confirmed': True}, owner='alice')
+            self.assertEqual(client.calls, dispatches)
+
+        with self.subTest(candidate='missing required action'):
+            self.app.apply_demo_preset({'preset': 'leave_home_ready'})
+            dispatches = client.calls
+            workflow.include_study = False
+            card = self.app.operator_proposal(text, 'alice')
+            self.assertEqual(card['status'], 'clarification')
+            self.assertEqual(card['actions'], [])
+            self.assertEqual(client.calls, dispatches)
+
     def test_edge_guardrail_blocks_hallucinated_cloud_exclusions_and_readonly_targets(self):
         self.app.apply_demo_preset({'preset': 'leave_home_ready'})
         # Cloud LLM tries to turn off living room light despite "客厅别动"

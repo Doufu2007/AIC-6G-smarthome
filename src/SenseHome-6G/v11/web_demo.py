@@ -284,7 +284,10 @@ class DemoApp:
                 allow_batches=not untrusted and source == 'local-intent' and intent.get('kind') == 'control',
             )
             if untrusted:
-                validate_control_grounding(text, candidate['actions'], self.controller, expected)
+                if source == 'agentarts' and references is not None and intent['kind'] == 'control':
+                    candidate = self._ground_household_control(text, candidate, expected)
+                else:
+                    validate_control_grounding(text, candidate['actions'], self.controller, expected)
                 if source in ('deepseek', 'local_model') and intent['kind'] == 'query':
                     validate_query_grounding(text, candidate, self.inventory)
             elif len(candidate['actions']) > 8:
@@ -715,6 +718,13 @@ class DemoApp:
             if local_candidate.get('care_advisory'):
                 card['care_advisory'] = local_candidate['care_advisory']
             return card
+        if re.search(r'和|与|及|、', value):
+            try:
+                read_intent = self._explicit_read_intent(value)
+            except IntentError as exc:
+                return self.clarify('needs_clarification', str(exc))
+            if read_intent is not None:
+                return self.resolve_household_intent(text, owner, read_intent, source='local-intent')
         read = re.fullmatch(
             r'(?:请问|看看|查看|查询)?(.+?)(?:现在|目前)?'
             r'(?:什么状态|(?:设定|设在|设置为)多少度|(?:开度|开了|开)多少)', value,
@@ -812,7 +822,8 @@ class DemoApp:
         return card
 
     def _explicit_read_intent(self, normalized):
-        match = re.fullmatch(r'(?:请|帮我)?(?:看看|查看|查询|告诉我)([^，,；;]+?)(?:的状态)?', normalized)
+        match = re.fullmatch(r'(?:请|帮我)?(?:看看|告诉我|(?:只|仅)?(?:查看|查询)|(?:只|仅)查)'
+                             r'([^，,；;]+?)(?:的状态)?', normalized)
         if match is None:
             return None
         selectors = []
@@ -826,6 +837,24 @@ class DemoApp:
             device, = candidates
             selectors.append({'select': {'area': device['room'], 'name': device['name']}, 'operation': 'read'})
         return {'kind': 'query', 'steps': selectors}
+
+    def _ground_household_control(self, text, candidate, expected):
+        local = plan_local_checklist(text, self.controller, self.inventory, self.care)
+        if local is None or local.get('agent_role') != 'leave-home-agent':
+            validate_control_grounding(text, candidate['actions'], self.controller, expected)
+            return candidate
+        if local['result_kind'] != candidate['result_kind'] or local['actions'] != candidate['actions']:
+            raise IntentError('云端候选与原指令的本地检查单不一致，请重新生成。')
+
+        states = {action['entity_id']: 'on' for action in local['actions']}
+        states.update({item['entity_id']: 'off' for item in local['checklist']['skipped']})
+        missing = states.keys() - expected.keys()
+        if missing:
+            expected.update(self.controller.snapshot(missing))
+        if any(eid not in expected or expected[eid].get('state') != state or expected[eid].get('read_error_type')
+               for eid, state in states.items()):
+            raise IntentError('识别离家检查范围时设备状态已变化，请重新生成。')
+        return local
 
     def _ground_cloud_checklist(self, text, candidate):
         actions = candidate.get('actions')

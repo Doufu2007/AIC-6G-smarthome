@@ -53,7 +53,7 @@ HOUSEHOLD_RULES: list[dict[str, Any]] = [
         'category': 'inspection',
         'version': '2026.11',
         'scope': ['门口', '客厅'],
-        'summary': '离家检查默认附带读取入户门磁(binary_sensor.front_door)实时状态并标注采样时间；离线或状态未知时必须提示无法核实，绝不生成门磁/摄像头控制动作。',
+        'summary': '离家检查默认附带读取本地设备目录中的入户门磁实时状态并标注采样时间；离线或状态未知时必须提示无法核实，绝不生成门磁/摄像头控制动作。',
         'exceptions': ['无例外；只读实体永久禁止写操作。'],
     },
     {
@@ -115,6 +115,10 @@ CARE_SOPS: list[dict[str, Any]] = [
 _LEAVE_KEYWORDS = ('出门', '离家', '离开家', '出去了', '外出了', '离开一下', '出发了')
 _RULE_HINTS = ('平时', '约定', '习惯', '惯例', '规矩', '离家约定', '规则')
 _DOOR_KEYWORDS = ('入户门', '大门', '门磁', '门关', '锁门', '门开', '门口')
+_FRONT_DOOR_NAME = re.compile(
+    r'(?:入户门|进户门|大门|前门|玄关门)(?:门?磁|传感器|开合传感器)?'
+    r'|(?:frontdoor|entrydoor)(?:contact|sensor|contactsensor)?', re.IGNORECASE,
+)
 _INSPECT_KEYWORDS = ('巡检', '检查一下全屋', '全屋状态', '看看家里', '检查门窗', '看看门')
 _EXPLICIT_READONLY_KEYWORDS = ('只检查', '仅检查', '只查看', '仅查看', '只查询', '仅查询', '报告状态', '不要执行操作', '不要执行任何操作', '不执行操作')
 _CARE_KEYWORDS = ('sos', 'SOS', '照护', '求助', '应急预案', '老人求助')
@@ -124,6 +128,17 @@ _DIRECT_NEGATION_PREFIXES = ('不要打开', '别打开', '不要开', '别开',
 
 def _norm(text: str) -> str:
     return re.sub(r'\s+', '', unicodedata.normalize('NFKC', text or ''))
+
+
+def _front_door_contact_id(devices: list[dict[str, Any]]) -> str | None:
+    contacts = [d for d in devices if d['kind'] == 'binary_sensor' and d['access'] == 'read_only']
+    named = [
+        d['entity_id'] for d in contacts if d.get('device_class') == 'door'
+        and any(_FRONT_DOOR_NAME.fullmatch(_norm(label)) for label in [d['name'], *d.get('aliases', ())])
+    ]
+    if len(named) == 1:
+        return named[0]
+    return next((d['entity_id'] for d in contacts if d['entity_id'] == 'binary_sensor.front_door'), None)
 
 
 def get_rules_catalog(query: str | None = None, category: str | None = None) -> dict[str, Any]:
@@ -266,7 +281,7 @@ def _is_inspection_request(text: str) -> bool:
 
 def _is_explicit_readonly_request(text: str) -> bool:
     normalized = _norm(text)
-    return any(k in normalized for k in _EXPLICIT_READONLY_KEYWORDS)
+    return normalized.startswith(('只查', '仅查')) or any(k in normalized for k in _EXPLICIT_READONLY_KEYWORDS)
 
 
 def _mentioned_entities(text: str, devices: list[dict[str, Any]]) -> list[str]:
@@ -544,9 +559,11 @@ def evaluate_cloud_candidate(
             obs_ids.append(item['entity_id'])
         elif isinstance(item, str) and item in device_map:
             obs_ids.append(item)
-    if any(k in _norm(text) for k in _DOOR_KEYWORDS) and 'binary_sensor.front_door' in device_map:
-        if 'binary_sensor.front_door' not in obs_ids:
-            obs_ids.append('binary_sensor.front_door')
+    if any(k in norm_text for k in _DOOR_KEYWORDS):
+        door_contact = _front_door_contact_id(devices)
+        if door_contact is not None:
+            obs_ids.append(door_contact)
+            rule_refs.append('RULE-003')
 
     verified_observations = [
         _format_observation(device_map[eid], inventory.get_device_state(eid))
@@ -890,8 +907,10 @@ def plan_local_checklist(text: str, controller: Any, inventory: Any, care_store:
 
     observations = []
     check_door = used_household_rule or any(k in normalized for k in _DOOR_KEYWORDS) or not mentioned_rooms
-    if check_door and 'binary_sensor.front_door' in device_map:
-        observations.append('binary_sensor.front_door')
+    if check_door:
+        door_contact = _front_door_contact_id(devices)
+        if door_contact is not None:
+            observations.append(door_contact)
     if '温度' in normalized and 'sensor.living_temperature' in device_map:
         observations.append('sensor.living_temperature')
 
