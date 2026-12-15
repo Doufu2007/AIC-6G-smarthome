@@ -11,6 +11,24 @@ import tunnel_session as relay
 
 
 class TunnelGuardTests(unittest.TestCase):
+    def test_resume_only_generated_address(self):
+        name = 'sh' + 'a' * 16
+        route = '/' + 'Z_' * 15 + '/mcp'
+        url = 'https://' + name + '.loca.lt' + route
+        self.assertEqual(relay.resume_endpoint(url), (name, route))
+        for bad in [url + '?x', url.replace('https:', 'http:'),
+                    url.replace('.lt/', '.lt.example/'), url[:-1], '']:
+            with self.assertRaises(ValueError):
+                relay.resume_endpoint(bad)
+
+    def test_direct_probe_preserves_redirect_guard(self):
+        with patch.object(relay, 'build_opener') as build:
+            build.return_value.open.return_value = io.BytesIO(b'{}')
+            self.assertFalse(relay.check('https://test.invalid', direct=True))
+            guard, proxy = build.call_args.args
+            self.assertIs(guard, relay.NoRedirect)
+            self.assertEqual(proxy.proxies, {})
+
     def test_other_address_is_terminated(self):
         process = Mock(stdout=io.StringIO('your url is: https://other.invalid\n'))
         process.poll.return_value = None

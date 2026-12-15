@@ -84,17 +84,27 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == '__main__':
-    from tunnel_session import supervise
+    import os
+    from tunnel_session import resume_endpoint, supervise
     parser = argparse.ArgumentParser()
     parser.add_argument('--hours', type=float, default=1.0)
     parser.add_argument('--test-reconnect', action='store_true')
+    parser.add_argument('--direct-probe', action='store_true',
+                        help='Use a direct HTTPS connection for relay health checks')
+    parser.add_argument('--resume', action='store_true',
+                        help='Retry your own endpoint from SENSEHOME_TUNNEL_URL')
     args = parser.parse_args()
+    previous = os.environ.pop('SENSEHOME_TUNNEL_URL', '')
+    name = None
+    if args.resume:
+        name, route = resume_endpoint(previous)
     with tempfile.TemporaryDirectory() as d, ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server:
         app = ReadonlyCaptureApp(d, secrets.token_urlsafe(32), secrets.token_urlsafe(32))
         print('Temporary log:', d, flush=True)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
-            supervise(server.server_port, route, d, args.hours, args.test_reconnect)
+            supervise(server.server_port, route, d, args.hours, args.test_reconnect,
+                      direct=args.direct_probe, name=name)
         except KeyboardInterrupt:
             pass
         finally:
