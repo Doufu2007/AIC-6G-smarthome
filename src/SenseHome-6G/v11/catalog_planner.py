@@ -223,7 +223,7 @@ def command_variants(clause):
         current = current[context.end():]
         result.append(current)
     for _ in range(8):
-        match = re.match(r'请你|请|麻烦|帮我|劳驾|给我|给|按顺序|接着', current)
+        match = re.match(r'能不能帮我|劳烦|辛苦你|拜托你|请你|请|麻烦[你您]?|帮忙|帮我|劳驾|给我|给|按顺序|接着', current)
         if not match:
             break
         current = current[match.end():]
@@ -236,7 +236,7 @@ def command_variants(clause):
         result.append(current[1:])
     for value in list(result):
         for _ in range(3):
-            ending = re.search(r'(?:[,，]?谢谢|一下|吧|啦|喽)$', value)
+            ending = re.search(r'(?:[,，]?谢谢|一下|吧|啦|喽|呀|呗)$', value)
             if ending is None:
                 break
             value = value[:ending.start()]

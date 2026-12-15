@@ -683,7 +683,7 @@ async function loadCare() {
     item.status === 'unavailable' || item.status === 'error'));
   const list = el('care-list');
   list.replaceChildren();
-  if (!incidents.length) return empty(list, '暂无照护事件。点击上方“触发模拟 SOS”即可体验本地状态机与照护协同研判。');
+  if (!incidents.length) return empty(list, '暂无照护事件。点击上方“触发模拟事件”即可体验本地状态机与照护协同研判。');
   const steps = {
     sos_received: '收到 SOS 事件',
     initial_notice: '初始通知已投递至演示收件箱',
@@ -692,7 +692,14 @@ async function loadCare() {
   };
   for (const incident of incidents) {
     const incId = incident.id || incident.event_id;
-    const { article, header } = record((incident.area_id || '未分组') + ' · SOS', incident.status);
+    const { article, header } = record((incident.area_id || '未分组') + ' · ' + (incident.title || 'SOS'), incident.status);
+    if (incident.simulation) {
+      article.append(node('p', incident.instruction));
+      for (const msg of incident.notifications) {
+        article.append(node('p', displayTime(msg.delivered_at) + ' · ' + msg.recipient +
+          '模拟收件箱 · ' + (msg.kind === 'initial' ? '首次提醒' : msg.kind === 'suppression_failed' ? '喷淋失败再提醒' : '超时升级'), 'detail'));
+      }
+    }
     article.append(node('p', ['来源 ' + (incident.source === 'home_assistant' ? 'Home Assistant' : '模拟'),
       incident.source_entity_id].filter(Boolean).join(' · '), 'detail'));
     const controls = node('div', '', 'card-actions');
@@ -701,7 +708,7 @@ async function loadCare() {
       careAdvisories.set(incId, adv);
       await loadCare();
     }));
-    controls.append(adviseBtn);
+    if (incident.type === 'sos') controls.append(adviseBtn);
     if (incident.status === 'pending_ack') {
       const ack = button('家属确认', () => busy(ack, 'care-feedback', async () => {
         await api('/care/incidents/' + encodeURIComponent(incId) + '/ack', {});
@@ -964,7 +971,37 @@ el('replay-button').addEventListener('click', replayLastCommand);
 el('care-form').addEventListener('submit', (event) => {
   event.preventDefault();
   busy(event.currentTarget.querySelector('button'), 'care-feedback', async () => {
-    const created = await api('/care/events', { event_id: randomId(), area_id: el('care-room').value });
+    let sound;
+    try {
+      sound = new AudioContext();
+      await sound.resume();
+    } catch { sound = null; }
+    const scenario = el('care-kind').value;
+    let created;
+    try {
+      const base = {event_id: randomId(), area_id: el('care-room').value};
+      const report = scenario === 'fire' ? {
+        serviceId: 'smokeDetector', data: {alarm: 1, smokeConcentration: 12, temperature: 38, humidity: 45}
+      } : scenario === 'voice_help' ? {serviceId: 'transcript', text: '快来人，救命啊！'} : null;
+      created = report ? await api('/care/replay', {...base, report})
+        : await api('/care/events', {...base, scenario});
+      if (sound && sound.state === 'running') {
+        const gain = sound.createGain();
+        gain.gain.value = 0.045;
+        gain.connect(sound.destination);
+        for (const offset of [0, 0.35, 0.7]) {
+          const tone = sound.createOscillator();
+          tone.frequency.value = 740;
+          tone.connect(gain);
+          tone.start(sound.currentTime + offset);
+          tone.stop(sound.currentTime + offset + 0.18);
+        }
+        el('alarm-note').textContent = '已请求播放演练提示音。仅本地模拟，无外发。';
+      } else el('alarm-note').textContent = '声音不可用，请查看模拟收件箱。';
+    } finally {
+      if (sound) setTimeout(() => sound.close(), 1300);
+    }
+    if (scenario !== 'sos') return loadCare();
     const adv = await api('/care/incidents/' + encodeURIComponent(created.id) + '/advise', {});
     careAdvisories.set(created.id, adv);
     await loadCare();

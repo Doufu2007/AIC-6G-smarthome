@@ -7,6 +7,19 @@ import sqlite3
 import time
 
 
+# Only labels from simulated upstream devices. No raw household media is stored.
+ROUTES = {
+    'fall': ('疑似跌倒', '医疗值班室'),
+    'distress': ('身体不适', '医疗值班室'),
+    'voice_help': ('语音求救', '应急值班室'),
+    'danger': ('紧急求助', '应急值班室'),
+    'intrusion': ('疑似入室盗窃', '安保值班室'),
+    'fight': ('疑似肢体冲突', '安保值班室'),
+    'fire': ('火情告警', '消防值班室'),
+    'fire_failed': ('火情告警 · 模拟喷淋失败', '消防值班室'),
+}
+
+
 class CareStore:
     def __init__(self, db_path, *, ack_timeout_seconds=30, now=time.time):
         if (type(ack_timeout_seconds) not in (int, float)
@@ -32,6 +45,8 @@ class CareStore:
                 )
             ''')
             columns = {row['name'] for row in db.execute('PRAGMA table_info(incidents)')}
+            if 'scenario' not in columns:
+                db.execute("ALTER TABLE incidents ADD COLUMN scenario TEXT NOT NULL DEFAULT 'sos'")
             if 'source' not in columns:
                 db.execute("ALTER TABLE incidents ADD COLUMN source TEXT NOT NULL DEFAULT 'simulated'")
             if 'source_entity_id' not in columns:
@@ -82,11 +97,33 @@ class CareStore:
             at = incident['escalated_at']
             timeline.append({'kind': 'escalation_notice', 'at': at})
             notices.append(cls._notice(event_id, 'escalation', at))
-        return {**incident, 'event_id': event_id, 'type': 'sos',
+        scenario = incident.pop('scenario')
+        if scenario in ROUTES:
+            title, department = ROUTES[scenario]
+            incident.update(title=title, simulation=True, external_sent=False, actions=[],
+                            instruction='演练中。真实火情请立即报警并安全撤离。' if scenario in ('fire', 'fire_failed')
+                            else '演练中。请在安全处核实情况，紧急时立即向当地应急部门求助。')
+            notices = [dict(item, recipient=target, id=item['id'] + ':' + target)
+                       for item in notices for target in ('户主', department)]
+            if scenario in ('fire', 'fire_failed'):
+                timeline.append(dict(kind='模拟喷淋启动，未连接实体设备', at=created_at))
+                if scenario == 'fire_failed':
+                    timeline.append(dict(kind='模拟喷淋失败，立即再次提醒', at=created_at))
+                    for target in ('户主', department):
+                        message = cls._notice(event_id, 'suppression_failed', created_at)
+                        message.update(recipient=target, id=message['id'] + ':' + target)
+                        notices.append(message)
+                if incident['escalated_at'] is not None:
+                    timeline.append(dict(kind='火情未获确认，模拟再次报警', at=incident['escalated_at']))
+                timeline.sort(key=lambda event: event['at'])
+        return {**incident, 'event_id': event_id, 'type': scenario,
                 'timeline': timeline, 'notifications': notices}
 
     def create_event(self, event_id, *, area_id='bedroom', occurred_at=None,
-                     source='simulated', source_entity_id=None):
+                     source='simulated', source_entity_id=None, scenario='sos'):
+        if not isinstance(scenario, str) or (scenario != 'sos' and (
+                scenario not in ROUTES or source != 'simulated')):
+            raise ValueError('unknown simulation scenario')
         self._check_id(event_id)
         if source not in ('simulated', 'home_assistant'):
             raise ValueError('invalid SOS source')
@@ -108,16 +145,16 @@ class CareStore:
             self._expire(db, now)
             prior = db.execute('SELECT * FROM incidents WHERE id=?', (event_id,)).fetchone()
             if prior is not None:
-                if (prior['area_id'] != area_id or prior['source'] != source
+                if (prior['scenario'] != scenario or prior['area_id'] != area_id or prior['source'] != source
                         or prior['source_entity_id'] != source_entity_id
                         or (occurred_at is not None and prior['occurred_at'] != occurred_at)):
                     raise ValueError('event ID already exists with a different payload')
                 return self._result(prior)
             db.execute('''INSERT INTO incidents
-                          (id, area_id, occurred_at, created_at, deadline_at, status, source, source_entity_id)
-                          VALUES (?, ?, ?, ?, ?, 'pending_ack', ?, ?)''',
+                          (id, area_id, occurred_at, created_at, deadline_at, status, source, source_entity_id, scenario)
+                          VALUES (?, ?, ?, ?, ?, 'pending_ack', ?, ?, ?)''',
                        (event_id, area_id, now if occurred_at is None else occurred_at,
-                        now, now + self.ack_timeout_seconds, source, source_entity_id))
+                        now, now + self.ack_timeout_seconds, source, source_entity_id, scenario))
             return self._result(db.execute('SELECT * FROM incidents WHERE id=?', (event_id,)).fetchone())
 
     def get_incident(self, event_id):

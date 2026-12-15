@@ -922,6 +922,8 @@ class DemoApp:
         incident = self.care.get_incident(incident_id)
         if incident is None:
             raise KeyError(incident_id)
+        if incident['type'] != 'sos':
+            raise ValueError('SOS advice is unavailable for simulated emergency scenarios')
         base_advisory = build_care_advisory(incident, self.inventory, self.sensing_report(),
                                            source='local-care-copilot')
         if self.workflow is not None and getattr(self.workflow, 'mode', 'gateway') == 'gateway':
@@ -1184,10 +1186,33 @@ class DemoApp:
         if method == 'GET' and path == '/api/v1/care/incidents':
             return dict(incidents=self.care.list_incidents(),
                         care_monitor=self.care_monitor.health() if self.care_monitor else [])
+        if method == 'POST' and path == '/api/v1/care/replay':
+            if role != 'operator':
+                raise PermissionError('operator required')
+            if set(body) != {'event_id', 'area_id', 'report'}:
+                raise ValueError('expected a simulated sensor report')
+            report = body['report']
+            if not isinstance(report, dict):
+                raise ValueError('invalid report')
+            if report.get('serviceId') == 'smokeDetector':
+                data = report.get('data')
+                if not isinstance(data, dict) or type(data.get('alarm')) is not int or data['alarm'] not in (0, 1):
+                    raise ValueError('expected a binary simulated smoke alarm')
+                scenario = 'fire' if data['alarm'] else None
+            elif report.get('serviceId') == 'transcript' and isinstance(report.get('text'), str):
+                phrase = report['text'].strip(' ，。！!?？')
+                scenario = 'voice_help' if re.fullmatch(
+                    r'(?:快|来人|快来人)?[，, ]*(?:救命|救救我|帮帮我|我需要帮助)[啊呀]?', phrase) else None
+            else:
+                raise ValueError('unknown simulated input')
+            if not scenario:
+                return dict(triggered=False, actions=[], external_sent=False)
+            return self.care.create_event(body['event_id'], area_id=body['area_id'], scenario=scenario)
         if method == 'POST' and path == '/api/v1/care/events':
-            if set(body) - {'event_id', 'area_id'} or 'event_id' not in body:
+            if set(body) - {'event_id', 'area_id', 'scenario'} or 'event_id' not in body:
                 raise ValueError('provide an event ID and optional area')
-            return self.care.create_event(body['event_id'], area_id=body.get('area_id', 'bedroom'))
+            return self.care.create_event(body['event_id'], area_id=body.get('area_id', 'bedroom'),
+                                          scenario=body.get('scenario', 'sos'))
         advise = re.fullmatch(r'/api/v1/care/incidents/([A-Za-z0-9_-]+)/advise', path)
         if method == 'POST' and advise:
             return self.advise_care_incident(advise.group(1))

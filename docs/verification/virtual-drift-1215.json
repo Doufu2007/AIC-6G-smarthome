@@ -1,0 +1,163 @@
+{
+  "scope": "synthetic only",
+  "seed": 1215,
+  "models": {
+    "target_state": {
+      "correct": 16,
+      "total": 24,
+      "wrong": 8,
+      "abstain": 0
+    },
+    "state_action": {
+      "correct": 8,
+      "total": 24,
+      "wrong": 0,
+      "abstain": 16
+    },
+    "state_action_csi": {
+      "correct": 24,
+      "total": 24,
+      "wrong": 0,
+      "abstain": 0
+    }
+  },
+  "drift": {
+    "mode": "offline_drift_comparison",
+    "area_id": "书房",
+    "seed": 42,
+    "label_budget_per_round": 4,
+    "rounds": [
+      {
+        "name": "drift-1",
+        "selected": {
+          "fixed": [
+            "round-02-08",
+            "round-02-06",
+            "round-02-03",
+            "round-02-09"
+          ],
+          "adaptive": [
+            "round-02-08",
+            "round-02-06",
+            "round-02-03",
+            "round-02-09"
+          ]
+        },
+        "scores": {
+          "frozen": {
+            "total": 12,
+            "correct": 12,
+            "wrong": 0,
+            "abstain": 0
+          },
+          "fixed": {
+            "total": 12,
+            "correct": 12,
+            "wrong": 0,
+            "abstain": 0
+          },
+          "adaptive": {
+            "total": 12,
+            "correct": 12,
+            "wrong": 0,
+            "abstain": 0
+          }
+        }
+      },
+      {
+        "name": "drift-2",
+        "selected": {
+          "fixed": [
+            "round-04-06",
+            "round-04-08",
+            "round-04-03",
+            "round-04-10"
+          ],
+          "adaptive": [
+            "round-04-03",
+            "round-04-10",
+            "round-04-11",
+            "round-04-07"
+          ]
+        },
+        "scores": {
+          "frozen": {
+            "total": 12,
+            "correct": 12,
+            "wrong": 0,
+            "abstain": 0
+          },
+          "fixed": {
+            "total": 12,
+            "correct": 12,
+            "wrong": 0,
+            "abstain": 0
+          },
+          "adaptive": {
+            "total": 12,
+            "correct": 12,
+            "wrong": 0,
+            "abstain": 0
+          }
+        }
+      },
+      {
+        "name": "drift-3",
+        "selected": {
+          "fixed": [
+            "round-06-09",
+            "round-06-11",
+            "round-06-06",
+            "round-06-03"
+          ],
+          "adaptive": [
+            "round-06-06",
+            "round-06-12",
+            "round-06-07",
+            "round-06-08"
+          ]
+        },
+        "scores": {
+          "frozen": {
+            "total": 12,
+            "correct": 12,
+            "wrong": 0,
+            "abstain": 0
+          },
+          "fixed": {
+            "total": 12,
+            "correct": 12,
+            "wrong": 0,
+            "abstain": 0
+          },
+          "adaptive": {
+            "total": 12,
+            "correct": 12,
+            "wrong": 0,
+            "abstain": 0
+          }
+        }
+      }
+    ],
+    "final": {
+      "frozen": {
+        "total": 12,
+        "correct": 12,
+        "wrong": 0,
+        "abstain": 0
+      },
+      "fixed": {
+        "total": 12,
+        "correct": 12,
+        "wrong": 0,
+        "abstain": 0
+      },
+      "adaptive": {
+        "total": 12,
+        "correct": 12,
+        "wrong": 0,
+        "abstain": 0
+      }
+    }
+  }
+}

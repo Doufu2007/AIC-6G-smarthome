@@ -170,7 +170,16 @@
                 <option value="卫生间">卫生间</option>
                 <option value="书房">书房</option>
               </select>
-              <button type="submit" class="primary">触发模拟 SOS</button>
+              <label for="care-kind">模拟事件</label>
+              <select id="care-kind">
+                <option value="sos">SOS 按钮</option>
+                <option value="fall">疑似跌倒</option><option value="distress">身体不适</option>
+                <option value="voice_help">语音求救（转写回放）</option><option value="danger">紧急求助</option>
+                <option value="fire">火情（IoTDA 报文回放）</option><option value="fire_failed">模拟喷淋失败</option><option value="intrusion">疑似入室盗窃</option>
+                <option value="fight">疑似肢体冲突</option>
+              </select>
+              <button type="submit" class="primary">触发模拟事件</button>
+              <span role="status" id="alarm-note">仅本地提示音与模拟收件箱，不会报警或控制设备。</span>
             </form>
             <button type="button" id="refresh-care" class="secondary"><span aria-hidden="true">↻</span> 刷新事件</button>
           </div>
