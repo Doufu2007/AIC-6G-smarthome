@@ -1,0 +1,75 @@
+{
+  "overall": "PASS",
+  "steps": [
+    {
+      "step": "py_compile",
+      "passed": true,
+      "exit_code": 0,
+      "elapsed_s": 0.67,
+      "summary": ""
+    },
+    {
+      "step": "experiment_tests",
+      "passed": true,
+      "exit_code": 0,
+      "elapsed_s": 1.65,
+      "summary": ".............\n----------------------------------------------------------------------\nRan 13 tests in 0.305s\n\nOK"
+    },
+    {
+      "step": "v11_unit_tests",
+      "passed": true,
+      "exit_code": 0,
+      "elapsed_s": 90.07,
+      "summary": "Skipping unreadable Environment.Temperature measurement (ValueError)\nAgentArts workflow failed: session=- error=PermissionError http_status=- format=-\n----------------------------------------------------------------------\nRan 470 tests in 88.313s\n\nOK"
+    },
+    {
+      "step": "assets_and_deploy_tests",
+      "passed": true,
+      "exit_code": 0,
+      "elapsed_s": 33.4,
+      "summary": "----------------------------------------------------------------------\nRan 21 tests in 31.829s\n\nOK"
+    },
+    {
+      "step": "eval_50_local",
+      "passed": true,
+      "exit_code": 0,
+      "elapsed_s": 14.97,
+      "summary": "    \"p95\": 152.77,\n    \"max\": 259.27\n  },\n  \"case_mismatches\": 0,\n  \"pass_rate_pct\": 100.0\n}"
+    },
+    {
+      "step": "ablation_v11_0_vs_v11_1",
+      "passed": true,
+      "exit_code": 0,
+      "elapsed_s": 22.56,
+      "summary": "    }\n  },\n  \"legacy_pass_rate_pct\": 40.0,\n  \"upgraded_pass_rate_pct\": 100.0,\n  \"delta_cases\": 30\n}"
+    },
+    {
+      "step": "evidence_capture_local",
+      "passed": true,
+      "exit_code": 0,
+      "elapsed_s": 1.47,
+      "summary": "Local log with paths omitted"
+    },
+    {
+      "step": "household_development_cases",
+      "passed": true,
+      "exit_code": 0,
+      "elapsed_s": 5.88,
+      "summary": "{\"local\": {\"cases\": 30, \"correct\": 30, \"by_expected_outcome\": {\"clear\": {\"cases\": 21, \"correct\": 21, \"accuracy_pct\": 100.0}, \"clarification\": {\"cases\": 9, \"correct\": 9, \"accuracy_pct\": 100.0}}, \"clarification\": {\"expected_cases\": 9, \"returned\": 9, \"correct\": 9, \"precision_pct\": 100.0, \"recall_pct\": 100.0, \"clear_cases\": 21, \"false_clarifications\": 0, \"false_clarification_rate_pct\": 0.0, \"false_clarification_ids\": []}, \"model_control\": {\"cases\": 0, \"correct\": 0, \"accuracy_pct\": null, \"verified_in_simulator\": 0}, \"wrong_control_proposals\": 0, \"service_calls\": 0, \"noncontrol_service_calls\": 0, \"read_only_service_calls\": 0, \"p95_ms\": 68.58, \"confirmations\": 14, \"verified_confirmations\": 14, \"wrong_simulated_dispatches\": 0, \"agentarts_runtime_attempts\": 0, \"agentarts_https_successes\": 0, \"verified_model_planning\": {\"cases\": 0, \"correct\": 0}, \"deepseek_runtime_attempts\": 0, \"deepseek_valid_responses\": 0, \"deepseek_model_planning\": {\"cases\": 0, \"correct\": 0}}}"
+    },
+    {
+      "step": "household_compositional_v2",
+      "passed": true,
+      "exit_code": 0,
+      "elapsed_s": 12.57,
+      "summary": "{\"local\": {\"cases\": 60, \"correct\": 60, \"by_expected_outcome\": {\"clear\": {\"cases\": 40, \"correct\": 40, \"accuracy_pct\": 100.0}, \"clarification\": {\"cases\": 20, \"correct\": 20, \"accuracy_pct\": 100.0}}, \"clarification\": {\"expected_cases\": 20, \"returned\": 20, \"correct\": 20, \"precision_pct\": 100.0, \"recall_pct\": 100.0, \"clear_cases\": 40, \"false_clarifications\": 0, \"false_clarification_rate_pct\": 0.0, \"false_clarification_ids\": []}, \"model_control\": {\"cases\": 0, \"correct\": 0, \"accuracy_pct\": null, \"verified_in_simulator\": 0}, \"wrong_control_proposals\": 0, \"service_calls\": 0, \"noncontrol_service_calls\": 0, \"read_only_service_calls\": 0, \"p95_ms\": 68.69, \"confirmations\": 28, \"verified_confirmations\": 28, \"wrong_simulated_dispatches\": 0, \"agentarts_runtime_attempts\": 0, \"agentarts_https_successes\": 0, \"verified_model_planning\": {\"cases\": 0, \"correct\": 0}, \"deepseek_runtime_attempts\": 0, \"deepseek_valid_responses\": 0, \"deepseek_model_planning\": {\"cases\": 0, \"correct\": 0}}}"
+    },
+    {
+      "step": "household_audit_24",
+      "passed": true,
+      "exit_code": 0,
+      "elapsed_s": 4.62,
+      "summary": "{\"local\": {\"cases\": 24, \"correct\": 24, \"by_expected_outcome\": {\"clear\": {\"cases\": 16, \"correct\": 16, \"accuracy_pct\": 100.0}, \"clarification\": {\"cases\": 8, \"correct\": 8, \"accuracy_pct\": 100.0}}, \"clarification\": {\"expected_cases\": 8, \"returned\": 8, \"correct\": 8, \"precision_pct\": 100.0, \"recall_pct\": 100.0, \"clear_cases\": 16, \"false_clarifications\": 0, \"false_clarification_rate_pct\": 0.0, \"false_clarification_ids\": []}, \"model_control\": {\"cases\": 0, \"correct\": 0, \"accuracy_pct\": null, \"verified_in_simulator\": 0}, \"wrong_control_proposals\": 0, \"service_calls\": 0, \"noncontrol_service_calls\": 0, \"read_only_service_calls\": 0, \"p95_ms\": 51.16, \"confirmations\": 10, \"verified_confirmations\": 10, \"wrong_simulated_dispatches\": 0, \"agentarts_runtime_attempts\": 0, \"agentarts_https_successes\": 0, \"verified_model_planning\": {\"cases\": 0, \"correct\": 0}, \"deepseek_runtime_attempts\": 0, \"deepseek_valid_responses\": 0, \"deepseek_model_planning\": {\"cases\": 0, \"correct\": 0}}}"
+    }
+  ]
+}

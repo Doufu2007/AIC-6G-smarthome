@@ -1,0 +1,695 @@
+{
+  "upfall": {
+    "record": "https://zenodo.org/records/12773013",
+    "sha256": [
+      "b1e7ddeee6faa546a0d5eedb6695146b6080415a2c30d7b2eb39cc64750ec92d",
+      "fbde70938c6295c7b8aaea485af79bdac32162289a7fac39fc3a5e4d66fe6f2b",
+      "1ae18fd178f96811fce3cffbbe8076cfe300447aa4f1c943bb94c031cee152f5",
+      "2740da96035fb94554c04972a19d94945c431dda326e90a51cdb39d2621488fd",
+      "26154622d2585ab1eaccda13dc0139ec412157aee6832aa01e0a1ee61a1700b7"
+    ],
+    "scope": "Candidate coverage per camera file, not impact accuracy. Positive scenarios only. No timestamps, aspect ratios or visibility. Camera views may share a trial.",
+    "results": [
+      {
+        "split": "dev_subject_1",
+        "assumed_fps": 10,
+        "assumed_aspect": 1.33333,
+        "sequences": 20,
+        "distinct_trials": 13,
+        "old_candidates": 4,
+        "new_candidates": 17,
+        "gained": 13,
+        "lost": 0,
+        "missed": [
+          "C1S1A1T1.csv",
+          "C1S1A2T2.csv",
+          "C1S1A3T1.csv"
+        ]
+      },
+      {
+        "split": "subjects_2_5",
+        "assumed_fps": 10,
+        "assumed_aspect": 1.33333,
+        "sequences": 62,
+        "distinct_trials": 42,
+        "old_candidates": 15,
+        "new_candidates": 39,
+        "gained": 24,
+        "lost": 0,
+        "missed": [
+          "C1S2A2T1.csv",
+          "C1S2A2T2.csv",
+          "C1S2A2T3.csv",
+          "C1S2A5T3.csv",
+          "C2S2A1T1.csv",
+          "C2S2A1T2.csv",
+          "C2S2A1T3.csv",
+          "C2S2A2T1.csv",
+          "C2S2A2T2.csv",
+          "C2S2A2T3.csv",
+          "C2S2A4T1.csv",
+          "C2S2A4T3.csv",
+          "C2S2A5T1.csv",
+          "C2S2A5T2.csv",
+          "C2S2A5T3.csv",
+          "C2S3A3T3.csv",
+          "C1S5A2T1.csv",
+          "C1S5A2T2.csv",
+          "C1S5A2T3.csv",
+          "C2S5A2T1.csv",
+          "C2S5A2T2.csv",
+          "C2S5A2T3.csv",
+          "C2S5A5T3.csv"
+        ]
+      },
+      {
+        "split": "dev_subject_1",
+        "assumed_fps": 15,
+        "assumed_aspect": 1.33333,
+        "sequences": 20,
+        "distinct_trials": 13,
+        "old_candidates": 0,
+        "new_candidates": 1,
+        "gained": 1,
+        "lost": 0,
+        "missed": [
+          "C1S1A1T1.csv",
+          "C1S1A2T2.csv",
+          "C1S1A3T1.csv",
+          "C1S1A3T2.csv",
+          "C1S1A5T1.csv",
+          "C1S1A5T2.csv",
+          "C1S1A5T3.csv",
+          "C2S1A1T1.csv",
+          "C2S1A2T1.csv",
+          "C2S1A2T2.csv",
+          "C2S1A3T1.csv",
+          "C2S1A3T2.csv",
+          "C2S1A4T1.csv",
+          "C2S1A4T2.csv",
+          "C2S1A4T3.csv",
+          "C2S1A5T1.csv",
+          "C2S1A5T3.csv",
+          "C2S1_A1_T2.csv",
+          "C2S1_A1_T3.csv"
+        ]
+      },
+      {
+        "split": "subjects_2_5",
+        "assumed_fps": 15,
+        "assumed_aspect": 1.33333,
+        "sequences": 62,
+        "distinct_trials": 42,
+        "old_candidates": 3,
+        "new_candidates": 9,
+        "gained": 6,
+        "lost": 0,
+        "missed": [
+          "C1S2A1T2.csv",
+          "C1S2A2T1.csv",
+          "C1S2A2T2.csv",
+          "C1S2A2T3.csv",
+          "C1S2A3T1.csv",
+          "C1S2A4T1.csv",
+          "C1S2A4T2.csv",
+          "C1S2A5T2.csv",
+          "C1S2A5T3.csv",
+          "C2S2A1T1.csv",
+          "C2S2A1T2.csv",
+          "C2S2A1T3.csv",
+          "C2S2A2T1.csv",
+          "C2S2A2T2.csv",
+          "C2S2A2T3.csv",
+          "C2S2A4T1.csv",
+          "C2S2A4T2.csv",
+          "C2S2A4T3.csv",
+          "C2S2A5T1.csv",
+          "C2S2A5T2.csv",
+          "C2S2A5T3.csv",
+          "3S3A4T1.csv",
+          "C1S3A1T1.csv",
+          "C1S3A1T2.csv",
+          "C1S3A1T3.csv",
+          "C2S3A1T1.csv",
+          "C2S3A1T2.csv",
+          "C2S3A1T3.csv",
+          "C2S3A2T1.csv",
+          "C2S3A2T2.csv",
+          "C2S3A2T3.csv",
+          "C2S3A3T1.csv",
+          "C2S3A3T2.csv",
+          "C2S3A3T3.csv",
+          "C2S3A4T2.csv",
+          "C2S3A4T3.csv",
+          "C2S3A5T1.csv",
+          "C2S3A5T2.csv",
+          "C2S3A5T3.csv",
+          "CS3A4T2.csv",
+          "C2S4A2T2.csv",
+          "C2S4A2T3.csv",
+          "C2S4A5T3.csv",
+          "C1S5A2T1.csv",
+          "C1S5A2T2.csv",
+          "C1S5A2T3.csv",
+          "C1S5A5T1.csv",
+          "C1S5A5T3.csv",
+          "C2S5A2T1.csv",
+          "C2S5A2T2.csv",
+          "C2S5A2T3.csv",
+          "C2S5A4T2.csv",
+          "C2S5A5T3.csv"
+        ]
+      },
+      {
+        "split": "dev_subject_1",
+        "assumed_fps": 10,
+        "assumed_aspect": 1.77778,
+        "sequences": 20,
+        "distinct_trials": 13,
+        "old_candidates": 7,
+        "new_candidates": 19,
+        "gained": 12,
+        "lost": 0,
+        "missed": [
+          "C1S1A1T1.csv"
+        ]
+      },
+      {
+        "split": "subjects_2_5",
+        "assumed_fps": 10,
+        "assumed_aspect": 1.77778,
+        "sequences": 62,
+        "distinct_trials": 42,
+        "old_candidates": 15,
+        "new_candidates": 39,
+        "gained": 24,
+        "lost": 0,
+        "missed": [
+          "C1S2A2T1.csv",
+          "C1S2A2T2.csv",
+          "C1S2A2T3.csv",
+          "C1S2A5T3.csv",
+          "C2S2A1T1.csv",
+          "C2S2A1T2.csv",
+          "C2S2A1T3.csv",
+          "C2S2A2T1.csv",
+          "C2S2A2T2.csv",
+          "C2S2A2T3.csv",
+          "C2S2A4T1.csv",
+          "C2S2A4T3.csv",
+          "C2S2A5T1.csv",
+          "C2S2A5T2.csv",
+          "C2S2A5T3.csv",
+          "C2S3A3T3.csv",
+          "C1S5A2T1.csv",
+          "C1S5A2T2.csv",
+          "C1S5A2T3.csv",
+          "C2S5A2T1.csv",
+          "C2S5A2T2.csv",
+          "C2S5A2T3.csv",
+          "C2S5A5T3.csv"
+        ]
+      }
+    ]
+  },
+  "video": {
+    "fall.mp4": {
+      "sha256": "e56e913b1f25ac729706f14e5dd10075486502df255f4264848fa55118444554",
+      "frames": 272,
+      "visible": 272,
+      "candidates": [
+        5.25
+      ]
+    },
+    "dusme_1.mp4": {
+      "sha256": "e1364d14f5b381a64707005ea89df87766e8c914928d55e4f5809313c30664ee",
+      "frames": 176,
+      "visible": 176,
+      "candidates": [
+        1.25
+      ]
+    },
+    "overlap": {
+      "best_offset": 96,
+      "aligned_mae": 1.9677,
+      "unaligned_mae": 40.5027,
+      "independent_clips_assumed": 1
+    }
+  },
+  "speech": {
+    "scope": "Windows zh-CN TTS clips. Matched noise variants are not independent voices.",
+    "seed": 1215,
+    "raw": {
+      "false_positives": 0,
+      "false_negatives": 2
+    },
+    "filtered": {
+      "false_positives": 0,
+      "false_negatives": 1
+    },
+    "trials": [
+      {
+        "expected": true,
+        "snr_db": null,
+        "predicted": true,
+        "confidence": 0.99031806
+      },
+      {
+        "expected": true,
+        "snr_db": 20,
+        "predicted": true,
+        "confidence": 0.9915668
+      },
+      {
+        "expected": true,
+        "snr_db": 10,
+        "predicted": true,
+        "confidence": 0.9852743
+      },
+      {
+        "expected": true,
+        "snr_db": 5,
+        "predicted": false,
+        "confidence": null
+      },
+      {
+        "expected": true,
+        "snr_db": 0,
+        "predicted": false,
+        "confidence": null
+      },
+      {
+        "expected": false,
+        "snr_db": null,
+        "predicted": false,
+        "confidence": 0.98799115
+      },
+      {
+        "expected": false,
+        "snr_db": 20,
+        "predicted": false,
+        "confidence": 0.9786614
+      },
+      {
+        "expected": false,
+        "snr_db": 10,
+        "predicted": false,
+        "confidence": null
+      },
+      {
+        "expected": false,
+        "snr_db": 5,
+        "predicted": false,
+        "confidence": null
+      },
+      {
+        "expected": false,
+        "snr_db": 0,
+        "predicted": false,
+        "confidence": null
+      },
+      {
+        "expected": false,
+        "narration_index": 0,
+        "predicted": false,
+        "confidence": 0.0020000057
+      },
+      {
+        "expected": false,
+        "narration_index": 1,
+        "predicted": false,
+        "confidence": 0.018183587
+      },
+      {
+        "expected": false,
+        "narration_index": 2,
+        "predicted": false,
+        "confidence": 0.005281745
+      },
+      {
+        "expected": false,
+        "narration_index": 3,
+        "predicted": false,
+        "confidence": 0.0032731213
+      },
+      {
+        "expected": false,
+        "narration_index": 4,
+        "predicted": false,
+        "confidence": 0.54514307
+      },
+      {
+        "expected": false,
+        "narration_index": 5,
+        "predicted": false,
+        "confidence": 0.002104478
+      },
+      {
+        "expected": false,
+        "narration_index": 6,
+        "predicted": false,
+        "confidence": 0.031119354
+      },
+      {
+        "expected": false,
+        "narration_index": 7,
+        "predicted": false,
+        "confidence": 0.25843117
+      },
+      {
+        "expected": false,
+        "narration_index": 8,
+        "predicted": false,
+        "confidence": 0.018644659
+      },
+      {
+        "expected": false,
+        "narration_index": 9,
+        "predicted": false,
+        "confidence": 0.8224191
+      },
+      {
+        "expected": false,
+        "narration_index": 10,
+        "predicted": false,
+        "confidence": null
+      },
+      {
+        "expected": false,
+        "narration_index": 11,
+        "predicted": false,
+        "confidence": null
+      },
+      {
+        "expected": false,
+        "narration_index": 12,
+        "predicted": false,
+        "confidence": null
+      },
+      {
+        "expected": false,
+        "narration_index": 13,
+        "predicted": false,
+        "confidence": 0.002000949
+      },
+      {
+        "expected": false,
+        "narration_index": 14,
+        "predicted": false,
+        "confidence": 0.4713116
+      },
+      {
+        "expected": false,
+        "narration_index": 15,
+        "predicted": false,
+        "confidence": 0.006630566
+      },
+      {
+        "expected": false,
+        "narration_index": 16,
+        "predicted": false,
+        "confidence": 0.0020014176
+      },
+      {
+        "expected": false,
+        "narration_index": 17,
+        "predicted": false,
+        "confidence": 0.002452966
+      },
+      {
+        "expected": false,
+        "narration_index": 18,
+        "predicted": false,
+        "confidence": 0.002020017
+      },
+      {
+        "expected": false,
+        "narration_index": 19,
+        "predicted": false,
+        "confidence": 0.001
+      },
+      {
+        "expected": false,
+        "narration_index": 20,
+        "predicted": false,
+        "confidence": 0.015747879
+      },
+      {
+        "expected": false,
+        "narration_index": 21,
+        "predicted": false,
+        "confidence": 0.002000004
+      },
+      {
+        "expected": false,
+        "narration_index": 22,
+        "predicted": false,
+        "confidence": 0.0021933708
+      },
+      {
+        "expected": false,
+        "narration_index": 23,
+        "predicted": false,
+        "confidence": null
+      },
+      {
+        "expected": true,
+        "snr_db": null,
+        "filtered": true,
+        "predicted": true,
+        "confidence": 0.99086034
+      },
+      {
+        "expected": true,
+        "snr_db": 20,
+        "filtered": true,
+        "predicted": true,
+        "confidence": 0.9602115
+      },
+      {
+        "expected": true,
+        "snr_db": 10,
+        "filtered": true,
+        "predicted": true,
+        "confidence": 0.8019225
+      },
+      {
+        "expected": true,
+        "snr_db": 5,
+        "filtered": true,
+        "predicted": true,
+        "confidence": 0.7858108
+      },
+      {
+        "expected": true,
+        "snr_db": 0,
+        "filtered": true,
+        "predicted": false,
+        "confidence": null
+      },
+      {
+        "expected": false,
+        "snr_db": null,
+        "filtered": true,
+        "predicted": false,
+        "confidence": 0.40291002
+      },
+      {
+        "expected": false,
+        "snr_db": 20,
+        "filtered": true,
+        "predicted": false,
+        "confidence": 0.9856578
+      },
+      {
+        "expected": false,
+        "snr_db": 10,
+        "filtered": true,
+        "predicted": false,
+        "confidence": 0.90061074
+      },
+      {
+        "expected": false,
+        "snr_db": 5,
+        "filtered": true,
+        "predicted": false,
+        "confidence": 0.8056784
+      },
+      {
+        "expected": false,
+        "snr_db": 0,
+        "filtered": true,
+        "predicted": false,
+        "confidence": null
+      },
+      {
+        "expected": false,
+        "narration_index": 0,
+        "filtered": true,
+        "predicted": false,
+        "confidence": 0.0020000313
+      },
+      {
+        "expected": false,
+        "narration_index": 1,
+        "filtered": true,
+        "predicted": false,
+        "confidence": 0.0026729794
+      },
+      {
+        "expected": false,
+        "narration_index": 2,
+        "filtered": true,
+        "predicted": false,
+        "confidence": 0.0021758508
+      },
+      {
+        "expected": false,
+        "narration_index": 3,
+        "filtered": true,
+        "predicted": false,
+        "confidence": 0.0026213513
+      },
+      {
+        "expected": false,
+        "narration_index": 4,
+        "filtered": true,
+        "predicted": false,
+        "confidence": 0.0020000285
+      },
+      {
+        "expected": false,
+        "narration_index": 5,
+        "filtered": true,
+        "predicted": false,
+        "confidence": 0.024741627
+      },
+      {
+        "expected": false,
+        "narration_index": 6,
+        "filtered": true,
+        "predicted": false,
+        "confidence": 0.0020047505
+      },
+      {
+        "expected": false,
+        "narration_index": 7,
+        "filtered": true,
+        "predicted": false,
+        "confidence": 0.0020161897
+      },
+      {
+        "expected": false,
+        "narration_index": 8,
+        "filtered": true,
+        "predicted": false,
+        "confidence": 0.001
+      },
+      {
+        "expected": false,
+        "narration_index": 9,
+        "filtered": true,
+        "predicted": false,
+        "confidence": 0.08147569
+      },
+      {
+        "expected": false,
+        "narration_index": 10,
+        "filtered": true,
+        "predicted": false,
+        "confidence": null
+      },
+      {
+        "expected": false,
+        "narration_index": 11,
+        "filtered": true,
+        "predicted": false,
+        "confidence": null
+      },
+      {
+        "expected": false,
+        "narration_index": 12,
+        "filtered": true,
+        "predicted": false,
+        "confidence": null
+      },
+      {
+        "expected": false,
+        "narration_index": 13,
+        "filtered": true,
+        "predicted": false,
+        "confidence": null
+      },
+      {
+        "expected": false,
+        "narration_index": 14,
+        "filtered": true,
+        "predicted": false,
+        "confidence": null
+      },
+      {
+        "expected": false,
+        "narration_index": 15,
+        "filtered": true,
+        "predicted": false,
+        "confidence": null
+      },
+      {
+        "expected": false,
+        "narration_index": 16,
+        "filtered": true,
+        "predicted": false,
+        "confidence": 0.00202311
+      },
+      {
+        "expected": false,
+        "narration_index": 17,
+        "filtered": true,
+        "predicted": false,
+        "confidence": 0.001
+      },
+      {
+        "expected": false,
+        "narration_index": 18,
+        "filtered": true,
+        "predicted": false,
+        "confidence": null
+      },
+      {
+        "expected": false,
+        "narration_index": 19,
+        "filtered": true,
+        "predicted": false,
+        "confidence": 0.001
+      },
+      {
+        "expected": false,
+        "narration_index": 20,
+        "filtered": true,
+        "predicted": false,
+        "confidence": 0.0020177853
+      },
+      {
+        "expected": false,
+        "narration_index": 21,
+        "filtered": true,
+        "predicted": false,
+        "confidence": 0.001
+      },
+      {
+        "expected": false,
+        "narration_index": 22,
+        "filtered": true,
+        "predicted": false,
+        "confidence": 0.0020068428
+      },
+      {
+        "expected": false,
+        "narration_index": 23,
+        "filtered": true,
+        "predicted": false,
+        "confidence": 0.0020000122
+      }
+    ]
+  }
+}

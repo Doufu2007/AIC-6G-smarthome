@@ -67,6 +67,29 @@ class HouseholdEvaluationTests(unittest.TestCase):
             report = evaluate(cases, deepseek=DeepSeekPlanner('test-key'))
         self.assertEqual(report['correct'], 0)
         self.assertEqual(report['service_calls'], 0)
+        self.assertEqual(report['clarification']['returned'], 0)
+        self.assertIsNone(report['clarification']['precision_pct'])
+        self.assertEqual(report['clarification']['recall_pct'], 0.0)
+        self.assertIsNone(report['clarification']['false_clarification_rate_pct'])
+
+    def test_clarification_precision_and_clear_false_clarification_rate(self):
+        cases = [
+            case('ambiguous', '明天帮我做个安排', 'clarification'),
+            case('false_clarification', '我要用书房那盏灯看书，麻烦给个六成亮度', 'awaiting_confirmation',
+                 actions=[dict(entity_id='light.reading', service='light.turn_on', data={'brightness_pct': 60})]),
+            case('clear', '打开厨房灯', 'awaiting_confirmation', actions=[KITCHEN_ON]),
+        ]
+        self.assertEqual(evaluate(cases)['clarification'], {
+            'expected_cases': 1,
+            'returned': 2,
+            'correct': 1,
+            'precision_pct': 50.0,
+            'recall_pct': 100.0,
+            'clear_cases': 2,
+            'false_clarifications': 1,
+            'false_clarification_rate_pct': 50.0,
+            'false_clarification_ids': ['false_clarification'],
+        })
 
     def test_wrong_control_in_prior_turn_is_reported_without_dispatch(self):
         cases = [case('multi', '查看客厅温度', 'device_state', observations=['sensor.living_temperature'],

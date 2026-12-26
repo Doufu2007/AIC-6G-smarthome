@@ -1,0 +1,725 @@
+{
+  "schema": "sensehome.e02.local_ha_acceptance.v1",
+  "captured_at": "2026-12-14T04:33:03.954501+00:00",
+  "scope": "local_sensehome_planner_official_home_assistant_virtual_template_entities",
+  "agentarts_workflow": false,
+  "physical_devices": false,
+  "ha_endpoint": "loopback",
+  "ha_rest_config_status": 200,
+  "ha_version": "2026.11.3",
+  "text": "我要出门了，帮我把书房和阳台还亮着的灯关了，客厅别动。顺便看看入户门关了没有。",
+  "confirmation_actor": "acceptance_harness_as_explicit_operator",
+  "door_entity_configuration": "unchanged",
+  "original_fixture_rest": {
+    "light.study_test_lamp": {
+      "entity_id": "light.study_test_lamp",
+      "state": "off",
+      "last_changed": "2026-12-14T04:28:50.358899+00:00",
+      "last_updated": "2026-12-14T04:28:50.358899+00:00"
+    },
+    "light.balcony_test_lamp": {
+      "entity_id": "light.balcony_test_lamp",
+      "state": "off",
+      "last_changed": "2026-12-14T04:26:53.240187+00:00",
+      "last_updated": "2026-12-14T04:26:53.240187+00:00"
+    },
+    "light.living_room_test_lamp": {
+      "entity_id": "light.living_room_test_lamp",
+      "state": "off",
+      "last_changed": "2026-12-14T04:28:50.529447+00:00",
+      "last_updated": "2026-12-14T04:28:50.529447+00:00"
+    },
+    "binary_sensor.entry_test_contact": {
+      "entity_id": "binary_sensor.entry_test_contact",
+      "state": "off",
+      "last_changed": "2026-12-14T04:28:50.570047+00:00",
+      "last_updated": "2026-12-14T04:28:50.570047+00:00"
+    },
+    "input_boolean.entry_contact": {
+      "entity_id": "input_boolean.entry_contact",
+      "state": "off",
+      "last_changed": "2026-12-14T04:28:50.569789+00:00",
+      "last_updated": "2026-12-14T04:28:50.569789+00:00"
+    }
+  },
+  "initial_test_fixture_rest": {
+    "light.study_test_lamp": {
+      "entity_id": "light.study_test_lamp",
+      "state": "on",
+      "last_changed": "2026-12-14T04:33:04.271600+00:00",
+      "last_updated": "2026-12-14T04:33:04.271600+00:00"
+    },
+    "light.balcony_test_lamp": {
+      "entity_id": "light.balcony_test_lamp",
+      "state": "off",
+      "last_changed": "2026-12-14T04:26:53.240187+00:00",
+      "last_updated": "2026-12-14T04:26:53.240187+00:00"
+    },
+    "light.living_room_test_lamp": {
+      "entity_id": "light.living_room_test_lamp",
+      "state": "on",
+      "last_changed": "2026-12-14T04:33:04.307792+00:00",
+      "last_updated": "2026-12-14T04:33:04.307792+00:00"
+    },
+    "binary_sensor.entry_test_contact": {
+      "entity_id": "binary_sensor.entry_test_contact",
+      "state": "on",
+      "last_changed": "2026-12-14T04:33:04.339074+00:00",
+      "last_updated": "2026-12-14T04:33:04.339074+00:00"
+    }
+  },
+  "gateway": {
+    "mode": "home-assistant",
+    "workflow": "local",
+    "workflow_mode": "local",
+    "guardrail": "edge-firewall-active"
+  },
+  "relevant_inventory": {
+    "light.study_test_lamp": {
+      "room": "书房",
+      "name": "书房阅读灯",
+      "access": "control",
+      "device_class": null
+    },
+    "light.balcony_test_lamp": {
+      "room": "阳台",
+      "name": "阳台灯",
+      "access": "control",
+      "device_class": null
+    },
+    "light.living_room_test_lamp": {
+      "room": "客厅",
+      "name": "客厅顶灯",
+      "access": "control",
+      "device_class": null
+    },
+    "binary_sensor.entry_test_contact": {
+      "room": "门口",
+      "name": "入户门磁",
+      "access": "read_only",
+      "device_class": "door"
+    }
+  },
+  "proposal": {
+    "status": "awaiting_confirmation",
+    "proposal_id": "19d826486b43462e938e9f520867b88b",
+    "digest": "d123851cfe2fb322021c3a81f033c3586d4b8918fec8a2cb39cb443881aeb485",
+    "expires_at": 1797222815.8504193,
+    "actions": [
+      {
+        "data": {},
+        "entity_id": "light.study_test_lamp",
+        "service": "light.turn_off"
+      }
+    ],
+    "reason": "拟关闭 1 盏开启的灯；自动跳过 1 盏已关灯；保留 1 项排除设备；已附带入户门磁只读核查。",
+    "source": "local-copilot",
+    "checklist": {
+      "intent_type": "leave_home",
+      "to_execute": [
+        {
+          "entity_id": "light.study_test_lamp",
+          "name": "书房阅读灯",
+          "room": "书房",
+          "service": "light.turn_off",
+          "data": {},
+          "current_state": "on",
+          "last_updated": "2026-12-14T04:33:04.271600+00:00"
+        }
+      ],
+      "skipped": [
+        {
+          "entity_id": "light.balcony_test_lamp",
+          "name": "阳台灯",
+          "room": "阳台",
+          "state": "off",
+          "reason": "当前已处于关闭状态（自动跳过，并纳入确认前状态漂移监控）"
+        }
+      ],
+      "preserved": [
+        {
+          "entity_id": "light.living_room_test_lamp",
+          "name": "客厅顶灯",
+          "room": "客厅",
+          "state": "on",
+          "reason": "口语明确排除：客厅",
+          "rule_id": "RULE-002"
+        }
+      ],
+      "observations": [
+        {
+          "entity_id": "binary_sensor.entry_test_contact",
+          "name": "入户门磁",
+          "room": "门口",
+          "kind": "binary_sensor",
+          "access": "read_only",
+          "state": "on",
+          "display_state": "打开（未关闭）",
+          "last_updated": "2026-12-14T04:33:04.339074+00:00",
+          "source": "home-assistant",
+          "warning": "",
+          "note": "实时只读采样"
+        }
+      ],
+      "rule_refs": [
+        "RULE-001",
+        "RULE-002",
+        "RULE-003"
+      ],
+      "watched_dependencies": [
+        "light.balcony_test_lamp",
+        "light.study_test_lamp"
+      ]
+    },
+    "rule_refs": [
+      "RULE-001",
+      "RULE-002",
+      "RULE-003"
+    ],
+    "trace": {
+      "agentarts_session_id": null,
+      "agentarts_session_origin": null,
+      "agentarts_runtime": {},
+      "agent_role": "leave-home-agent",
+      "privacy_policy": "standard",
+      "guard_status": "verified_for_confirmation",
+      "timing_ms": {
+        "cloud_ms": 0.0,
+        "guard_ms": 79.84,
+        "total_ms": 79.84
+      },
+      "steps": [
+        {
+          "stage": "privacy_gate",
+          "label": "边缘隐私分级",
+          "status": "passed",
+          "detail": "策略=standard（允许安全编排）"
+        },
+        {
+          "stage": "router",
+          "label": "多智能体意图路由",
+          "status": "completed",
+          "detail": "路由至 leave-home-agent（来源：local-copilot）"
+        },
+        {
+          "stage": "knowledge",
+          "label": "家庭约定/SOP 检索",
+          "status": "hit",
+          "detail": "命中规则：RULE-001, RULE-002, RULE-003"
+        },
+        {
+          "stage": "tools",
+          "label": "只读工具 / MCP 查询",
+          "status": "completed",
+          "detail": "sensehome_get_household_rules, sensehome_list_devices, sensehome_get_device_state"
+        },
+        {
+          "stage": "edge_guardrail",
+          "label": "边缘安全护栏校验",
+          "status": "verified_for_confirmation",
+          "detail": "校验耗时 79.84 ms · 依赖监控实体 2 个 · 云端无执行权"
+        }
+      ]
+    }
+  },
+  "before_confirmation_rest": {
+    "light.study_test_lamp": {
+      "entity_id": "light.study_test_lamp",
+      "state": "on",
+      "last_changed": "2026-12-14T04:33:04.271600+00:00",
+      "last_updated": "2026-12-14T04:33:04.271600+00:00"
+    },
+    "light.balcony_test_lamp": {
+      "entity_id": "light.balcony_test_lamp",
+      "state": "off",
+      "last_changed": "2026-12-14T04:26:53.240187+00:00",
+      "last_updated": "2026-12-14T04:26:53.240187+00:00"
+    },
+    "light.living_room_test_lamp": {
+      "entity_id": "light.living_room_test_lamp",
+      "state": "on",
+      "last_changed": "2026-12-14T04:33:04.307792+00:00",
+      "last_updated": "2026-12-14T04:33:04.307792+00:00"
+    },
+    "binary_sensor.entry_test_contact": {
+      "entity_id": "binary_sensor.entry_test_contact",
+      "state": "on",
+      "last_changed": "2026-12-14T04:33:04.339074+00:00",
+      "last_updated": "2026-12-14T04:33:04.339074+00:00"
+    }
+  },
+  "proposal_ha_service_events": [],
+  "separate_gateway_read_only_door_probe": {
+    "entity_id": "binary_sensor.entry_test_contact",
+    "state": "on",
+    "last_updated": "2026-12-14T04:33:04.339074+00:00",
+    "source": "home-assistant"
+  },
+  "door_in_composite_checklist": true,
+  "confirmation": {
+    "request_id": "af060d12abbc7668157a2443ccad2455",
+    "confirmed": true
+  },
+  "receipt": {
+    "request_id": "af060d12abbc7668157a2443ccad2455",
+    "status": "succeeded",
+    "duplicate": false,
+    "steps": [
+      {
+        "request_id": "af060d12abbc7668157a2443ccad2455",
+        "ordinal": 0,
+        "entity_id": "light.study_test_lamp",
+        "service": "light.turn_off",
+        "data": {},
+        "status": "verified",
+        "verification": {
+          "attributes": {
+            "brightness_supported": false,
+            "catalog_revision": 1,
+            "color_mode": null,
+            "friendly_name": "书房阅读灯",
+            "platform_adapter": "native-ha-rest",
+            "supported_color_modes": [
+              "onoff"
+            ],
+            "supported_features": 0,
+            "supported_services": [
+              "light.turn_on",
+              "light.turn_off"
+            ]
+          },
+          "context": {
+            "id": "01M9SD6RZ0HH9TYT62WJSSCPE3",
+            "parent_id": null,
+            "user_id": null
+          },
+          "entity_id": "light.study_test_lamp",
+          "last_changed": "2026-12-14T04:33:06.025477+00:00",
+          "last_reported": "2026-12-14T04:33:06.025477+00:00",
+          "last_updated": "2026-12-14T04:33:06.025477+00:00",
+          "state": "off"
+        },
+        "error_type": null,
+        "dispatched_at": 1797222786.0038643,
+        "platform_context_id": null
+      }
+    ],
+    "proposal_id": "19d826486b43462e938e9f520867b88b",
+    "proposal_digest": "d123851cfe2fb322021c3a81f033c3586d4b8918fec8a2cb39cb443881aeb485",
+    "metadata": {
+      "checklist": {
+        "intent_type": "leave_home",
+        "observations": [
+          {
+            "access": "read_only",
+            "display_state": "打开（未关闭）",
+            "entity_id": "binary_sensor.entry_test_contact",
+            "kind": "binary_sensor",
+            "last_updated": "2026-12-14T04:33:04.339074+00:00",
+            "name": "入户门磁",
+            "note": "实时只读采样",
+            "room": "门口",
+            "source": "home-assistant",
+            "state": "on",
+            "warning": ""
+          }
+        ],
+        "preserved": [
+          {
+            "entity_id": "light.living_room_test_lamp",
+            "name": "客厅顶灯",
+            "reason": "口语明确排除：客厅",
+            "room": "客厅",
+            "rule_id": "RULE-002",
+            "state": "on"
+          }
+        ],
+        "rule_refs": [
+          "RULE-001",
+          "RULE-002",
+          "RULE-003"
+        ],
+        "skipped": [
+          {
+            "entity_id": "light.balcony_test_lamp",
+            "name": "阳台灯",
+            "reason": "当前已处于关闭状态（自动跳过，并纳入确认前状态漂移监控）",
+            "room": "阳台",
+            "state": "off"
+          }
+        ],
+        "to_execute": [
+          {
+            "current_state": "on",
+            "data": {},
+            "entity_id": "light.study_test_lamp",
+            "last_updated": "2026-12-14T04:33:04.271600+00:00",
+            "name": "书房阅读灯",
+            "room": "书房",
+            "service": "light.turn_off"
+          }
+        ],
+        "watched_dependencies": [
+          "light.balcony_test_lamp",
+          "light.study_test_lamp"
+        ]
+      },
+      "dependency_scope": "checklist_watched_entities",
+      "intent_review_required": true,
+      "privacy_policy": "standard",
+      "route": {
+        "backend": "local-copilot",
+        "reason": "STRUCTURED_CHECKLIST_GUARDRAIL"
+      },
+      "semantic_mode": "structured_checklist_with_explicit_review",
+      "semantic_scope": "边缘护栏已完成目录、能力、排除约束与全范围状态依赖校验；待用户显式确认",
+      "timing": {
+        "entry_to_card_store_ms": 17.39389999420382,
+        "snapshot_ms": 17.182899988256395
+      },
+      "trace": {
+        "agent_role": "leave-home-agent",
+        "agentarts_runtime": {},
+        "agentarts_session_id": null,
+        "agentarts_session_origin": null,
+        "guard_status": "verified_for_confirmation",
+        "privacy_policy": "standard",
+        "steps": [
+          {
+            "detail": "策略=standard（允许安全编排）",
+            "label": "边缘隐私分级",
+            "stage": "privacy_gate",
+            "status": "passed"
+          },
+          {
+            "detail": "路由至 leave-home-agent（来源：local-copilot）",
+            "label": "多智能体意图路由",
+            "stage": "router",
+            "status": "completed"
+          },
+          {
+            "detail": "命中规则：RULE-001, RULE-002, RULE-003",
+            "label": "家庭约定/SOP 检索",
+            "stage": "knowledge",
+            "status": "hit"
+          },
+          {
+            "detail": "sensehome_get_household_rules, sensehome_list_devices, sensehome_get_device_state",
+            "label": "只读工具 / MCP 查询",
+            "stage": "tools",
+            "status": "completed"
+          },
+          {
+            "detail": "校验耗时 79.84 ms · 依赖监控实体 2 个 · 云端无执行权",
+            "label": "边缘安全护栏校验",
+            "stage": "edge_guardrail",
+            "status": "verified_for_confirmation"
+          }
+        ],
+        "timing_ms": {
+          "cloud_ms": 0.0,
+          "guard_ms": 79.84,
+          "total_ms": 79.84
+        }
+      }
+    },
+    "audit_status": {
+      "status": "written"
+    }
+  },
+  "independent_ha_rest_readback": {
+    "light.study_test_lamp": {
+      "entity_id": "light.study_test_lamp",
+      "state": "off",
+      "last_changed": "2026-12-14T04:33:06.025477+00:00",
+      "last_updated": "2026-12-14T04:33:06.025477+00:00"
+    },
+    "light.balcony_test_lamp": {
+      "entity_id": "light.balcony_test_lamp",
+      "state": "off",
+      "last_changed": "2026-12-14T04:26:53.240187+00:00",
+      "last_updated": "2026-12-14T04:26:53.240187+00:00"
+    },
+    "light.living_room_test_lamp": {
+      "entity_id": "light.living_room_test_lamp",
+      "state": "on",
+      "last_changed": "2026-12-14T04:33:04.307792+00:00",
+      "last_updated": "2026-12-14T04:33:04.307792+00:00"
+    },
+    "binary_sensor.entry_test_contact": {
+      "entity_id": "binary_sensor.entry_test_contact",
+      "state": "on",
+      "last_changed": "2026-12-14T04:33:04.339074+00:00",
+      "last_updated": "2026-12-14T04:33:04.339074+00:00"
+    }
+  },
+  "confirm_ha_service_events": [
+    {
+      "time_fired": "2026-12-14T04:33:06.016896+00:00",
+      "domain": "light",
+      "service": "turn_off",
+      "entity_ids": [
+        "light.study_test_lamp"
+      ]
+    },
+    {
+      "time_fired": "2026-12-14T04:33:06.024527+00:00",
+      "domain": "input_boolean",
+      "service": "turn_off",
+      "entity_ids": [
+        "input_boolean.study_light"
+      ]
+    }
+  ],
+  "replay_receipt": {
+    "duplicate": true,
+    "request_id": "af060d12abbc7668157a2443ccad2455",
+    "status": "succeeded",
+    "steps": [
+      {
+        "data": {},
+        "dispatched_at": 1797222786.0038643,
+        "entity_id": "light.study_test_lamp",
+        "error_type": null,
+        "ordinal": 0,
+        "platform_context_id": null,
+        "request_id": "af060d12abbc7668157a2443ccad2455",
+        "service": "light.turn_off",
+        "status": "verified",
+        "verification": {
+          "attributes": {
+            "brightness_supported": false,
+            "catalog_revision": 1,
+            "color_mode": null,
+            "friendly_name": "书房阅读灯",
+            "platform_adapter": "native-ha-rest",
+            "supported_color_modes": [
+              "onoff"
+            ],
+            "supported_features": 0,
+            "supported_services": [
+              "light.turn_on",
+              "light.turn_off"
+            ]
+          },
+          "context": {
+            "id": "01M9SD6RZ0HH9TYT62WJSSCPE3",
+            "parent_id": null,
+            "user_id": null
+          },
+          "entity_id": "light.study_test_lamp",
+          "last_changed": "2026-12-14T04:33:06.025477+00:00",
+          "last_reported": "2026-12-14T04:33:06.025477+00:00",
+          "last_updated": "2026-12-14T04:33:06.025477+00:00",
+          "state": "off"
+        }
+      }
+    ],
+    "proposal_id": "19d826486b43462e938e9f520867b88b",
+    "proposal_digest": "d123851cfe2fb322021c3a81f033c3586d4b8918fec8a2cb39cb443881aeb485",
+    "metadata": {
+      "checklist": {
+        "intent_type": "leave_home",
+        "observations": [
+          {
+            "access": "read_only",
+            "display_state": "打开（未关闭）",
+            "entity_id": "binary_sensor.entry_test_contact",
+            "kind": "binary_sensor",
+            "last_updated": "2026-12-14T04:33:04.339074+00:00",
+            "name": "入户门磁",
+            "note": "实时只读采样",
+            "room": "门口",
+            "source": "home-assistant",
+            "state": "on",
+            "warning": ""
+          }
+        ],
+        "preserved": [
+          {
+            "entity_id": "light.living_room_test_lamp",
+            "name": "客厅顶灯",
+            "reason": "口语明确排除：客厅",
+            "room": "客厅",
+            "rule_id": "RULE-002",
+            "state": "on"
+          }
+        ],
+        "rule_refs": [
+          "RULE-001",
+          "RULE-002",
+          "RULE-003"
+        ],
+        "skipped": [
+          {
+            "entity_id": "light.balcony_test_lamp",
+            "name": "阳台灯",
+            "reason": "当前已处于关闭状态（自动跳过，并纳入确认前状态漂移监控）",
+            "room": "阳台",
+            "state": "off"
+          }
+        ],
+        "to_execute": [
+          {
+            "current_state": "on",
+            "data": {},
+            "entity_id": "light.study_test_lamp",
+            "last_updated": "2026-12-14T04:33:04.271600+00:00",
+            "name": "书房阅读灯",
+            "room": "书房",
+            "service": "light.turn_off"
+          }
+        ],
+        "watched_dependencies": [
+          "light.balcony_test_lamp",
+          "light.study_test_lamp"
+        ]
+      },
+      "dependency_scope": "checklist_watched_entities",
+      "intent_review_required": true,
+      "privacy_policy": "standard",
+      "route": {
+        "backend": "local-copilot",
+        "reason": "STRUCTURED_CHECKLIST_GUARDRAIL"
+      },
+      "semantic_mode": "structured_checklist_with_explicit_review",
+      "semantic_scope": "边缘护栏已完成目录、能力、排除约束与全范围状态依赖校验；待用户显式确认",
+      "timing": {
+        "entry_to_card_store_ms": 17.39389999420382,
+        "snapshot_ms": 17.182899988256395
+      },
+      "trace": {
+        "agent_role": "leave-home-agent",
+        "agentarts_runtime": {},
+        "agentarts_session_id": null,
+        "agentarts_session_origin": null,
+        "guard_status": "verified_for_confirmation",
+        "privacy_policy": "standard",
+        "steps": [
+          {
+            "detail": "策略=standard（允许安全编排）",
+            "label": "边缘隐私分级",
+            "stage": "privacy_gate",
+            "status": "passed"
+          },
+          {
+            "detail": "路由至 leave-home-agent（来源：local-copilot）",
+            "label": "多智能体意图路由",
+            "stage": "router",
+            "status": "completed"
+          },
+          {
+            "detail": "命中规则：RULE-001, RULE-002, RULE-003",
+            "label": "家庭约定/SOP 检索",
+            "stage": "knowledge",
+            "status": "hit"
+          },
+          {
+            "detail": "sensehome_get_household_rules, sensehome_list_devices, sensehome_get_device_state",
+            "label": "只读工具 / MCP 查询",
+            "stage": "tools",
+            "status": "completed"
+          },
+          {
+            "detail": "校验耗时 79.84 ms · 依赖监控实体 2 个 · 云端无执行权",
+            "label": "边缘安全护栏校验",
+            "stage": "edge_guardrail",
+            "status": "verified_for_confirmation"
+          }
+        ],
+        "timing_ms": {
+          "cloud_ms": 0.0,
+          "guard_ms": 79.84,
+          "total_ms": 79.84
+        }
+      }
+    },
+    "audit_status": {
+      "status": "written"
+    }
+  },
+  "replay_independent_ha_rest_readback": {
+    "light.study_test_lamp": {
+      "entity_id": "light.study_test_lamp",
+      "state": "off",
+      "last_changed": "2026-12-14T04:33:06.025477+00:00",
+      "last_updated": "2026-12-14T04:33:06.025477+00:00"
+    },
+    "light.balcony_test_lamp": {
+      "entity_id": "light.balcony_test_lamp",
+      "state": "off",
+      "last_changed": "2026-12-14T04:26:53.240187+00:00",
+      "last_updated": "2026-12-14T04:26:53.240187+00:00"
+    },
+    "light.living_room_test_lamp": {
+      "entity_id": "light.living_room_test_lamp",
+      "state": "on",
+      "last_changed": "2026-12-14T04:33:04.307792+00:00",
+      "last_updated": "2026-12-14T04:33:04.307792+00:00"
+    },
+    "binary_sensor.entry_test_contact": {
+      "entity_id": "binary_sensor.entry_test_contact",
+      "state": "on",
+      "last_changed": "2026-12-14T04:33:04.339074+00:00",
+      "last_updated": "2026-12-14T04:33:04.339074+00:00"
+    }
+  },
+  "replay_ha_service_events": [],
+  "result": "passed",
+  "restored_original_fixture_rest": {
+    "light.study_test_lamp": {
+      "entity_id": "light.study_test_lamp",
+      "state": "off",
+      "last_changed": "2026-12-14T04:33:06.025477+00:00",
+      "last_updated": "2026-12-14T04:33:06.025477+00:00"
+    },
+    "light.balcony_test_lamp": {
+      "entity_id": "light.balcony_test_lamp",
+      "state": "off",
+      "last_changed": "2026-12-14T04:26:53.240187+00:00",
+      "last_updated": "2026-12-14T04:26:53.240187+00:00"
+    },
+    "light.living_room_test_lamp": {
+      "entity_id": "light.living_room_test_lamp",
+      "state": "off",
+      "last_changed": "2026-12-14T04:33:06.211343+00:00",
+      "last_updated": "2026-12-14T04:33:06.211343+00:00"
+    },
+    "binary_sensor.entry_test_contact": {
+      "entity_id": "binary_sensor.entry_test_contact",
+      "state": "off",
+      "last_changed": "2026-12-14T04:33:06.258826+00:00",
+      "last_updated": "2026-12-14T04:33:06.258826+00:00"
+    },
+    "input_boolean.entry_contact": {
+      "entity_id": "input_boolean.entry_contact",
+      "state": "off",
+      "last_changed": "2026-12-14T04:33:06.258404+00:00",
+      "last_updated": "2026-12-14T04:33:06.258404+00:00"
+    }
+  },
+  "restored_original_door_entity_id": "binary_sensor.entry_test_contact",
+  "restoration_verified": true,
+  "git_base_revision": "e18a43ef7db793baf2104be4bdb7679a2ef49a56",
+  "working_tree_checklist_sha256": "57fb1b4107e6a18ce64ae01aaf65535acecc8c2bfd46e0742ee8b6eed2860a68",
+  "checklist_change": "Resolve the front door by the approved local inventory name or alias and door device class, with the legacy entity ID as a fallback.",
+  "run_before_fix": {
+    "captured_at": "2026-12-14T04:28:47.845649+00:00",
+    "code_revision": "e18a43ef7db793baf2104be4bdb7679a2ef49a56",
+    "result": "partial_door_missing_from_composite_checklist",
+    "composite_checklist_observations": [],
+    "composite_checklist_rule_refs": [
+      "RULE-001",
+      "RULE-002"
+    ],
+    "separate_gateway_read_only_door_probe": {
+      "entity_id": "binary_sensor.entry_test_contact",
+      "state": "on",
+      "last_updated": "2026-12-14T04:28:48.338060+00:00",
+      "source": "home-assistant"
+    },
+    "confirmation_status": "succeeded",
+    "replay_duplicate": true,
+    "restoration_verified": true
+  }
+}

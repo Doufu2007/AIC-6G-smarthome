@@ -12,7 +12,7 @@ from dataclasses import dataclass
 import json
 import math
 from pathlib import Path
-from statistics import mean
+from statistics import mean, median
 
 
 POSITION_WINDOW_GRACE_SECONDS = 2
@@ -28,10 +28,27 @@ def curtain_position_state(position_pct):
     return 'partial'
 
 
-def observe_csi(rows, *, source='esp_csi_csv', min_frames=4, motion_threshold=5.0):
+def amplitude_scores(frames):
+    """Legacy score plus median temporal dispersion of the normalized spectrum."""
+    raw = mean(mean(abs(after - before) for before, after in zip(previous, current))
+               for previous, current in zip(frames, frames[1:]))
+    # A per-packet L2 norm removes common positive receiver gain. Component
+    # medians avoid treating a single corrupt packet as sustained motion.
+    norms = [math.hypot(*frame) for frame in frames]
+    if any(not size or not math.isfinite(size) for size in norms):
+        return raw, None
+    normalized = [[x / size for x in row] for size, row in zip(norms, frames)]
+    center = [median(col) for col in zip(*normalized, strict=True)]
+    return raw, median(math.dist(row, center) for row in normalized)
+
+
+def observe_csi(rows, *, source='esp_csi_csv', min_frames=4, motion_threshold=5.0, shape_threshold=None):
     """Summarize one capture window with an uncalibrated amplitude heuristic."""
     if min_frames < 2 or not math.isfinite(motion_threshold) or motion_threshold <= 0:
         raise ValueError('Require at least two frames and a positive motion threshold')
+    if shape_threshold is not None and (type(shape_threshold) not in (float, int)
+                                        or not 0 < shape_threshold < 2):
+        raise ValueError('Require a calibrated positive shape threshold')
     if isinstance(rows, str):
         rows = rows.splitlines()
     context = None
@@ -71,10 +88,13 @@ def observe_csi(rows, *, source='esp_csi_csv', min_frames=4, motion_threshold=5.
     quality = {'valid_frames': valid, 'discarded_frames': discarded, 'valid_ratio': round(ratio, 3)}
     if valid < min_frames or ratio < 0.5:
         return {'status': 'missing', 'quality': quality, 'motion_score': None, 'source': source}
-    score = mean(mean(abs(after - before) for before, after in zip(previous, current))
-                 for previous, current in zip(frames, frames[1:]))
-    return {'status': 'motion' if score >= motion_threshold else 'quiet',
-            'quality': quality, 'motion_score': round(score, 3), 'source': source}
+    raw, shape = amplitude_scores(frames)
+    score, threshold = (shape, shape_threshold) if shape_threshold is not None else (raw, motion_threshold)
+    status = 'missing' if score is None else ('motion' if score >= threshold else 'quiet')
+    return {'status': status, 'quality': quality, 'motion_score': round(raw, 3), 'source': source,
+            'amplitude_status': 'motion' if raw >= motion_threshold else 'quiet',
+            'shape_score': shape, 'decision_feature': 'shape' if shape_threshold is not None else 'amplitude',
+            'threshold': threshold, 'channel': context[2]}
 
 
 @dataclass(frozen=True)

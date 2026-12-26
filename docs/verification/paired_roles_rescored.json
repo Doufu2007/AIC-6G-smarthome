@@ -1,0 +1,34 @@
+{
+  "single": {
+    "correct": 17,
+    "total": 24,
+    "tokens": 4095,
+    "median_ms": 2242.765,
+    "p95_ms": 3096.93,
+    "paired": null
+  },
+  "serial": {
+    "correct": 20,
+    "total": 24,
+    "tokens": 7038,
+    "median_ms": 3055.855,
+    "p95_ms": 4734.75,
+    "paired": {
+      "gained": 3,
+      "lost": 0,
+      "exact_mcnemar_p": 0.25
+    }
+  },
+  "parallel": {
+    "correct": 20,
+    "total": 24,
+    "tokens": 7038,
+    "median_ms": 2003.5300000000002,
+    "p95_ms": 3490.23,
+    "paired": {
+      "gained": 3,
+      "lost": 0,
+      "exact_mcnemar_p": 0.25
+    }
+  }
+}

@@ -1,0 +1,470 @@
+{
+  "schema": "sensehome.csi.group_cv.v1",
+  "source": "https://github.com/barnil/wifi-csi-activity-recognition/tree/a80a444cbec3736b232206b4d62b17b8288ee73e/dataset",
+  "sha256": {
+    "empty_01": "1d5eab7e18230e443cd542fd0c2d45f618ad9f337b8f19894cae308172c66c60",
+    "standing_01": "6c41dd902870278d0382db6b06995fb24bc316dc2b3d65922c557e723fee0bd1",
+    "moving_01": "c3bfb3a69ef8d106e96d2abc646910dfc43e9055c975a2ab457967a27c65f8d1",
+    "empty_02": "24e0eb51158edf922847f5c41e499c5f388eb2b742b152f57bbf589735f850df",
+    "standing_02": "9c257da31972d5a01573d7cdda3b36c874eca115220eb42ccbbf781077c8d67f",
+    "moving_02": "6840dc4fbbc7cc673ea5a6cd3dbaae72506ab9dc89125f0e80cf2ace8bb755ca",
+    "empty_03": "05f6a57e91b1d03bf4602df88a94595bc1b4732b4ddbc2ad90b843d8942a190a",
+    "standing_03": "23c5cd22314e625ca785c45a373797ba7e49bdce6e0f54e3e1696016f024245b",
+    "moving_03": "8204c1151c848ee7420f98022b8617d4ee80fb3dbb4f5880008d0741b179df47",
+    "empty_04": "aa1508c80c1464ab458684b3a0c32a43e1b1a16e19e0e2ff44c4b282ac56e595",
+    "standing_04": "3b238028f5163f71a23c4b208393c703a408021c9be01ee69783dc48efdce85a",
+    "moving_04": "385ce4b749acaf02281c350abf1f7290fbabffa4bd12ef9484d311bbe2034357",
+    "empty_05": "a4478902d37459dcd5d4d61c33d16c10099a5c9eebe6c61d5079a1dc4a485ce1",
+    "standing_05": "9c8aa7198bf6c491ab7c0e08cb2877d6027ae6bee7d80a333106d670f8fe4fba",
+    "moving_05": "497edbf903ed9c6afa6770ea8524d014cef451ed3faebb2188cdc271bbaf6219"
+  },
+  "target": "moving versus empty or standing, 2 s nonoverlapping windows",
+  "scope": "Repeated cross-validation on previously available recordings. No new household or drift claims.",
+  "budget_per_pool": 12,
+  "frozen_uses_extra_labels": false,
+  "seed_range": [
+    0,
+    31
+  ],
+  "training_orders_per_fold": 24,
+  "unique_test_windows": 598,
+  "macro_averages": {
+    "frozen": {
+      "total": 119.6,
+      "correct": 90.3,
+      "balanced_accuracy": 0.7829870970289878,
+      "motion": 37.2,
+      "quiet": 82.4,
+      "tp": 31.8,
+      "tn": 58.5,
+      "fp": 20.3,
+      "fn": 5.4,
+      "missing": 3.6
+    },
+    "random": {
+      "total": 119.6,
+      "correct": 90.32708333333333,
+      "balanced_accuracy": 0.7768396216578384,
+      "motion": 37.2,
+      "quiet": 82.4,
+      "tp": 30.915104166666666,
+      "tn": 59.41197916666667,
+      "fp": 19.388020833333332,
+      "fn": 6.284895833333334,
+      "missing": 3.6
+    },
+    "adaptive": {
+      "total": 119.6,
+      "correct": 90.12734375,
+      "balanced_accuracy": 0.7728107577156001,
+      "motion": 37.2,
+      "quiet": 82.4,
+      "tp": 30.54088541666667,
+      "tn": 59.58645833333333,
+      "fp": 19.213541666666668,
+      "fn": 6.659114583333333,
+      "missing": 3.6
+    }
+  },
+  "adaptive_vs": {
+    "frozen": {
+      "mean_delta": -0.01017633931338766,
+      "minimum_delta": -0.03986900483268352,
+      "maximum_delta": 0.007918483527131759,
+      "positive_folds": 2,
+      "negative_folds": 3
+    },
+    "random": {
+      "mean_delta": -0.004028863942238137,
+      "minimum_delta": -0.014530773851383016,
+      "maximum_delta": 0.003948753948754047,
+      "positive_folds": 2,
+      "negative_folds": 3
+    }
+  },
+  "folds": [
+    {
+      "held_out": 1,
+      "windows": 119,
+      "repeated_runs": 768,
+      "metrics": {
+        "frozen": {
+          "total": 119,
+          "correct": 101.75,
+          "balanced_accuracy": 0.8358918128654971,
+          "motion": 38,
+          "quiet": 81,
+          "tp": 29.75,
+          "tn": 72,
+          "fp": 8,
+          "fn": 8.25,
+          "missing": 1
+        },
+        "random": {
+          "total": 119,
+          "correct": 100.56901041666667,
+          "balanced_accuracy": 0.8071736415692008,
+          "motion": 38,
+          "quiet": 81,
+          "tp": 26.682291666666668,
+          "tn": 73.88671875,
+          "fp": 6.11328125,
+          "fn": 11.317708333333334,
+          "missing": 1
+        },
+        "adaptive": {
+          "total": 119,
+          "correct": 100.15494791666667,
+          "balanced_accuracy": 0.7960228080328136,
+          "motion": 38,
+          "quiet": 81,
+          "tp": 25.451822916666668,
+          "tn": 74.703125,
+          "fp": 5.296875,
+          "fn": 12.548177083333334,
+          "missing": 1
+        }
+      },
+      "mean_balanced_accuracy_by_initial_group": {
+        "2": {
+          "frozen": 0.8313840155945419,
+          "random": 0.821304926088369,
+          "adaptive": 0.7919103313840157
+        },
+        "3": {
+          "frozen": 0.7919103313840157,
+          "random": 0.7916362085769981,
+          "adaptive": 0.7919103313840157
+        },
+        "4": {
+          "frozen": 0.8671215074723846,
+          "random": 0.7982329231643924,
+          "adaptive": 0.8027821772796189
+        },
+        "5": {
+          "frozen": 0.853151397011046,
+          "random": 0.8175205084470435,
+          "adaptive": 0.7974883920836041
+        }
+      },
+      "adaptive_paired_balanced_accuracy": {
+        "frozen": {
+          "loss": 575,
+          "tie": 193
+        },
+        "random": {
+          "loss": 307,
+          "tie": 380,
+          "win": 81
+        }
+      }
+    },
+    {
+      "held_out": 2,
+      "windows": 114,
+      "repeated_runs": 768,
+      "metrics": {
+        "frozen": {
+          "total": 114,
+          "correct": 98.25,
+          "balanced_accuracy": 0.8784222534222534,
+          "motion": 37,
+          "quiet": 77,
+          "tp": 34.25,
+          "tn": 64,
+          "fp": 11,
+          "fn": 2.75,
+          "missing": 2
+        },
+        "random": {
+          "total": 114,
+          "correct": 98.48828125,
+          "balanced_accuracy": 0.8762401555370305,
+          "motion": 37,
+          "quiet": 77,
+          "tp": 33.71875,
+          "tn": 64.76953125,
+          "fp": 10.23046875,
+          "fn": 3.28125,
+          "missing": 2
+        },
+        "adaptive": {
+          "total": 114,
+          "correct": 98.64453125,
+          "balanced_accuracy": 0.8801889094857845,
+          "motion": 37,
+          "quiet": 77,
+          "tp": 34.13671875,
+          "tn": 64.5078125,
+          "fp": 10.4921875,
+          "fn": 2.86328125,
+          "missing": 2
+        }
+      },
+      "mean_balanced_accuracy_by_initial_group": {
+        "1": {
+          "frozen": 0.8820638820638821,
+          "random": 0.877464314964315,
+          "adaptive": 0.8820638820638821
+        },
+        "3": {
+          "frozen": 0.8674973674973675,
+          "random": 0.8674973674973675,
+          "adaptive": 0.8674973674973675
+        },
+        "4": {
+          "frozen": 0.8820638820638821,
+          "random": 0.8753208362583362,
+          "adaptive": 0.8819605928980929
+        },
+        "5": {
+          "frozen": 0.8820638820638821,
+          "random": 0.8846781034281034,
+          "adaptive": 0.8892337954837954
+        }
+      },
+      "adaptive_paired_balanced_accuracy": {
+        "frozen": {
+          "tie": 651,
+          "loss": 29,
+          "win": 88
+        },
+        "random": {
+          "tie": 523,
+          "win": 184,
+          "loss": 61
+        }
+      }
+    },
+    {
+      "held_out": 3,
+      "windows": 122,
+      "repeated_runs": 768,
+      "metrics": {
+        "frozen": {
+          "total": 122,
+          "correct": 71.25,
+          "balanced_accuracy": 0.6645671834625323,
+          "motion": 36,
+          "quiet": 86,
+          "tp": 31,
+          "tn": 40.25,
+          "fp": 37.75,
+          "fn": 5,
+          "missing": 8
+        },
+        "random": {
+          "total": 122,
+          "correct": 72.28255208333333,
+          "balanced_accuracy": 0.6705703932493541,
+          "motion": 36,
+          "quiet": 86,
+          "tp": 31,
+          "tn": 41.282552083333336,
+          "fp": 36.717447916666664,
+          "fn": 5,
+          "missing": 8
+        },
+        "adaptive": {
+          "total": 122,
+          "correct": 72.61197916666667,
+          "balanced_accuracy": 0.672485666989664,
+          "motion": 36,
+          "quiet": 86,
+          "tp": 31,
+          "tn": 41.611979166666664,
+          "fp": 36.388020833333336,
+          "fn": 5,
+          "missing": 8
+        }
+      },
+      "mean_balanced_accuracy_by_initial_group": {
+        "1": {
+          "frozen": 0.6514857881136951,
+          "random": 0.6510517603359173,
+          "adaptive": 0.6514555071059431
+        },
+        "2": {
+          "frozen": 0.7154392764857882,
+          "random": 0.7029937822997416,
+          "adaptive": 0.7065366602067185
+        },
+        "4": {
+          "frozen": 0.639857881136951,
+          "random": 0.6588541666666667,
+          "adaptive": 0.666656572997416
+        },
+        "5": {
+          "frozen": 0.6514857881136951,
+          "random": 0.6693818636950905,
+          "adaptive": 0.6652939276485788
+        }
+      },
+      "adaptive_paired_balanced_accuracy": {
+        "frozen": {
+          "tie": 327,
+          "loss": 193,
+          "win": 248
+        },
+        "random": {
+          "tie": 281,
+          "win": 260,
+          "loss": 227
+        }
+      }
+    },
+    {
+      "held_out": 4,
+      "windows": 115,
+      "repeated_runs": 768,
+      "metrics": {
+        "frozen": {
+          "total": 115,
+          "correct": 73,
+          "balanced_accuracy": 0.6850386779184248,
+          "motion": 36,
+          "quiet": 79,
+          "tp": 29.5,
+          "tn": 43.5,
+          "fp": 28.5,
+          "fn": 6.5,
+          "missing": 7
+        },
+        "random": {
+          "total": 115,
+          "correct": 73.07682291666667,
+          "balanced_accuracy": 0.6811839343793952,
+          "motion": 36,
+          "quiet": 79,
+          "tp": 28.92578125,
+          "tn": 44.151041666666664,
+          "fp": 27.848958333333332,
+          "fn": 7.07421875,
+          "missing": 7
+        },
+        "adaptive": {
+          "total": 115,
+          "correct": 71.78255208333333,
+          "balanced_accuracy": 0.6666531605280122,
+          "motion": 36,
+          "quiet": 79,
+          "tp": 28.087239583333332,
+          "tn": 43.6953125,
+          "fp": 28.3046875,
+          "fn": 7.912760416666667,
+          "missing": 7
+        }
+      },
+      "mean_balanced_accuracy_by_initial_group": {
+        "1": {
+          "frozen": 0.6912798874824191,
+          "random": 0.6866575832161275,
+          "adaptive": 0.6766923420651664
+        },
+        "2": {
+          "frozen": 0.6661392405063291,
+          "random": 0.6646256373066104,
+          "adaptive": 0.6598101265822784
+        },
+        "3": {
+          "frozen": 0.6914556962025317,
+          "random": 0.6913897679324895,
+          "adaptive": 0.6598101265822784
+        },
+        "5": {
+          "frozen": 0.6912798874824191,
+          "random": 0.6820627490623534,
+          "adaptive": 0.6703000468823254
+        }
+      },
+      "adaptive_paired_balanced_accuracy": {
+        "frozen": {
+          "loss": 601,
+          "tie": 167
+        },
+        "random": {
+          "loss": 537,
+          "win": 55,
+          "tie": 176
+        }
+      }
+    },
+    {
+      "held_out": 5,
+      "windows": 128,
+      "repeated_runs": 768,
+      "metrics": {
+        "frozen": {
+          "total": 128,
+          "correct": 107.25,
+          "balanced_accuracy": 0.8510155574762317,
+          "motion": 39,
+          "quiet": 89,
+          "tp": 34.5,
+          "tn": 72.75,
+          "fp": 16.25,
+          "fn": 4.5,
+          "missing": 0
+        },
+        "random": {
+          "total": 128,
+          "correct": 107.21875,
+          "balanced_accuracy": 0.8490299835542111,
+          "motion": 39,
+          "quiet": 89,
+          "tp": 34.248697916666664,
+          "tn": 72.97005208333333,
+          "fp": 16.029947916666668,
+          "fn": 4.751302083333333,
+          "missing": 0
+        },
+        "adaptive": {
+          "total": 128,
+          "correct": 107.44270833333333,
+          "balanced_accuracy": 0.8487032435417267,
+          "motion": 39,
+          "quiet": 89,
+          "tp": 34.028645833333336,
+          "tn": 73.4140625,
+          "fp": 15.5859375,
+          "fn": 4.971354166666667,
+          "missing": 0
+        }
+      },
+      "mean_balanced_accuracy_by_initial_group": {
+        "1": {
+          "frozen": 0.8532123307404207,
+          "random": 0.8488863079804092,
+          "adaptive": 0.8531005413905696
+        },
+        "2": {
+          "frozen": 0.8516277729760876,
+          "random": 0.8513389213002978,
+          "adaptive": 0.8514357053682896
+        },
+        "3": {
+          "frozen": 0.8516277729760876,
+          "random": 0.8501587558820705,
+          "adaptive": 0.8393414481897628
+        },
+        "4": {
+          "frozen": 0.8475943532123307,
+          "random": 0.845735949054067,
+          "adaptive": 0.8509352792182848
+        }
+      },
+      "adaptive_paired_balanced_accuracy": {
+        "frozen": {
+          "tie": 380,
+          "loss": 212,
+          "win": 176
+        },
+        "random": {
+          "win": 163,
+          "tie": 399,
+          "loss": 206
+        }
+      }
+    }
+  ]
+}

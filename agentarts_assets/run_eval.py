@@ -191,6 +191,14 @@ def evaluate_all() -> dict:
 
 
 if __name__ == '__main__':
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--output-dir', type=Path)
+    output = parser.parse_args().output_dir
+    if output is not None:
+        output.mkdir(parents=True, exist_ok=True)
+        REPORT_JSON = output / REPORT_JSON.name
+        REPORT_MD = output / REPORT_MD.name
     summary = evaluate_all()['summary']
     print(json.dumps(summary, ensure_ascii=False, indent=2))
     if summary['local_passed'] != summary['total_cases']:

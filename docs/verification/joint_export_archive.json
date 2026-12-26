@@ -1,0 +1,27 @@
+{
+  "scope": "historical schema check only; no new trials or timing data",
+  "passed": true,
+  "blockers": [],
+  "groups": {
+    "combined_archive": {
+      "rounds": 1,
+      "expected_traces": 1,
+      "matched_traces": 1,
+      "trace_coverage": 1.0,
+      "verified_rounds": 1,
+      "verified_tokens": 3961,
+      "all_rounds_tokens": 3961,
+      "failures": []
+    },
+    "two_separate_archive": {
+      "rounds": 1,
+      "expected_traces": 2,
+      "matched_traces": 2,
+      "trace_coverage": 1.0,
+      "verified_rounds": 1,
+      "verified_tokens": 2347,
+      "all_rounds_tokens": 2347,
+      "failures": []
+    }
+  }
+}

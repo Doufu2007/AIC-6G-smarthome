@@ -1,5 +1,9 @@
 # SenseHome 智算家居协同引擎
 
+**下一轮现场验证**　[11 项执行指南](docs/verification/onsite-1226.md) · [家庭试点记录](docs/verification/field-session.md) · [五折无线信号复测](docs/verification/csi_group_cv.md) · [独立盲测](docs/verification/household-blind-e05/README.md)
+
+**2026-12-26 工程复验**　[增补报告](docs/verification/upgrade-1226.md) · [现场操作与复现](docs/verification/field-guide-1226.md) · [自动化验收记录](docs/verification/verification-1226.json)
+
 面向家居智能体集成的可审计执行层。模型生成设备操作提案，本地运行时检查目录、能力与状态，用户确认后才派发动作，并通过平台状态读取和持久回执记录结果。
 
 ## 当前功能

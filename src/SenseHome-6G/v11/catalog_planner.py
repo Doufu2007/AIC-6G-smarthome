@@ -54,9 +54,9 @@ SEMANTIC_PROMPT = (
     '候选提案仍需用户核对意图并显式确认。'
 )
 
-_OPEN = ('打开', '开启', '拉开', '点亮', '点上', '亮起来', '接通', '通电', '通一下电', '供电', '供一下电', '开了', '开开', '开')
-_CLOSE = ('关闭', '关掉', '关上', '拉上', '合上', '熄灭', '熄掉', '熄灯', '熄了', '按灭', '灭掉', '灭', '断电', '停电', '关了', '关')
-_LIGHT_VERBS = {'点亮', '点上', '亮起来', '熄灭', '熄掉', '熄灯', '熄了', '按灭', '灭掉', '灭'}
+_OPEN = ('打开', '开启', '拉开', '往两边拉开', '点亮', '点上', '亮起来', '接通', '通电', '通一下电', '供电', '供一下电', '开了', '开开', '开')
+_CLOSE = ('关闭', '关掉', '关上', '拉上', '合上', '拉严实', '熄灭', '熄掉', '熄灯', '熄了', '熄', '按灭', '灭掉', '灭了', '灭', '断电', '停电', '关了', '关')
+_LIGHT_VERBS = {'点亮', '点上', '亮起来', '熄灭', '熄掉', '熄灯', '熄了', '熄', '按灭', '灭掉', '灭了', '灭'}
 _SWITCH_VERBS = {'通电', '通一下电', '接通', '供电', '供一下电', '断电', '停电'}
 _VERBS = tuple(sorted(_OPEN + _CLOSE, key=len, reverse=True))
 _BRIGHTNESS = r'(?:设置为|设置到|设置成|调整到|调节到|调到|调成|调为|设为|设到|设成|为|到)'
@@ -170,12 +170,12 @@ def _atom(expr, view):
         if not selected:
             raise _Unsupported('当前没有符合状态的设备')
         return selected
-    generic_pattern = (
-        r'(?:' + room_part + r')?(?P<all>所有|全部)?(?:那盏|这盏|那只|这只|那台|这台)?(?P<kind>' + kinds + ')'
-    )
+    generic_pattern = (r'(?:' + room_part + r')?(?P<all>所有|全部)?'
+                       r'(?P<kind>(?:那盏|这盏)灯?|(?:那只|这只|那台|这台)?(?:' + kinds + r'))')
     match = re.fullmatch(generic_pattern, expr)
     if match:
-        room, kind = match.group('room'), _KINDS[match.group('kind')]
+        room, label = match.group('room'), match.group('kind')
+        kind = 'light' if label.startswith(('这盏', '那盏')) else _KINDS[re.sub('^(那只|这只|那台|这台)', '', label)]
         candidates = [entry for entry in catalog if entry['kind'] == kind and
                       (room is None or any(_normal(name) == room for name in room_names(entry)))]
         if not candidates or (not match.group('all') and len(candidates) != 1):
@@ -284,7 +284,7 @@ def spoken_percent(text):
     return value
 
 
-def _degrees(text):
+def spoken_degrees(text):
     if text.lstrip('-').isascii():
         return float(text) if '.' in text else int(text)
     sign = -1 if text.startswith('负') else 1
@@ -310,14 +310,14 @@ def named_setting(value):
         rf'(.+?)(?:的?温度)?(往上调|调高|升高|升|往下调|调低|降低|降){_DEGREES}', value, re.IGNORECASE,
     )
     if degrees_delta:
-        amount = _degrees(degrees_delta['number'])
+        amount = spoken_degrees(degrees_delta['number'])
         if not 0 < amount <= 100:
             raise ValueError('invalid temperature increment')
         return (degrees_delta[1], 'temperature_delta',
                 amount if degrees_delta[2] in ('往上调', '调高', '升高', '升') else -amount)
     temperature = re.fullmatch(rf'(.+?)(?:的?温度)?{_BRIGHTNESS}{_DEGREES}', value, re.IGNORECASE)
     if temperature:
-        return temperature[1], 'temperature', _degrees(temperature['number'])
+        return temperature[1], 'temperature', spoken_degrees(temperature['number'])
     for metric, verb, operator in (
         (r'的?开度', 'position', _BRIGHTNESS),
         (r'的?风速', 'fan.set_percentage', _BRIGHTNESS),
@@ -401,7 +401,7 @@ def _clause(clause, view, budget):
                         service = 'cover.close_cover' if verb in _CLOSE else 'cover.open_cover'
                         data = {}
                 elif kind in POWER_SERVICES:
-                    if verb in ('拉开', '拉上', '合上', 'position') or (kind != 'light' and number is not None):
+                    if verb in ('拉开', '往两边拉开', '拉上', '合上', '拉严实', 'position') or (kind != 'light' and number is not None):
                         break
                     service = kind + ('.turn_off' if verb in _CLOSE else '.turn_on')
                     target = (relative_setpoint(verb, number, view['states'].get(entry['entity_id'], {}))

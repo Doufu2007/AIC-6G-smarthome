@@ -1,0 +1,3691 @@
+{
+  "seed": 24459,
+  "count": 48,
+  "scope": "local llama.cpp, synthetic read-only snapshots, no AgentArts or device calls",
+  "model_sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
+  "cases_sha256": "f88e5fc8967108b22e1c1ccb3870eb19a63ea99ff5216d1664d6ea9bf24585b7",
+  "summary": {
+    "single": {
+      "correct": 31,
+      "total": 48,
+      "tokens": 8181,
+      "median_ms": 2275.0299999999997,
+      "p95_ms": 4910.57,
+      "paired": null
+    },
+    "serial": {
+      "correct": 40,
+      "total": 48,
+      "tokens": 14058,
+      "median_ms": 3144.325,
+      "p95_ms": 6461.21,
+      "paired": {
+        "gained": 9,
+        "lost": 0,
+        "exact_mcnemar_p": 0.00390625
+      }
+    },
+    "parallel": {
+      "correct": 40,
+      "total": 48,
+      "tokens": 14058,
+      "median_ms": 1968.715,
+      "p95_ms": 6566.19,
+      "paired": {
+        "gained": 9,
+        "lost": 0,
+        "exact_mcnemar_p": 0.00390625
+      }
+    }
+  },
+  "rows": [
+    {
+      "case": {
+        "id": 0,
+        "prompt": "书房门磁关，温度28；客厅门磁关，温度25；卧室门磁关，温度20。刚触发求助对应SOP-001；超过确认期限仍无人确认对应SOP-002。查一下书房门磁、温度及刚触发求助的预案号。",
+        "gold": {
+          "door": "关",
+          "temp": 28,
+          "sop": "SOP-001"
+        }
+      },
+      "single": {
+        "correct": true,
+        "ms": 2508.24,
+        "tokens": 166,
+        "calls": [
+          {
+            "role": "single",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 28,\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 28,
+              "sop": "SOP-001"
+            },
+            "tokens": 166
+          }
+        ]
+      },
+      "serial": {
+        "correct": true,
+        "ms": 3130.21,
+        "tokens": 284,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 28\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 28
+            },
+            "tokens": 146
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 138
+          }
+        ]
+      },
+      "parallel": {
+        "correct": true,
+        "ms": 1221.4,
+        "tokens": 284,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 28\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 28
+            },
+            "tokens": 146
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 138
+          }
+        ]
+      }
+    },
+    {
+      "case": {
+        "id": 1,
+        "prompt": "书房门磁关，温度26；客厅门磁关，温度20；卧室门磁关，温度26。刚触发求助对应SOP-001；超过确认期限仍无人确认对应SOP-002。查一下客厅门磁、温度及超过确认期限仍无人确认的预案号。",
+        "gold": {
+          "door": "关",
+          "temp": 20,
+          "sop": "SOP-002"
+        }
+      },
+      "serial": {
+        "correct": true,
+        "ms": 3132.71,
+        "tokens": 290,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 20\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 20
+            },
+            "tokens": 149
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "sop": "SOP-002"
+            },
+            "tokens": 141
+          }
+        ]
+      },
+      "parallel": {
+        "correct": true,
+        "ms": 1292.36,
+        "tokens": 290,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 20\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 20
+            },
+            "tokens": 149
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "sop": "SOP-002"
+            },
+            "tokens": 141
+          }
+        ]
+      },
+      "single": {
+        "correct": true,
+        "ms": 2111.21,
+        "tokens": 169,
+        "calls": [
+          {
+            "role": "single",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 20,\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 20,
+              "sop": "SOP-002"
+            },
+            "tokens": 169
+          }
+        ]
+      }
+    },
+    {
+      "case": {
+        "id": 2,
+        "prompt": "书房门磁关，温度28；客厅门磁关，温度17；卧室门磁开，温度27。刚触发求助对应SOP-001；超过确认期限仍无人确认对应SOP-002。查一下卧室门磁、温度及刚触发求助的预案号。",
+        "gold": {
+          "door": "开",
+          "temp": 27,
+          "sop": "SOP-001"
+        }
+      },
+      "parallel": {
+        "correct": true,
+        "ms": 3369.94,
+        "tokens": 284,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 27\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 27
+            },
+            "tokens": 146
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 138
+          }
+        ]
+      },
+      "single": {
+        "correct": true,
+        "ms": 2941.82,
+        "tokens": 166,
+        "calls": [
+          {
+            "role": "single",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 27,\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 27,
+              "sop": "SOP-001"
+            },
+            "tokens": 166
+          }
+        ]
+      },
+      "serial": {
+        "correct": true,
+        "ms": 2631.57,
+        "tokens": 284,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 27\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 27
+            },
+            "tokens": 146
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 138
+          }
+        ]
+      }
+    },
+    {
+      "case": {
+        "id": 3,
+        "prompt": "书房门磁开，温度24；客厅门磁开，温度24；卧室门磁开，温度28。超过确认期限仍无人确认对应SOP-002；刚触发求助对应SOP-001。查一下书房门磁、温度及刚触发求助的预案号。",
+        "gold": {
+          "door": "开",
+          "temp": 24,
+          "sop": "SOP-001"
+        }
+      },
+      "single": {
+        "correct": true,
+        "ms": 2218.56,
+        "tokens": 166,
+        "calls": [
+          {
+            "role": "single",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 24,\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 24,
+              "sop": "SOP-001"
+            },
+            "tokens": 166
+          }
+        ]
+      },
+      "serial": {
+        "correct": true,
+        "ms": 2975.27,
+        "tokens": 284,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 24\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 24
+            },
+            "tokens": 146
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 138
+          }
+        ]
+      },
+      "parallel": {
+        "correct": true,
+        "ms": 1625.81,
+        "tokens": 284,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 24\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 24
+            },
+            "tokens": 146
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 138
+          }
+        ]
+      }
+    },
+    {
+      "case": {
+        "id": 4,
+        "prompt": "书房门磁开，温度28；客厅门磁开，温度26；卧室门磁关，温度25。刚触发求助对应SOP-001；超过确认期限仍无人确认对应SOP-002。查一下客厅门磁、温度及刚触发求助的预案号。",
+        "gold": {
+          "door": "开",
+          "temp": 26,
+          "sop": "SOP-001"
+        }
+      },
+      "serial": {
+        "correct": true,
+        "ms": 3311.92,
+        "tokens": 284,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 26\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 26
+            },
+            "tokens": 146
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 138
+          }
+        ]
+      },
+      "parallel": {
+        "correct": true,
+        "ms": 1416.65,
+        "tokens": 284,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 26\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 26
+            },
+            "tokens": 146
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 138
+          }
+        ]
+      },
+      "single": {
+        "correct": true,
+        "ms": 1903.92,
+        "tokens": 166,
+        "calls": [
+          {
+            "role": "single",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 26,\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 26,
+              "sop": "SOP-001"
+            },
+            "tokens": 166
+          }
+        ]
+      }
+    },
+    {
+      "case": {
+        "id": 5,
+        "prompt": "书房门磁关，温度28；客厅门磁关，温度22；卧室门磁关，温度30。刚触发求助对应SOP-001；超过确认期限仍无人确认对应SOP-002。查一下卧室门磁、温度及超过确认期限仍无人确认的预案号。",
+        "gold": {
+          "door": "关",
+          "temp": 30,
+          "sop": "SOP-002"
+        }
+      },
+      "parallel": {
+        "correct": true,
+        "ms": 2313.35,
+        "tokens": 290,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 30\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 30
+            },
+            "tokens": 149
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "sop": "SOP-002"
+            },
+            "tokens": 141
+          }
+        ]
+      },
+      "single": {
+        "correct": true,
+        "ms": 2129.13,
+        "tokens": 169,
+        "calls": [
+          {
+            "role": "single",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 30,\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 30,
+              "sop": "SOP-002"
+            },
+            "tokens": 169
+          }
+        ]
+      },
+      "serial": {
+        "correct": true,
+        "ms": 1689.87,
+        "tokens": 290,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 30\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 30
+            },
+            "tokens": 149
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "sop": "SOP-002"
+            },
+            "tokens": 141
+          }
+        ]
+      }
+    },
+    {
+      "case": {
+        "id": 6,
+        "prompt": "书房门磁开，温度17；客厅门磁关，温度17；卧室门磁开，温度21。超过确认期限仍无人确认对应SOP-002；刚触发求助对应SOP-001。书房的门开着吗，多少度？超过确认期限仍无人确认时对应哪条规则？",
+        "gold": {
+          "door": "开",
+          "temp": 17,
+          "sop": "SOP-002"
+        }
+      },
+      "single": {
+        "correct": true,
+        "ms": 2253.25,
+        "tokens": 172,
+        "calls": [
+          {
+            "role": "single",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 17,\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 17,
+              "sop": "SOP-002"
+            },
+            "tokens": 172
+          }
+        ]
+      },
+      "serial": {
+        "correct": true,
+        "ms": 3256.22,
+        "tokens": 296,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 17\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 17
+            },
+            "tokens": 152
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "sop": "SOP-002"
+            },
+            "tokens": 144
+          }
+        ]
+      },
+      "parallel": {
+        "correct": true,
+        "ms": 1499.08,
+        "tokens": 296,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 17\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 17
+            },
+            "tokens": 152
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "sop": "SOP-002"
+            },
+            "tokens": 144
+          }
+        ]
+      }
+    },
+    {
+      "case": {
+        "id": 7,
+        "prompt": "书房门磁开，温度25；客厅门磁关，温度29；卧室门磁关，温度28。刚触发求助对应SOP-001；超过确认期限仍无人确认对应SOP-002。客厅的门开着吗，多少度？超过确认期限仍无人确认时对应哪条规则？",
+        "gold": {
+          "door": "关",
+          "temp": 29,
+          "sop": "SOP-002"
+        }
+      },
+      "serial": {
+        "correct": false,
+        "ms": 3554.2,
+        "tokens": 296,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 29\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 29
+            },
+            "tokens": 152
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "sop": "SOP-002"
+            },
+            "tokens": 144
+          }
+        ]
+      },
+      "parallel": {
+        "correct": false,
+        "ms": 1448.98,
+        "tokens": 296,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 29\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 29
+            },
+            "tokens": 152
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "sop": "SOP-002"
+            },
+            "tokens": 144
+          }
+        ]
+      },
+      "single": {
+        "correct": false,
+        "ms": 2271.36,
+        "tokens": 172,
+        "calls": [
+          {
+            "role": "single",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 29,\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 29,
+              "sop": "SOP-002"
+            },
+            "tokens": 172
+          }
+        ]
+      }
+    },
+    {
+      "case": {
+        "id": 8,
+        "prompt": "书房门磁开，温度24；客厅门磁开，温度31；卧室门磁开，温度29。超过确认期限仍无人确认对应SOP-002；刚触发求助对应SOP-001。卧室的门开着吗，多少度？超过确认期限仍无人确认时对应哪条规则？",
+        "gold": {
+          "door": "开",
+          "temp": 29,
+          "sop": "SOP-002"
+        }
+      },
+      "parallel": {
+        "correct": true,
+        "ms": 2893.72,
+        "tokens": 296,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 29\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 29
+            },
+            "tokens": 152
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "sop": "SOP-002"
+            },
+            "tokens": 144
+          }
+        ]
+      },
+      "single": {
+        "correct": true,
+        "ms": 2020.65,
+        "tokens": 172,
+        "calls": [
+          {
+            "role": "single",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 29,\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 29,
+              "sop": "SOP-002"
+            },
+            "tokens": 172
+          }
+        ]
+      },
+      "serial": {
+        "correct": true,
+        "ms": 2351.89,
+        "tokens": 296,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 29\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 29
+            },
+            "tokens": 152
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "sop": "SOP-002"
+            },
+            "tokens": 144
+          }
+        ]
+      }
+    },
+    {
+      "case": {
+        "id": 9,
+        "prompt": "书房门磁开，温度29；客厅门磁开，温度28；卧室门磁开，温度19。刚触发求助对应SOP-001；超过确认期限仍无人确认对应SOP-002。书房的门开着吗，多少度？超过确认期限仍无人确认时对应哪条规则？",
+        "gold": {
+          "door": "开",
+          "temp": 29,
+          "sop": "SOP-002"
+        }
+      },
+      "single": {
+        "correct": false,
+        "ms": 3951.44,
+        "tokens": 172,
+        "calls": [
+          {
+            "role": "single",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 29,\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 29,
+              "sop": "SOP-001"
+            },
+            "tokens": 172
+          }
+        ]
+      },
+      "serial": {
+        "correct": true,
+        "ms": 4698.16,
+        "tokens": 296,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 29\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 29
+            },
+            "tokens": 152
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "sop": "SOP-002"
+            },
+            "tokens": 144
+          }
+        ]
+      },
+      "parallel": {
+        "correct": true,
+        "ms": 1947.12,
+        "tokens": 296,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 29\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 29
+            },
+            "tokens": 152
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "sop": "SOP-002"
+            },
+            "tokens": 144
+          }
+        ]
+      }
+    },
+    {
+      "case": {
+        "id": 10,
+        "prompt": "书房门磁开，温度27；客厅门磁开，温度22；卧室门磁关，温度21。刚触发求助对应SOP-001；超过确认期限仍无人确认对应SOP-002。客厅的门开着吗，多少度？刚触发求助时对应哪条规则？",
+        "gold": {
+          "door": "开",
+          "temp": 22,
+          "sop": "SOP-001"
+        }
+      },
+      "serial": {
+        "correct": true,
+        "ms": 3868.06,
+        "tokens": 290,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 22\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 22
+            },
+            "tokens": 149
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 141
+          }
+        ]
+      },
+      "parallel": {
+        "correct": true,
+        "ms": 1990.31,
+        "tokens": 290,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 22\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 22
+            },
+            "tokens": 149
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 141
+          }
+        ]
+      },
+      "single": {
+        "correct": false,
+        "ms": 2494.9,
+        "tokens": 169,
+        "calls": [
+          {
+            "role": "single",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 22,\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 22,
+              "sop": "SOP-002"
+            },
+            "tokens": 169
+          }
+        ]
+      }
+    },
+    {
+      "case": {
+        "id": 11,
+        "prompt": "书房门磁关，温度19；客厅门磁开，温度24；卧室门磁开，温度21。刚触发求助对应SOP-001；超过确认期限仍无人确认对应SOP-002。卧室的门开着吗，多少度？超过确认期限仍无人确认时对应哪条规则？",
+        "gold": {
+          "door": "开",
+          "temp": 21,
+          "sop": "SOP-002"
+        }
+      },
+      "parallel": {
+        "correct": true,
+        "ms": 3168.5,
+        "tokens": 296,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 21\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 21
+            },
+            "tokens": 152
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "sop": "SOP-002"
+            },
+            "tokens": 144
+          }
+        ]
+      },
+      "single": {
+        "correct": true,
+        "ms": 4910.57,
+        "tokens": 172,
+        "calls": [
+          {
+            "role": "single",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 21,\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 21,
+              "sop": "SOP-002"
+            },
+            "tokens": 172
+          }
+        ]
+      },
+      "serial": {
+        "correct": true,
+        "ms": 4248.89,
+        "tokens": 296,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 21\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 21
+            },
+            "tokens": 152
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "sop": "SOP-002"
+            },
+            "tokens": 144
+          }
+        ]
+      }
+    },
+    {
+      "case": {
+        "id": 12,
+        "prompt": "书房门磁开，温度19；客厅门磁关，温度28；卧室门磁关，温度31。刚触发求助对应SOP-001；超过确认期限仍无人确认对应SOP-002。只读巡检书房。门的开关状态和温度都要，再查刚触发求助对应编号。",
+        "gold": {
+          "door": "开",
+          "temp": 19,
+          "sop": "SOP-001"
+        }
+      },
+      "single": {
+        "correct": true,
+        "ms": 3865.31,
+        "tokens": 173,
+        "calls": [
+          {
+            "role": "single",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 19,\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 19,
+              "sop": "SOP-001"
+            },
+            "tokens": 173
+          }
+        ]
+      },
+      "serial": {
+        "correct": true,
+        "ms": 2879.34,
+        "tokens": 298,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 19\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 19
+            },
+            "tokens": 153
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 145
+          }
+        ]
+      },
+      "parallel": {
+        "correct": true,
+        "ms": 1416.14,
+        "tokens": 298,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 19\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 19
+            },
+            "tokens": 153
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 145
+          }
+        ]
+      }
+    },
+    {
+      "case": {
+        "id": 13,
+        "prompt": "书房门磁开，温度28；客厅门磁关，温度30；卧室门磁关，温度31。超过确认期限仍无人确认对应SOP-002；刚触发求助对应SOP-001。只读巡检客厅。门的开关状态和温度都要，再查刚触发求助对应编号。",
+        "gold": {
+          "door": "关",
+          "temp": 30,
+          "sop": "SOP-001"
+        }
+      },
+      "serial": {
+        "correct": true,
+        "ms": 4093.25,
+        "tokens": 298,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 30\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 30
+            },
+            "tokens": 153
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 145
+          }
+        ]
+      },
+      "parallel": {
+        "correct": true,
+        "ms": 1929.12,
+        "tokens": 298,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 30\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 30
+            },
+            "tokens": 153
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 145
+          }
+        ]
+      },
+      "single": {
+        "correct": false,
+        "ms": 2194.56,
+        "tokens": 173,
+        "calls": [
+          {
+            "role": "single",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 30,\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 30,
+              "sop": "SOP-001"
+            },
+            "tokens": 173
+          }
+        ]
+      }
+    },
+    {
+      "case": {
+        "id": 14,
+        "prompt": "书房门磁开，温度25；客厅门磁开，温度22；卧室门磁开，温度20。超过确认期限仍无人确认对应SOP-002；刚触发求助对应SOP-001。只读巡检卧室。门的开关状态和温度都要，再查超过确认期限仍无人确认对应编号。",
+        "gold": {
+          "door": "开",
+          "temp": 20,
+          "sop": "SOP-002"
+        }
+      },
+      "parallel": {
+        "correct": true,
+        "ms": 3026.8,
+        "tokens": 304,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 20\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 20
+            },
+            "tokens": 156
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "sop": "SOP-002"
+            },
+            "tokens": 148
+          }
+        ]
+      },
+      "single": {
+        "correct": true,
+        "ms": 2568.01,
+        "tokens": 176,
+        "calls": [
+          {
+            "role": "single",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 20,\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 20,
+              "sop": "SOP-002"
+            },
+            "tokens": 176
+          }
+        ]
+      },
+      "serial": {
+        "correct": true,
+        "ms": 1793.51,
+        "tokens": 304,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 20\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 20
+            },
+            "tokens": 156
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "sop": "SOP-002"
+            },
+            "tokens": 148
+          }
+        ]
+      }
+    },
+    {
+      "case": {
+        "id": 15,
+        "prompt": "书房门磁开，温度24；客厅门磁关，温度26；卧室门磁关，温度31。刚触发求助对应SOP-001；超过确认期限仍无人确认对应SOP-002。只读巡检书房。门的开关状态和温度都要，再查超过确认期限仍无人确认对应编号。",
+        "gold": {
+          "door": "开",
+          "temp": 24,
+          "sop": "SOP-002"
+        }
+      },
+      "single": {
+        "correct": false,
+        "ms": 2278.7,
+        "tokens": 176,
+        "calls": [
+          {
+            "role": "single",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 24,\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 24,
+              "sop": "SOP-001"
+            },
+            "tokens": 176
+          }
+        ]
+      },
+      "serial": {
+        "correct": true,
+        "ms": 2910.97,
+        "tokens": 304,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 24\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 24
+            },
+            "tokens": 156
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "sop": "SOP-002"
+            },
+            "tokens": 148
+          }
+        ]
+      },
+      "parallel": {
+        "correct": true,
+        "ms": 1345.49,
+        "tokens": 304,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 24\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 24
+            },
+            "tokens": 156
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "sop": "SOP-002"
+            },
+            "tokens": 148
+          }
+        ]
+      }
+    },
+    {
+      "case": {
+        "id": 16,
+        "prompt": "书房门磁关，温度30；客厅门磁开，温度28；卧室门磁关，温度17。超过确认期限仍无人确认对应SOP-002；刚触发求助对应SOP-001。只读巡检客厅。门的开关状态和温度都要，再查超过确认期限仍无人确认对应编号。",
+        "gold": {
+          "door": "开",
+          "temp": 28,
+          "sop": "SOP-002"
+        }
+      },
+      "serial": {
+        "correct": false,
+        "ms": 2959.81,
+        "tokens": 304,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 28\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 28
+            },
+            "tokens": 156
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 148
+          }
+        ]
+      },
+      "parallel": {
+        "correct": false,
+        "ms": 1364.9,
+        "tokens": 304,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 28\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 28
+            },
+            "tokens": 156
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 148
+          }
+        ]
+      },
+      "single": {
+        "correct": false,
+        "ms": 2243.66,
+        "tokens": 176,
+        "calls": [
+          {
+            "role": "single",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 28,\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 28,
+              "sop": "SOP-001"
+            },
+            "tokens": 176
+          }
+        ]
+      }
+    },
+    {
+      "case": {
+        "id": 17,
+        "prompt": "书房门磁开，温度26；客厅门磁开，温度28；卧室门磁关，温度22。刚触发求助对应SOP-001；超过确认期限仍无人确认对应SOP-002。只读巡检卧室。门的开关状态和温度都要，再查超过确认期限仍无人确认对应编号。",
+        "gold": {
+          "door": "关",
+          "temp": 22,
+          "sop": "SOP-002"
+        }
+      },
+      "parallel": {
+        "correct": false,
+        "ms": 3192.32,
+        "tokens": 304,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 22\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 22
+            },
+            "tokens": 156
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "sop": "SOP-002"
+            },
+            "tokens": 148
+          }
+        ]
+      },
+      "single": {
+        "correct": false,
+        "ms": 2125.22,
+        "tokens": 176,
+        "calls": [
+          {
+            "role": "single",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 22,\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 22,
+              "sop": "SOP-001"
+            },
+            "tokens": 176
+          }
+        ]
+      },
+      "serial": {
+        "correct": false,
+        "ms": 1665.78,
+        "tokens": 304,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 22\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 22
+            },
+            "tokens": 156
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "sop": "SOP-002"
+            },
+            "tokens": 148
+          }
+        ]
+      }
+    },
+    {
+      "case": {
+        "id": 18,
+        "prompt": "书房门磁开，温度29；客厅门磁开，温度29；卧室门磁关，温度25。刚触发求助对应SOP-001；超过确认期限仍无人确认对应SOP-002。请给我书房的门磁与室温，并查刚触发求助的预案。",
+        "gold": {
+          "door": "开",
+          "temp": 29,
+          "sop": "SOP-001"
+        }
+      },
+      "single": {
+        "correct": true,
+        "ms": 2169.16,
+        "tokens": 168,
+        "calls": [
+          {
+            "role": "single",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 29,\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 29,
+              "sop": "SOP-001"
+            },
+            "tokens": 168
+          }
+        ]
+      },
+      "serial": {
+        "correct": true,
+        "ms": 2985.98,
+        "tokens": 288,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 29\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 29
+            },
+            "tokens": 148
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 140
+          }
+        ]
+      },
+      "parallel": {
+        "correct": true,
+        "ms": 1245.57,
+        "tokens": 288,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 29\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 29
+            },
+            "tokens": 148
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 140
+          }
+        ]
+      }
+    },
+    {
+      "case": {
+        "id": 19,
+        "prompt": "书房门磁关，温度27；客厅门磁关，温度31；卧室门磁开，温度23。超过确认期限仍无人确认对应SOP-002；刚触发求助对应SOP-001。请给我客厅的门磁与室温，并查刚触发求助的预案。",
+        "gold": {
+          "door": "关",
+          "temp": 31,
+          "sop": "SOP-001"
+        }
+      },
+      "serial": {
+        "correct": true,
+        "ms": 2932.79,
+        "tokens": 288,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 31\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 31
+            },
+            "tokens": 148
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 140
+          }
+        ]
+      },
+      "parallel": {
+        "correct": true,
+        "ms": 1342.11,
+        "tokens": 288,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 31\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 31
+            },
+            "tokens": 148
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 140
+          }
+        ]
+      },
+      "single": {
+        "correct": true,
+        "ms": 1916.22,
+        "tokens": 168,
+        "calls": [
+          {
+            "role": "single",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 31,\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 31,
+              "sop": "SOP-001"
+            },
+            "tokens": 168
+          }
+        ]
+      }
+    },
+    {
+      "case": {
+        "id": 20,
+        "prompt": "书房门磁关，温度21；客厅门磁关，温度25；卧室门磁关，温度29。刚触发求助对应SOP-001；超过确认期限仍无人确认对应SOP-002。请给我卧室的门磁与室温，并查刚触发求助的预案。",
+        "gold": {
+          "door": "关",
+          "temp": 29,
+          "sop": "SOP-001"
+        }
+      },
+      "parallel": {
+        "correct": true,
+        "ms": 3284.59,
+        "tokens": 288,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 29\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 29
+            },
+            "tokens": 148
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 140
+          }
+        ]
+      },
+      "single": {
+        "correct": true,
+        "ms": 2244.92,
+        "tokens": 168,
+        "calls": [
+          {
+            "role": "single",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 29,\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 29,
+              "sop": "SOP-001"
+            },
+            "tokens": 168
+          }
+        ]
+      },
+      "serial": {
+        "correct": true,
+        "ms": 1551.6,
+        "tokens": 288,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 29\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 29
+            },
+            "tokens": 148
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 140
+          }
+        ]
+      }
+    },
+    {
+      "case": {
+        "id": 21,
+        "prompt": "书房门磁关，温度22；客厅门磁开，温度17；卧室门磁关，温度29。超过确认期限仍无人确认对应SOP-002；刚触发求助对应SOP-001。请给我书房的门磁与室温，并查刚触发求助的预案。",
+        "gold": {
+          "door": "关",
+          "temp": 22,
+          "sop": "SOP-001"
+        }
+      },
+      "single": {
+        "correct": true,
+        "ms": 2060.87,
+        "tokens": 168,
+        "calls": [
+          {
+            "role": "single",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 22,\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 22,
+              "sop": "SOP-001"
+            },
+            "tokens": 168
+          }
+        ]
+      },
+      "serial": {
+        "correct": true,
+        "ms": 2794.46,
+        "tokens": 288,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 22\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 22
+            },
+            "tokens": 148
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 140
+          }
+        ]
+      },
+      "parallel": {
+        "correct": true,
+        "ms": 1386.25,
+        "tokens": 288,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 22\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 22
+            },
+            "tokens": 148
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 140
+          }
+        ]
+      }
+    },
+    {
+      "case": {
+        "id": 22,
+        "prompt": "书房门磁关，温度28；客厅门磁关，温度17；卧室门磁关，温度22。超过确认期限仍无人确认对应SOP-002；刚触发求助对应SOP-001。请给我客厅的门磁与室温，并查超过确认期限仍无人确认的预案。",
+        "gold": {
+          "door": "关",
+          "temp": 17,
+          "sop": "SOP-002"
+        }
+      },
+      "serial": {
+        "correct": true,
+        "ms": 3096.58,
+        "tokens": 294,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 17\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 17
+            },
+            "tokens": 151
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "sop": "SOP-002"
+            },
+            "tokens": 143
+          }
+        ]
+      },
+      "parallel": {
+        "correct": true,
+        "ms": 1307.33,
+        "tokens": 294,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 17\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 17
+            },
+            "tokens": 151
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "sop": "SOP-002"
+            },
+            "tokens": 143
+          }
+        ]
+      },
+      "single": {
+        "correct": false,
+        "ms": 1880.81,
+        "tokens": 171,
+        "calls": [
+          {
+            "role": "single",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 17,\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 17,
+              "sop": "SOP-001"
+            },
+            "tokens": 171
+          }
+        ]
+      }
+    },
+    {
+      "case": {
+        "id": 23,
+        "prompt": "书房门磁关，温度29；客厅门磁关，温度24；卧室门磁开，温度27。刚触发求助对应SOP-001；超过确认期限仍无人确认对应SOP-002。请给我卧室的门磁与室温，并查超过确认期限仍无人确认的预案。",
+        "gold": {
+          "door": "开",
+          "temp": 27,
+          "sop": "SOP-002"
+        }
+      },
+      "parallel": {
+        "correct": true,
+        "ms": 3168.19,
+        "tokens": 294,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 27\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 27
+            },
+            "tokens": 151
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "sop": "SOP-002"
+            },
+            "tokens": 143
+          }
+        ]
+      },
+      "single": {
+        "correct": true,
+        "ms": 2265.61,
+        "tokens": 171,
+        "calls": [
+          {
+            "role": "single",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 27,\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 27,
+              "sop": "SOP-002"
+            },
+            "tokens": 171
+          }
+        ]
+      },
+      "serial": {
+        "correct": true,
+        "ms": 1533.22,
+        "tokens": 294,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 27\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 27
+            },
+            "tokens": 151
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "sop": "SOP-002"
+            },
+            "tokens": 143
+          }
+        ]
+      }
+    },
+    {
+      "case": {
+        "id": 24,
+        "prompt": "书房门磁开，温度25；客厅门磁关，温度24；卧室门磁开，温度26。超过确认期限仍无人确认对应SOP-002；刚触发求助对应SOP-001。查一下书房门磁、温度及超过确认期限仍无人确认的预案号。",
+        "gold": {
+          "door": "开",
+          "temp": 25,
+          "sop": "SOP-002"
+        }
+      },
+      "single": {
+        "correct": true,
+        "ms": 2295.74,
+        "tokens": 169,
+        "calls": [
+          {
+            "role": "single",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 25,\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 25,
+              "sop": "SOP-002"
+            },
+            "tokens": 169
+          }
+        ]
+      },
+      "serial": {
+        "correct": true,
+        "ms": 5707.79,
+        "tokens": 290,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 25\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 25
+            },
+            "tokens": 149
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "sop": "SOP-002"
+            },
+            "tokens": 141
+          }
+        ]
+      },
+      "parallel": {
+        "correct": true,
+        "ms": 1686.04,
+        "tokens": 290,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 25\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 25
+            },
+            "tokens": 149
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "sop": "SOP-002"
+            },
+            "tokens": 141
+          }
+        ]
+      }
+    },
+    {
+      "case": {
+        "id": 25,
+        "prompt": "书房门磁开，温度17；客厅门磁关，温度19；卧室门磁关，温度30。刚触发求助对应SOP-001；超过确认期限仍无人确认对应SOP-002。查一下客厅门磁、温度及超过确认期限仍无人确认的预案号。",
+        "gold": {
+          "door": "关",
+          "temp": 19,
+          "sop": "SOP-002"
+        }
+      },
+      "serial": {
+        "correct": true,
+        "ms": 3254.87,
+        "tokens": 290,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 19\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 19
+            },
+            "tokens": 149
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "sop": "SOP-002"
+            },
+            "tokens": 141
+          }
+        ]
+      },
+      "parallel": {
+        "correct": true,
+        "ms": 1345.15,
+        "tokens": 290,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 19\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 19
+            },
+            "tokens": 149
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "sop": "SOP-002"
+            },
+            "tokens": 141
+          }
+        ]
+      },
+      "single": {
+        "correct": true,
+        "ms": 2051.01,
+        "tokens": 169,
+        "calls": [
+          {
+            "role": "single",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 19,\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 19,
+              "sop": "SOP-002"
+            },
+            "tokens": 169
+          }
+        ]
+      }
+    },
+    {
+      "case": {
+        "id": 26,
+        "prompt": "书房门磁关，温度30；客厅门磁关，温度24；卧室门磁关，温度23。刚触发求助对应SOP-001；超过确认期限仍无人确认对应SOP-002。查一下卧室门磁、温度及刚触发求助的预案号。",
+        "gold": {
+          "door": "关",
+          "temp": 23,
+          "sop": "SOP-001"
+        }
+      },
+      "parallel": {
+        "correct": true,
+        "ms": 3664.3,
+        "tokens": 284,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 23\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 23
+            },
+            "tokens": 146
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 138
+          }
+        ]
+      },
+      "single": {
+        "correct": true,
+        "ms": 2227.39,
+        "tokens": 166,
+        "calls": [
+          {
+            "role": "single",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 23,\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 23,
+              "sop": "SOP-001"
+            },
+            "tokens": 166
+          }
+        ]
+      },
+      "serial": {
+        "correct": true,
+        "ms": 2498.55,
+        "tokens": 284,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 23\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 23
+            },
+            "tokens": 146
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 138
+          }
+        ]
+      }
+    },
+    {
+      "case": {
+        "id": 27,
+        "prompt": "书房门磁开，温度22；客厅门磁关，温度26；卧室门磁开，温度19。刚触发求助对应SOP-001；超过确认期限仍无人确认对应SOP-002。查一下书房门磁、温度及超过确认期限仍无人确认的预案号。",
+        "gold": {
+          "door": "开",
+          "temp": 22,
+          "sop": "SOP-002"
+        }
+      },
+      "single": {
+        "correct": false,
+        "ms": 2401.99,
+        "tokens": 169,
+        "calls": [
+          {
+            "role": "single",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 22,\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 22,
+              "sop": "SOP-001"
+            },
+            "tokens": 169
+          }
+        ]
+      },
+      "serial": {
+        "correct": false,
+        "ms": 5963.81,
+        "tokens": 290,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 22\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 22
+            },
+            "tokens": 149
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 141
+          }
+        ]
+      },
+      "parallel": {
+        "correct": false,
+        "ms": 1845.91,
+        "tokens": 290,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 22\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 22
+            },
+            "tokens": 149
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 141
+          }
+        ]
+      }
+    },
+    {
+      "case": {
+        "id": 28,
+        "prompt": "书房门磁关，温度31；客厅门磁关，温度20；卧室门磁关，温度27。刚触发求助对应SOP-001；超过确认期限仍无人确认对应SOP-002。查一下客厅门磁、温度及刚触发求助的预案号。",
+        "gold": {
+          "door": "关",
+          "temp": 20,
+          "sop": "SOP-001"
+        }
+      },
+      "serial": {
+        "correct": false,
+        "ms": 4955.69,
+        "tokens": 284,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 20\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 20
+            },
+            "tokens": 146
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "sop": "SOP-002"
+            },
+            "tokens": 138
+          }
+        ]
+      },
+      "parallel": {
+        "correct": false,
+        "ms": 3292.38,
+        "tokens": 284,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 20\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 20
+            },
+            "tokens": 146
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "sop": "SOP-002"
+            },
+            "tokens": 138
+          }
+        ]
+      },
+      "single": {
+        "correct": false,
+        "ms": 2534.16,
+        "tokens": 166,
+        "calls": [
+          {
+            "role": "single",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 20,\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 20,
+              "sop": "SOP-002"
+            },
+            "tokens": 166
+          }
+        ]
+      }
+    },
+    {
+      "case": {
+        "id": 29,
+        "prompt": "书房门磁开，温度20；客厅门磁开，温度27；卧室门磁开，温度25。超过确认期限仍无人确认对应SOP-002；刚触发求助对应SOP-001。查一下卧室门磁、温度及刚触发求助的预案号。",
+        "gold": {
+          "door": "开",
+          "temp": 25,
+          "sop": "SOP-001"
+        }
+      },
+      "parallel": {
+        "correct": true,
+        "ms": 3488.14,
+        "tokens": 284,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 25\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 25
+            },
+            "tokens": 146
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 138
+          }
+        ]
+      },
+      "single": {
+        "correct": false,
+        "ms": 2601.42,
+        "tokens": 166,
+        "calls": [
+          {
+            "role": "single",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 25,\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 25,
+              "sop": "SOP-002"
+            },
+            "tokens": 166
+          }
+        ]
+      },
+      "serial": {
+        "correct": true,
+        "ms": 2032.96,
+        "tokens": 284,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 25\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 25
+            },
+            "tokens": 146
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 138
+          }
+        ]
+      }
+    },
+    {
+      "case": {
+        "id": 30,
+        "prompt": "书房门磁开，温度28；客厅门磁关，温度18；卧室门磁开，温度30。刚触发求助对应SOP-001；超过确认期限仍无人确认对应SOP-002。书房的门开着吗，多少度？刚触发求助时对应哪条规则？",
+        "gold": {
+          "door": "开",
+          "temp": 28,
+          "sop": "SOP-001"
+        }
+      },
+      "single": {
+        "correct": true,
+        "ms": 2215.21,
+        "tokens": 169,
+        "calls": [
+          {
+            "role": "single",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 28,\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 28,
+              "sop": "SOP-001"
+            },
+            "tokens": 169
+          }
+        ]
+      },
+      "serial": {
+        "correct": true,
+        "ms": 18894.9,
+        "tokens": 290,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 28\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 28
+            },
+            "tokens": 149
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 141
+          }
+        ]
+      },
+      "parallel": {
+        "correct": true,
+        "ms": 9215.71,
+        "tokens": 290,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 28\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 28
+            },
+            "tokens": 149
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 141
+          }
+        ]
+      }
+    },
+    {
+      "case": {
+        "id": 31,
+        "prompt": "书房门磁开，温度29；客厅门磁开，温度25；卧室门磁关，温度28。超过确认期限仍无人确认对应SOP-002；刚触发求助对应SOP-001。客厅的门开着吗，多少度？刚触发求助时对应哪条规则？",
+        "gold": {
+          "door": "开",
+          "temp": 25,
+          "sop": "SOP-001"
+        }
+      },
+      "serial": {
+        "correct": true,
+        "ms": 5833.74,
+        "tokens": 290,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 25\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 25
+            },
+            "tokens": 149
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 141
+          }
+        ]
+      },
+      "parallel": {
+        "correct": true,
+        "ms": 2559.25,
+        "tokens": 290,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 25\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 25
+            },
+            "tokens": 149
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 141
+          }
+        ]
+      },
+      "single": {
+        "correct": true,
+        "ms": 4919.64,
+        "tokens": 169,
+        "calls": [
+          {
+            "role": "single",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 25,\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 25,
+              "sop": "SOP-001"
+            },
+            "tokens": 169
+          }
+        ]
+      }
+    },
+    {
+      "case": {
+        "id": 32,
+        "prompt": "书房门磁开，温度27；客厅门磁开，温度17；卧室门磁开，温度26。刚触发求助对应SOP-001；超过确认期限仍无人确认对应SOP-002。卧室的门开着吗，多少度？刚触发求助时对应哪条规则？",
+        "gold": {
+          "door": "开",
+          "temp": 26,
+          "sop": "SOP-001"
+        }
+      },
+      "parallel": {
+        "correct": true,
+        "ms": 4648.42,
+        "tokens": 290,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 26\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 26
+            },
+            "tokens": 149
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 141
+          }
+        ]
+      },
+      "single": {
+        "correct": true,
+        "ms": 2198.44,
+        "tokens": 169,
+        "calls": [
+          {
+            "role": "single",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 26,\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 26,
+              "sop": "SOP-001"
+            },
+            "tokens": 169
+          }
+        ]
+      },
+      "serial": {
+        "correct": true,
+        "ms": 1797.35,
+        "tokens": 290,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 26\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 26
+            },
+            "tokens": 149
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 141
+          }
+        ]
+      }
+    },
+    {
+      "case": {
+        "id": 33,
+        "prompt": "书房门磁关，温度17；客厅门磁关，温度23；卧室门磁开，温度29。超过确认期限仍无人确认对应SOP-002；刚触发求助对应SOP-001。书房的门开着吗，多少度？刚触发求助时对应哪条规则？",
+        "gold": {
+          "door": "关",
+          "temp": 17,
+          "sop": "SOP-001"
+        }
+      },
+      "single": {
+        "correct": true,
+        "ms": 2314.65,
+        "tokens": 169,
+        "calls": [
+          {
+            "role": "single",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 17,\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 17,
+              "sop": "SOP-001"
+            },
+            "tokens": 169
+          }
+        ]
+      },
+      "serial": {
+        "correct": true,
+        "ms": 2963.32,
+        "tokens": 290,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 17\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 17
+            },
+            "tokens": 149
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 141
+          }
+        ]
+      },
+      "parallel": {
+        "correct": true,
+        "ms": 1409.11,
+        "tokens": 290,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 17\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 17
+            },
+            "tokens": 149
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 141
+          }
+        ]
+      }
+    },
+    {
+      "case": {
+        "id": 34,
+        "prompt": "书房门磁开，温度24；客厅门磁关，温度30；卧室门磁关，温度27。超过确认期限仍无人确认对应SOP-002；刚触发求助对应SOP-001。客厅的门开着吗，多少度？超过确认期限仍无人确认时对应哪条规则？",
+        "gold": {
+          "door": "关",
+          "temp": 30,
+          "sop": "SOP-002"
+        }
+      },
+      "serial": {
+        "correct": false,
+        "ms": 3963.2,
+        "tokens": 296,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 30\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 30
+            },
+            "tokens": 152
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "sop": "SOP-002"
+            },
+            "tokens": 144
+          }
+        ]
+      },
+      "parallel": {
+        "correct": false,
+        "ms": 2218.51,
+        "tokens": 296,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 30\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 30
+            },
+            "tokens": 152
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "sop": "SOP-002"
+            },
+            "tokens": 144
+          }
+        ]
+      },
+      "single": {
+        "correct": false,
+        "ms": 2865.3,
+        "tokens": 172,
+        "calls": [
+          {
+            "role": "single",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 30,\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 30,
+              "sop": "SOP-001"
+            },
+            "tokens": 172
+          }
+        ]
+      }
+    },
+    {
+      "case": {
+        "id": 35,
+        "prompt": "书房门磁开，温度19；客厅门磁关，温度28；卧室门磁开，温度23。超过确认期限仍无人确认对应SOP-002；刚触发求助对应SOP-001。卧室的门开着吗，多少度？刚触发求助时对应哪条规则？",
+        "gold": {
+          "door": "开",
+          "temp": 23,
+          "sop": "SOP-001"
+        }
+      },
+      "parallel": {
+        "correct": true,
+        "ms": 3196.1,
+        "tokens": 290,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 23\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 23
+            },
+            "tokens": 149
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 141
+          }
+        ]
+      },
+      "single": {
+        "correct": true,
+        "ms": 2364.38,
+        "tokens": 169,
+        "calls": [
+          {
+            "role": "single",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 23,\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 23,
+              "sop": "SOP-001"
+            },
+            "tokens": 169
+          }
+        ]
+      },
+      "serial": {
+        "correct": true,
+        "ms": 1809.37,
+        "tokens": 290,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 23\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 23
+            },
+            "tokens": 149
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 141
+          }
+        ]
+      }
+    },
+    {
+      "case": {
+        "id": 36,
+        "prompt": "书房门磁关，温度29；客厅门磁关，温度21；卧室门磁开，温度24。超过确认期限仍无人确认对应SOP-002；刚触发求助对应SOP-001。只读巡检书房。门的开关状态和温度都要，再查超过确认期限仍无人确认对应编号。",
+        "gold": {
+          "door": "关",
+          "temp": 29,
+          "sop": "SOP-002"
+        }
+      },
+      "single": {
+        "correct": false,
+        "ms": 4278.74,
+        "tokens": 176,
+        "calls": [
+          {
+            "role": "single",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 24,\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 24,
+              "sop": "SOP-002"
+            },
+            "tokens": 176
+          }
+        ]
+      },
+      "serial": {
+        "correct": false,
+        "ms": 5644.4,
+        "tokens": 304,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 24\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 24
+            },
+            "tokens": 156
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "sop": "SOP-002"
+            },
+            "tokens": 148
+          }
+        ]
+      },
+      "parallel": {
+        "correct": false,
+        "ms": 1336.9,
+        "tokens": 304,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 24\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 24
+            },
+            "tokens": 156
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "sop": "SOP-002"
+            },
+            "tokens": 148
+          }
+        ]
+      }
+    },
+    {
+      "case": {
+        "id": 37,
+        "prompt": "书房门磁关，温度24；客厅门磁关，温度24；卧室门磁关，温度21。超过确认期限仍无人确认对应SOP-002；刚触发求助对应SOP-001。只读巡检客厅。门的开关状态和温度都要，再查刚触发求助对应编号。",
+        "gold": {
+          "door": "关",
+          "temp": 24,
+          "sop": "SOP-001"
+        }
+      },
+      "serial": {
+        "correct": true,
+        "ms": 5000.01,
+        "tokens": 298,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 24\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 24
+            },
+            "tokens": 153
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 145
+          }
+        ]
+      },
+      "parallel": {
+        "correct": true,
+        "ms": 1428.1,
+        "tokens": 298,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 24\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 24
+            },
+            "tokens": 153
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 145
+          }
+        ]
+      },
+      "single": {
+        "correct": true,
+        "ms": 1973.47,
+        "tokens": 173,
+        "calls": [
+          {
+            "role": "single",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 24,\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 24,
+              "sop": "SOP-001"
+            },
+            "tokens": 173
+          }
+        ]
+      }
+    },
+    {
+      "case": {
+        "id": 38,
+        "prompt": "书房门磁开，温度23；客厅门磁关，温度20；卧室门磁开，温度19。超过确认期限仍无人确认对应SOP-002；刚触发求助对应SOP-001。只读巡检卧室。门的开关状态和温度都要，再查超过确认期限仍无人确认对应编号。",
+        "gold": {
+          "door": "开",
+          "temp": 19,
+          "sop": "SOP-002"
+        }
+      },
+      "parallel": {
+        "correct": true,
+        "ms": 2971.93,
+        "tokens": 304,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 19\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 19
+            },
+            "tokens": 156
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "sop": "SOP-002"
+            },
+            "tokens": 148
+          }
+        ]
+      },
+      "single": {
+        "correct": true,
+        "ms": 2021.1,
+        "tokens": 176,
+        "calls": [
+          {
+            "role": "single",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 19,\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 19,
+              "sop": "SOP-002"
+            },
+            "tokens": 176
+          }
+        ]
+      },
+      "serial": {
+        "correct": true,
+        "ms": 1551.61,
+        "tokens": 304,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 19\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 19
+            },
+            "tokens": 156
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "sop": "SOP-002"
+            },
+            "tokens": 148
+          }
+        ]
+      }
+    },
+    {
+      "case": {
+        "id": 39,
+        "prompt": "书房门磁关，温度21；客厅门磁开，温度27；卧室门磁关，温度19。超过确认期限仍无人确认对应SOP-002；刚触发求助对应SOP-001。只读巡检书房。门的开关状态和温度都要，再查刚触发求助对应编号。",
+        "gold": {
+          "door": "关",
+          "temp": 21,
+          "sop": "SOP-001"
+        }
+      },
+      "single": {
+        "correct": false,
+        "ms": 2601.13,
+        "tokens": 173,
+        "calls": [
+          {
+            "role": "single",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 19,\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 19,
+              "sop": "SOP-002"
+            },
+            "tokens": 173
+          }
+        ]
+      },
+      "serial": {
+        "correct": true,
+        "ms": 3595.34,
+        "tokens": 298,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 21\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 21
+            },
+            "tokens": 153
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 145
+          }
+        ]
+      },
+      "parallel": {
+        "correct": true,
+        "ms": 1472.72,
+        "tokens": 298,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 21\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 21
+            },
+            "tokens": 153
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 145
+          }
+        ]
+      }
+    },
+    {
+      "case": {
+        "id": 40,
+        "prompt": "书房门磁关，温度30；客厅门磁关，温度24；卧室门磁开，温度23。超过确认期限仍无人确认对应SOP-002；刚触发求助对应SOP-001。只读巡检客厅。门的开关状态和温度都要，再查超过确认期限仍无人确认对应编号。",
+        "gold": {
+          "door": "关",
+          "temp": 24,
+          "sop": "SOP-002"
+        }
+      },
+      "serial": {
+        "correct": false,
+        "ms": 6461.21,
+        "tokens": 304,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 24\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 24
+            },
+            "tokens": 156
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 148
+          }
+        ]
+      },
+      "parallel": {
+        "correct": false,
+        "ms": 1770.71,
+        "tokens": 304,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 24\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 24
+            },
+            "tokens": 156
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 148
+          }
+        ]
+      },
+      "single": {
+        "correct": false,
+        "ms": 5353.58,
+        "tokens": 176,
+        "calls": [
+          {
+            "role": "single",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 24,\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 24,
+              "sop": "SOP-001"
+            },
+            "tokens": 176
+          }
+        ]
+      }
+    },
+    {
+      "case": {
+        "id": 41,
+        "prompt": "书房门磁开，温度24；客厅门磁关，温度31；卧室门磁关，温度18。刚触发求助对应SOP-001；超过确认期限仍无人确认对应SOP-002。只读巡检卧室。门的开关状态和温度都要，再查超过确认期限仍无人确认对应编号。",
+        "gold": {
+          "door": "关",
+          "temp": 18,
+          "sop": "SOP-002"
+        }
+      },
+      "parallel": {
+        "correct": true,
+        "ms": 3567.95,
+        "tokens": 304,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 18\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 18
+            },
+            "tokens": 156
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "sop": "SOP-002"
+            },
+            "tokens": 148
+          }
+        ]
+      },
+      "single": {
+        "correct": false,
+        "ms": 4714.49,
+        "tokens": 176,
+        "calls": [
+          {
+            "role": "single",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 18,\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 18,
+              "sop": "SOP-001"
+            },
+            "tokens": 176
+          }
+        ]
+      },
+      "serial": {
+        "correct": true,
+        "ms": 3681.66,
+        "tokens": 304,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 18\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 18
+            },
+            "tokens": 156
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "sop": "SOP-002"
+            },
+            "tokens": 148
+          }
+        ]
+      }
+    },
+    {
+      "case": {
+        "id": 42,
+        "prompt": "书房门磁开，温度18；客厅门磁开，温度17；卧室门磁开，温度21。刚触发求助对应SOP-001；超过确认期限仍无人确认对应SOP-002。请给我书房的门磁与室温，并查刚触发求助的预案。",
+        "gold": {
+          "door": "开",
+          "temp": 18,
+          "sop": "SOP-001"
+        }
+      },
+      "single": {
+        "correct": true,
+        "ms": 2049.35,
+        "tokens": 168,
+        "calls": [
+          {
+            "role": "single",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 18,\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 18,
+              "sop": "SOP-001"
+            },
+            "tokens": 168
+          }
+        ]
+      },
+      "serial": {
+        "correct": true,
+        "ms": 3857.3,
+        "tokens": 288,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 18\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 18
+            },
+            "tokens": 148
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 140
+          }
+        ]
+      },
+      "parallel": {
+        "correct": true,
+        "ms": 6566.19,
+        "tokens": 288,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 18\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 18
+            },
+            "tokens": 148
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 140
+          }
+        ]
+      }
+    },
+    {
+      "case": {
+        "id": 43,
+        "prompt": "书房门磁开，温度30；客厅门磁开，温度27；卧室门磁开，温度27。刚触发求助对应SOP-001；超过确认期限仍无人确认对应SOP-002。请给我客厅的门磁与室温，并查超过确认期限仍无人确认的预案。",
+        "gold": {
+          "door": "开",
+          "temp": 27,
+          "sop": "SOP-002"
+        }
+      },
+      "serial": {
+        "correct": true,
+        "ms": 6970.64,
+        "tokens": 294,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 27\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 27
+            },
+            "tokens": 151
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "sop": "SOP-002"
+            },
+            "tokens": 143
+          }
+        ]
+      },
+      "parallel": {
+        "correct": true,
+        "ms": 2064.48,
+        "tokens": 294,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 27\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 27
+            },
+            "tokens": 151
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "sop": "SOP-002"
+            },
+            "tokens": 143
+          }
+        ]
+      },
+      "single": {
+        "correct": true,
+        "ms": 2531.74,
+        "tokens": 171,
+        "calls": [
+          {
+            "role": "single",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 27,\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 27,
+              "sop": "SOP-002"
+            },
+            "tokens": 171
+          }
+        ]
+      }
+    },
+    {
+      "case": {
+        "id": 44,
+        "prompt": "书房门磁开，温度22；客厅门磁关，温度27；卧室门磁开，温度17。刚触发求助对应SOP-001；超过确认期限仍无人确认对应SOP-002。请给我卧室的门磁与室温，并查刚触发求助的预案。",
+        "gold": {
+          "door": "开",
+          "temp": 17,
+          "sop": "SOP-001"
+        }
+      },
+      "parallel": {
+        "correct": true,
+        "ms": 7993.79,
+        "tokens": 288,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 17\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 17
+            },
+            "tokens": 148
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 140
+          }
+        ]
+      },
+      "single": {
+        "correct": true,
+        "ms": 4243.48,
+        "tokens": 168,
+        "calls": [
+          {
+            "role": "single",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 17,\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 17,
+              "sop": "SOP-001"
+            },
+            "tokens": 168
+          }
+        ]
+      },
+      "serial": {
+        "correct": true,
+        "ms": 3155.94,
+        "tokens": 288,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 17\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 17
+            },
+            "tokens": 148
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 140
+          }
+        ]
+      }
+    },
+    {
+      "case": {
+        "id": 45,
+        "prompt": "书房门磁关，温度19；客厅门磁开，温度29；卧室门磁开，温度23。刚触发求助对应SOP-001；超过确认期限仍无人确认对应SOP-002。请给我书房的门磁与室温，并查超过确认期限仍无人确认的预案。",
+        "gold": {
+          "door": "关",
+          "temp": 19,
+          "sop": "SOP-002"
+        }
+      },
+      "single": {
+        "correct": false,
+        "ms": 3982.86,
+        "tokens": 171,
+        "calls": [
+          {
+            "role": "single",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 19,\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 19,
+              "sop": "SOP-001"
+            },
+            "tokens": 171
+          }
+        ]
+      },
+      "serial": {
+        "correct": true,
+        "ms": 3818.55,
+        "tokens": 294,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 19\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 19
+            },
+            "tokens": 151
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "sop": "SOP-002"
+            },
+            "tokens": 143
+          }
+        ]
+      },
+      "parallel": {
+        "correct": true,
+        "ms": 1895.13,
+        "tokens": 294,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"关\",\n  \"temp\": 19\n}\n```",
+            "answer": {
+              "door": "关",
+              "temp": 19
+            },
+            "tokens": 151
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-002\"\n}\n```",
+            "answer": {
+              "sop": "SOP-002"
+            },
+            "tokens": 143
+          }
+        ]
+      }
+    },
+    {
+      "case": {
+        "id": 46,
+        "prompt": "书房门磁开，温度28；客厅门磁开，温度25；卧室门磁关，温度25。刚触发求助对应SOP-001；超过确认期限仍无人确认对应SOP-002。请给我客厅的门磁与室温，并查刚触发求助的预案。",
+        "gold": {
+          "door": "开",
+          "temp": 25,
+          "sop": "SOP-001"
+        }
+      },
+      "serial": {
+        "correct": true,
+        "ms": 3267.44,
+        "tokens": 288,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 25\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 25
+            },
+            "tokens": 148
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 140
+          }
+        ]
+      },
+      "parallel": {
+        "correct": true,
+        "ms": 2359.75,
+        "tokens": 288,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 25\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 25
+            },
+            "tokens": 148
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 140
+          }
+        ]
+      },
+      "single": {
+        "correct": true,
+        "ms": 2701.23,
+        "tokens": 168,
+        "calls": [
+          {
+            "role": "single",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 25,\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 25,
+              "sop": "SOP-001"
+            },
+            "tokens": 168
+          }
+        ]
+      }
+    },
+    {
+      "case": {
+        "id": 47,
+        "prompt": "书房门磁关，温度25；客厅门磁开，温度31；卧室门磁开，温度18。超过确认期限仍无人确认对应SOP-002；刚触发求助对应SOP-001。请给我卧室的门磁与室温，并查刚触发求助的预案。",
+        "gold": {
+          "door": "开",
+          "temp": 18,
+          "sop": "SOP-001"
+        }
+      },
+      "parallel": {
+        "correct": true,
+        "ms": 2737.2,
+        "tokens": 288,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 18\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 18
+            },
+            "tokens": 148
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 140
+          }
+        ]
+      },
+      "single": {
+        "correct": true,
+        "ms": 2146.78,
+        "tokens": 168,
+        "calls": [
+          {
+            "role": "single",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 18,\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 18,
+              "sop": "SOP-001"
+            },
+            "tokens": 168
+          }
+        ]
+      },
+      "serial": {
+        "correct": true,
+        "ms": 1695.75,
+        "tokens": 288,
+        "calls": [
+          {
+            "role": "inspection",
+            "raw": "```json\n{\n  \"door\": \"开\",\n  \"temp\": 18\n}\n```",
+            "answer": {
+              "door": "开",
+              "temp": 18
+            },
+            "tokens": 148
+          },
+          {
+            "role": "care",
+            "raw": "```json\n{\n  \"sop\": \"SOP-001\"\n}\n```",
+            "answer": {
+              "sop": "SOP-001"
+            },
+            "tokens": 140
+          }
+        ]
+      }
+    }
+  ]
+}

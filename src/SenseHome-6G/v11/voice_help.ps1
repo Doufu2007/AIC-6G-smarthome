@@ -1,7 +1,8 @@
 # Windows desktop recognizer. A microphone is used only with explicit -Microphone.
 [CmdletBinding(DefaultParameterSetName='file')]
 param(
-    [Parameter(Mandatory,ParameterSetName='file')][string]$Wave,
+    [Parameter(Mandatory,ParameterSetName='file')][string[]]$Wave,
+    [Parameter(ParameterSetName='file')][switch]$Denoise,
     [Parameter(Mandatory,ParameterSetName='mic')][switch]$Microphone,
     [ValidateRange(1,300)][int]$Seconds=15,
     [switch]$Replay
@@ -10,17 +11,38 @@ $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.Speech
 $recognizer = [System.Speech.Recognition.SpeechRecognitionEngine]::new([cultureinfo]::GetCultureInfo('zh-CN'))
 try {
-    $phrases = [System.Speech.Recognition.Choices]::new([string[]]@('救命','救命啊','快来人救命啊','救救我','帮帮我','我需要帮助','打开客厅灯','没有人喊救命'))
+    $grammar = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'voice_grammar.json') -Encoding utf8 -Raw | ConvertFrom-Json
+    $phrases = [System.Speech.Recognition.Choices]::new([string[]]($grammar.help + $grammar.ignore))
     $builder = [System.Speech.Recognition.GrammarBuilder]::new()
     $builder.Culture=$recognizer.RecognizerInfo.Culture
     $builder.Append($phrases)
     $recognizer.LoadGrammar([System.Speech.Recognition.Grammar]::new($builder))
-    if ($Microphone) { $recognizer.SetInputToDefaultAudioDevice() }
-    else { $recognizer.SetInputToWaveFile((Resolve-Path -LiteralPath $Wave).Path) }
-    $result=$recognizer.Recognize([TimeSpan]::FromSeconds($Seconds))
-    $matched=$null -ne $result -and $result.Confidence -ge 0.65 -and $result.Text -in @('救命','救命啊','快来人救命啊','救救我','帮帮我','我需要帮助')
-    [pscustomobject]@{help=$matched;confidence=$result.Confidence;source=$PSCmdlet.ParameterSetName} | ConvertTo-Json -Compress
-    if ($matched -and $Replay) {
+    if ($Microphone) { $Wave=@('device') }
+    if ($Replay -and $Wave.Count -ne 1) { throw 'Choose a single file for replay' }
+    foreach ($source in $Wave) {
+        $filtered=$null
+        try {
+            if ($Microphone) { $recognizer.SetInputToDefaultAudioDevice() }
+            else {
+                $path=(Resolve-Path -LiteralPath $source).Path
+                if ($Denoise) {
+                    $filtered=Join-Path ([IO.Path]::GetTempPath()) ("sensehome-"+[guid]::NewGuid().ToString('N')+".wav")
+                    python -B (Join-Path $PSScriptRoot 'voice_filter.py') $path $filtered
+                    if ($LASTEXITCODE -ne 0) { throw 'Voice filtering failed' }
+                    $path=$filtered
+                }
+                $recognizer.SetInputToWaveFile($path)
+            }
+            $result=$recognizer.Recognize([TimeSpan]::FromSeconds($Seconds))
+        } finally {
+            $recognizer.SetInputToNull()
+            if ($filtered -and (Test-Path -LiteralPath $filtered -PathType Leaf)) {
+                Remove-Item -LiteralPath $filtered
+            }
+        }
+        $matched=$null -ne $result -and $result.Confidence -ge 0.65 -and $result.Text -in $grammar.help
+        [pscustomobject]@{help=$matched;confidence=$result.Confidence;source=$PSCmdlet.ParameterSetName} | ConvertTo-Json -Compress
+        if (-not ($matched -and $Replay)) { continue }
         if (-not $env:SENSEHOME_OPERATOR_KEY) { throw 'Set SENSEHOME_OPERATOR_KEY for local replay' }
         $headers=@{Authorization="Bearer $env:SENSEHOME_OPERATOR_KEY"; 'X-SenseHome-Session'=[guid]::NewGuid().ToString('N')}
         $body=@{event_id=[guid]::NewGuid().ToString('N');area_id='模拟家庭';report=@{serviceId='transcript';text=$result.Text}}|ConvertTo-Json

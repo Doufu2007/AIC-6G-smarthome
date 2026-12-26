@@ -2,7 +2,7 @@
 
 import argparse
 import csv
-from datetime import datetime
+from datetime import datetime, timezone
 import hashlib
 from itertools import zip_longest
 import json
@@ -52,7 +52,7 @@ def _position_reference(sensor, start, observed, window_seconds):
             raise ValueError('Reading timestamp outside evaluation window')
     except (KeyError, TypeError, ValueError, OverflowError) as exc:
         raise ValueError('Independent position sensor evidence does not match the trial label and action window') from exc
-    return {'sensor': sensor, 'position_pct': position, 'captured_at_utc': captured.isoformat()}
+    return {'sensor': sensor, 'position_pct': position, 'captured_at_utc': captured.astimezone(timezone.utc).isoformat()}
 
 
 def _load_transition(manifest, window_seconds, source):
@@ -137,6 +137,8 @@ def _load_transition(manifest, window_seconds, source):
         'initial_state': initial, 'action': action, 'ground_truth_state': truth,
         'action_window_seconds': [begin, end], 'ground_truth_observed_at_seconds': observed_at,
         'window_frames': len(window),
+        'shape_score': observation.get('shape_score'), 'motion_score': observation.get('motion_score'),
+        'observed_channel': observation.get('channel'),
         'csi_status': observation['status'], 'csi_quality': observation['quality'],
     }
 

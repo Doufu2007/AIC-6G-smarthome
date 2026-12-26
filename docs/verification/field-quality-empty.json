@@ -1,0 +1,65 @@
+{
+  "dev_excluded": 0,
+  "test": {
+    "speech": {
+      "events": 0,
+      "homes": 0,
+      "people": 0,
+      "positive": 0,
+      "negative": 0,
+      "detected": 0,
+      "missed": 0,
+      "positive_unknown": 0,
+      "false_triggers": 0,
+      "negative_unknown": 0,
+      "detected_per_positive": null,
+      "false_per_valid_negative": null
+    },
+    "fall": {
+      "events": 0,
+      "homes": 0,
+      "people": 0,
+      "positive": 0,
+      "negative": 0,
+      "detected": 0,
+      "missed": 0,
+      "positive_unknown": 0,
+      "false_triggers": 0,
+      "negative_unknown": 0,
+      "detected_per_positive": null,
+      "false_per_valid_negative": null,
+      "valid_negative_seconds": 0,
+      "triggered_windows_per_hour": null
+    },
+    "sos": {
+      "events": 0,
+      "homes": 0,
+      "people": 0,
+      "accepted_ms": {
+        "observed": 0,
+        "missing": 0,
+        "median": null
+      },
+      "seen_ms": {
+        "observed": 0,
+        "missing": 0,
+        "median": null
+      },
+      "ack_ms": {
+        "observed": 0,
+        "missing": 0,
+        "median": null
+      }
+    }
+  },
+  "speech_strata": {
+    "distance_cm": {},
+    "language": {},
+    "noise": {}
+  },
+  "gaps": [
+    "speech:no_test_records",
+    "fall:no_test_records",
+    "sos:no_test_records"
+  ]
+}

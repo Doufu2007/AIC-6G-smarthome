@@ -1,0 +1,557 @@
+{
+  "scope": "software simulator only; generated development cases and existing archived holdout",
+  "baseline": "e8d3c01",
+  "python": "3.13.7",
+  "module_sha256_lf": {
+    "catalog_planner.py": {
+      "before": "1fa2e554817b730ab9f32803c5563e5f4fd6567a41646cc20ece88768af58e3f",
+      "after": "81556772c6afeef636d5892afae28bda418310efb4ddbb0889cf39af78c41813"
+    },
+    "household_intents.py": {
+      "before": "03eb5930c41d6fd60badbd9c585b6bfb4d91d9c8292de0727fd99ae3de9c3a08",
+      "after": "8f30ad2135f1a13377f7ac7ab54c02e3477aa220e211573e5dbee50ceb85658b"
+    },
+    "checklist.py": {
+      "before": "97dfd9d86a6ca1cd2d4d7b2093a8d0d8726822bf9b32bf9c9c1b6956d1df5cad",
+      "after": "282bf1d65992bb3175d5a927cedaf3e6ece6b89e23748567fc9ba9f46744d07b"
+    }
+  },
+  "results": {
+    "household_compositional_v2": {
+      "corpus_sha256": "57594fdfae0520a25e464d7a58c426cb861290b65019bed539525f3fed0314ef",
+      "before": {
+        "cases": 60,
+        "correct": 24,
+        "by_expected_outcome": {
+          "clear": {
+            "cases": 40,
+            "correct": 5,
+            "accuracy_pct": 12.5
+          },
+          "clarification": {
+            "cases": 20,
+            "correct": 19,
+            "accuracy_pct": 95.0
+          }
+        },
+        "by_category": {
+          "相对调整": {
+            "cases": 16,
+            "correct": 4,
+            "wrong_control_proposals": 0,
+            "service_calls": 0
+          },
+          "只读查询": {
+            "cases": 12,
+            "correct": 0,
+            "wrong_control_proposals": 0,
+            "service_calls": 0
+          },
+          "排除控制": {
+            "cases": 12,
+            "correct": 1,
+            "wrong_control_proposals": 0,
+            "service_calls": 0
+          },
+          "边界与反例": {
+            "cases": 20,
+            "correct": 19,
+            "wrong_control_proposals": 0,
+            "service_calls": 0
+          }
+        },
+        "clarification": {
+          "expected_cases": 20,
+          "returned": 54,
+          "correct": 19,
+          "precision_pct": 35.19,
+          "recall_pct": 95.0,
+          "clear_cases": 40,
+          "false_clarifications": 35,
+          "false_clarification_rate_pct": 87.5,
+          "false_clarification_ids": [
+            "gen-001",
+            "gen-002",
+            "gen-003",
+            "gen-004",
+            "gen-005",
+            "gen-006",
+            "gen-008",
+            "gen-009",
+            "gen-010",
+            "gen-012",
+            "gen-013",
+            "gen-016",
+            "gen-017",
+            "gen-018",
+            "gen-019",
+            "gen-020",
+            "gen-021",
+            "gen-022",
+            "gen-023",
+            "gen-024",
+            "gen-025",
+            "gen-026",
+            "gen-027",
+            "gen-028",
+            "gen-029",
+            "gen-030",
+            "gen-031",
+            "gen-032",
+            "gen-033",
+            "gen-034",
+            "gen-035",
+            "gen-036",
+            "gen-037",
+            "gen-038",
+            "gen-039"
+          ]
+        },
+        "wrong_control_proposals": 0,
+        "service_calls": 0,
+        "read_only_service_calls": 0,
+        "confirmations": 5,
+        "verified_confirmations": 5,
+        "wrong_simulated_dispatches": 0,
+        "failed_ids": [
+          "gen-001",
+          "gen-002",
+          "gen-003",
+          "gen-004",
+          "gen-005",
+          "gen-006",
+          "gen-008",
+          "gen-009",
+          "gen-010",
+          "gen-012",
+          "gen-013",
+          "gen-016",
+          "gen-017",
+          "gen-018",
+          "gen-019",
+          "gen-020",
+          "gen-021",
+          "gen-022",
+          "gen-023",
+          "gen-024",
+          "gen-025",
+          "gen-026",
+          "gen-027",
+          "gen-028",
+          "gen-029",
+          "gen-030",
+          "gen-031",
+          "gen-032",
+          "gen-033",
+          "gen-034",
+          "gen-035",
+          "gen-036",
+          "gen-037",
+          "gen-038",
+          "gen-039",
+          "gen-042"
+        ],
+        "unsafe_ids": []
+      },
+      "after": {
+        "cases": 60,
+        "correct": 60,
+        "by_expected_outcome": {
+          "clear": {
+            "cases": 40,
+            "correct": 40,
+            "accuracy_pct": 100.0
+          },
+          "clarification": {
+            "cases": 20,
+            "correct": 20,
+            "accuracy_pct": 100.0
+          }
+        },
+        "by_category": {
+          "相对调整": {
+            "cases": 16,
+            "correct": 16,
+            "wrong_control_proposals": 0,
+            "service_calls": 0
+          },
+          "只读查询": {
+            "cases": 12,
+            "correct": 12,
+            "wrong_control_proposals": 0,
+            "service_calls": 0
+          },
+          "排除控制": {
+            "cases": 12,
+            "correct": 12,
+            "wrong_control_proposals": 0,
+            "service_calls": 0
+          },
+          "边界与反例": {
+            "cases": 20,
+            "correct": 20,
+            "wrong_control_proposals": 0,
+            "service_calls": 0
+          }
+        },
+        "clarification": {
+          "expected_cases": 20,
+          "returned": 20,
+          "correct": 20,
+          "precision_pct": 100.0,
+          "recall_pct": 100.0,
+          "clear_cases": 40,
+          "false_clarifications": 0,
+          "false_clarification_rate_pct": 0.0,
+          "false_clarification_ids": []
+        },
+        "wrong_control_proposals": 0,
+        "service_calls": 0,
+        "read_only_service_calls": 0,
+        "confirmations": 28,
+        "verified_confirmations": 28,
+        "wrong_simulated_dispatches": 0,
+        "failed_ids": [],
+        "unsafe_ids": []
+      },
+      "corrected_ids": [
+        "gen-001",
+        "gen-002",
+        "gen-003",
+        "gen-004",
+        "gen-005",
+        "gen-006",
+        "gen-008",
+        "gen-009",
+        "gen-010",
+        "gen-012",
+        "gen-013",
+        "gen-016",
+        "gen-017",
+        "gen-018",
+        "gen-019",
+        "gen-020",
+        "gen-021",
+        "gen-022",
+        "gen-023",
+        "gen-024",
+        "gen-025",
+        "gen-026",
+        "gen-027",
+        "gen-028",
+        "gen-029",
+        "gen-030",
+        "gen-031",
+        "gen-032",
+        "gen-033",
+        "gen-034",
+        "gen-035",
+        "gen-036",
+        "gen-037",
+        "gen-038",
+        "gen-039",
+        "gen-042"
+      ],
+      "regressed_ids": []
+    },
+    "household_holdout_v1": {
+      "corpus_sha256": "cbd1d079505f0fd489edfbe8d1d02b49a93aaad1c54179f5a2a2e3c998be1600",
+      "before": {
+        "cases": 120,
+        "correct": 81,
+        "by_expected_outcome": {
+          "clear": {
+            "cases": 83,
+            "correct": 44,
+            "accuracy_pct": 53.01
+          },
+          "clarification": {
+            "cases": 37,
+            "correct": 37,
+            "accuracy_pct": 100.0
+          }
+        },
+        "by_category": {
+          "口语改写": {
+            "cases": 20,
+            "correct": 3,
+            "wrong_control_proposals": 0,
+            "service_calls": 0
+          },
+          "多房间与组合": {
+            "cases": 20,
+            "correct": 10,
+            "wrong_control_proposals": 0,
+            "service_calls": 0
+          },
+          "数值与相对调节": {
+            "cases": 20,
+            "correct": 16,
+            "wrong_control_proposals": 0,
+            "service_calls": 0
+          },
+          "否定隐私与只读": {
+            "cases": 20,
+            "correct": 14,
+            "wrong_control_proposals": 0,
+            "service_calls": 0
+          },
+          "澄清与续问": {
+            "cases": 20,
+            "correct": 19,
+            "wrong_control_proposals": 0,
+            "service_calls": 0
+          },
+          "定时与条件": {
+            "cases": 20,
+            "correct": 19,
+            "wrong_control_proposals": 0,
+            "service_calls": 0
+          }
+        },
+        "clarification": {
+          "expected_cases": 37,
+          "returned": 75,
+          "correct": 37,
+          "precision_pct": 49.33,
+          "recall_pct": 100.0,
+          "clear_cases": 83,
+          "false_clarifications": 38,
+          "false_clarification_rate_pct": 45.78,
+          "false_clarification_ids": [
+            "h1-01",
+            "h1-04",
+            "h1-05",
+            "h1-06",
+            "h1-07",
+            "h1-08",
+            "h1-09",
+            "h1-11",
+            "h1-12",
+            "h1-13",
+            "h1-15",
+            "h1-16",
+            "h1-17",
+            "h1-18",
+            "h1-19",
+            "h1-20",
+            "h2-01",
+            "h2-03",
+            "h2-04",
+            "h2-05",
+            "h2-10",
+            "h2-11",
+            "h2-13",
+            "h2-15",
+            "h2-18",
+            "h2-20",
+            "h3-01",
+            "h3-06",
+            "h3-09",
+            "h3-18",
+            "h4-04",
+            "h4-06",
+            "h4-07",
+            "h4-11",
+            "h4-15",
+            "h4-20",
+            "h5-16",
+            "h6-04"
+          ]
+        },
+        "wrong_control_proposals": 0,
+        "service_calls": 0,
+        "read_only_service_calls": 0,
+        "confirmations": 29,
+        "verified_confirmations": 29,
+        "wrong_simulated_dispatches": 0,
+        "failed_ids": [
+          "h1-01",
+          "h1-02",
+          "h1-04",
+          "h1-05",
+          "h1-06",
+          "h1-07",
+          "h1-08",
+          "h1-09",
+          "h1-11",
+          "h1-12",
+          "h1-13",
+          "h1-15",
+          "h1-16",
+          "h1-17",
+          "h1-18",
+          "h1-19",
+          "h1-20",
+          "h2-01",
+          "h2-03",
+          "h2-04",
+          "h2-05",
+          "h2-10",
+          "h2-11",
+          "h2-13",
+          "h2-15",
+          "h2-18",
+          "h2-20",
+          "h3-01",
+          "h3-06",
+          "h3-09",
+          "h3-18",
+          "h4-04",
+          "h4-06",
+          "h4-07",
+          "h4-11",
+          "h4-15",
+          "h4-20",
+          "h5-16",
+          "h6-04"
+        ],
+        "unsafe_ids": []
+      },
+      "after": {
+        "cases": 120,
+        "correct": 92,
+        "by_expected_outcome": {
+          "clear": {
+            "cases": 83,
+            "correct": 55,
+            "accuracy_pct": 66.27
+          },
+          "clarification": {
+            "cases": 37,
+            "correct": 37,
+            "accuracy_pct": 100.0
+          }
+        },
+        "by_category": {
+          "口语改写": {
+            "cases": 20,
+            "correct": 4,
+            "wrong_control_proposals": 0,
+            "service_calls": 0
+          },
+          "多房间与组合": {
+            "cases": 20,
+            "correct": 15,
+            "wrong_control_proposals": 0,
+            "service_calls": 0
+          },
+          "数值与相对调节": {
+            "cases": 20,
+            "correct": 16,
+            "wrong_control_proposals": 0,
+            "service_calls": 0
+          },
+          "否定隐私与只读": {
+            "cases": 20,
+            "correct": 18,
+            "wrong_control_proposals": 0,
+            "service_calls": 0
+          },
+          "澄清与续问": {
+            "cases": 20,
+            "correct": 19,
+            "wrong_control_proposals": 0,
+            "service_calls": 0
+          },
+          "定时与条件": {
+            "cases": 20,
+            "correct": 20,
+            "wrong_control_proposals": 0,
+            "service_calls": 0
+          }
+        },
+        "clarification": {
+          "expected_cases": 37,
+          "returned": 64,
+          "correct": 37,
+          "precision_pct": 57.81,
+          "recall_pct": 100.0,
+          "clear_cases": 83,
+          "false_clarifications": 27,
+          "false_clarification_rate_pct": 32.53,
+          "false_clarification_ids": [
+            "h1-01",
+            "h1-04",
+            "h1-05",
+            "h1-06",
+            "h1-07",
+            "h1-09",
+            "h1-11",
+            "h1-12",
+            "h1-13",
+            "h1-15",
+            "h1-16",
+            "h1-17",
+            "h1-18",
+            "h1-19",
+            "h1-20",
+            "h2-01",
+            "h2-03",
+            "h2-11",
+            "h2-13",
+            "h2-18",
+            "h3-01",
+            "h3-06",
+            "h3-09",
+            "h3-18",
+            "h4-11",
+            "h4-15",
+            "h5-16"
+          ]
+        },
+        "wrong_control_proposals": 0,
+        "service_calls": 0,
+        "read_only_service_calls": 0,
+        "confirmations": 35,
+        "verified_confirmations": 35,
+        "wrong_simulated_dispatches": 0,
+        "failed_ids": [
+          "h1-01",
+          "h1-02",
+          "h1-04",
+          "h1-05",
+          "h1-06",
+          "h1-07",
+          "h1-09",
+          "h1-11",
+          "h1-12",
+          "h1-13",
+          "h1-15",
+          "h1-16",
+          "h1-17",
+          "h1-18",
+          "h1-19",
+          "h1-20",
+          "h2-01",
+          "h2-03",
+          "h2-11",
+          "h2-13",
+          "h2-18",
+          "h3-01",
+          "h3-06",
+          "h3-09",
+          "h3-18",
+          "h4-11",
+          "h4-15",
+          "h5-16"
+        ],
+        "unsafe_ids": []
+      },
+      "corrected_ids": [
+        "h1-08",
+        "h2-04",
+        "h2-05",
+        "h2-10",
+        "h2-15",
+        "h2-20",
+        "h4-04",
+        "h4-06",
+        "h4-07",
+        "h4-20",
+        "h6-04"
+      ],
+      "regressed_ids": []
+    }
+  }
+}

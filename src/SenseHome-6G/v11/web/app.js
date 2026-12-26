@@ -588,6 +588,7 @@ async function loadDevices() {
   devices = data.devices || [];
   deviceStates = data.states || {};
   appMode = data.mode || 'software-demo';
+  el('joint-panel').hidden = data.joint_reader !== true;
   const workflow = data.workflow;
   const workflowLabel = el('workflow-label');
   workflowLabel.textContent = originLabel(workflow) || '本地协同仿真';
@@ -927,6 +928,18 @@ document.querySelectorAll('[data-command]').forEach((item) => item.addEventListe
 }));
 
 let pendingCommand = null;
+el('joint-read').addEventListener('click', () => busy(el('joint-read'), 'joint-result', async () => {
+  descriptions('joint-result', '正在读取隔离模拟器并核对照护预案…');
+  const start = performance.now();
+  const res = await api('/inspection-care', {scenario: 'inspection-care-read-only'});
+  const value = res.snapshot;
+  descriptions('joint-result', [
+    '门磁' + (value.door === 'on' ? '开' : '关'), '客厅 ' + value.temperature + ' ℃',
+    '超时规则 ' + value.rule, '读取编号 ' + res.read_id,
+    '总耗时 ' + ((performance.now() - start) / 1000).toFixed(2) + ' 秒'
+  ].join(' · '));
+}));
+
 el('command-form').addEventListener('submit', (event) => {
   event.preventDefault();
   if (confirming) return;

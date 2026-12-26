@@ -24,6 +24,7 @@ import unicodedata
 from typing import Any
 
 from catalog_planner import request_privacy_mode
+from household_intents import IntentError, protected_light_ids, spoken_query
 from inventory import room_names
 from sensing_runtime import select_observation
 
@@ -114,7 +115,7 @@ CARE_SOPS: list[dict[str, Any]] = [
 
 _LEAVE_KEYWORDS = ('出门', '离家', '离开家', '出去了', '外出了', '离开一下', '出发了')
 _RULE_HINTS = ('平时', '约定', '习惯', '惯例', '规矩', '离家约定', '规则')
-_DOOR_KEYWORDS = ('入户门', '大门', '门磁', '门关', '锁门', '门开', '门口')
+_DOOR_KEYWORDS = ('入户门', '大门', '门磁', '门关', '锁门', '门开')
 _FRONT_DOOR_NAME = re.compile(
     r'(?:入户门|进户门|大门|前门|玄关门)(?:门?磁|传感器|开合传感器)?'
     r'|(?:frontdoor|entrydoor)(?:contact|sensor|contactsensor)?', re.IGNORECASE,
@@ -417,8 +418,17 @@ def evaluate_cloud_candidate(
                                     guard_status='blocked_schema', agent_role=agent_role),
         }
 
-    # Hard Guardrail 1: Pure negative commands must never become executable actions.
-    if _is_direct_full_negation(text, devices) and candidate.get('actions'):
+    # Resolve the complete list again even for externally supplied candidates.
+    norm_text = _norm(text).strip('。.!?')
+    try:
+        protected = protected_light_ids(norm_text, devices)
+        bounded_query = spoken_query(norm_text) is not None
+    except IntentError:
+        protected = None
+        bounded_query = True  # Malformed targeting must never authorize a write.
+    if protected:
+        excluded_entities.update(protected)
+    if candidate.get('actions') and _is_direct_full_negation(text, devices) and not protected:
         return {
             'status': 'clarification',
             'code': 'guardrail_negation_blocked',
@@ -468,10 +478,22 @@ def evaluate_cloud_candidate(
                                     guard_status='blocked_schema', agent_role=agent_role),
         }
 
+    if protected and actions:
+        permitted = {d['entity_id'] for d in devices if d['kind'] == 'light'} - protected
+        if any(not isinstance(a, dict) or not isinstance(a.get('entity_id'), str)
+               or a['entity_id'] not in permitted or a.get('service') != 'light.turn_off' or a.get('data')
+               for a in actions):
+            return {'status': 'clarification', 'code': 'guardrail_exclusion_blocked', 'actions': [],
+                    'reason': '请核对候选动作与要求保留的灯和房间。', 'source': 'local-guardrail',
+                    'rule_refs': ['RULE-005'],
+                    'trace': _compose_trace(text, privacy, source, cloud_trace, started,
+                                            guard_status='blocked_exclusion', agent_role=agent_role,
+                                            rule_refs=rule_refs)}
+
     # Hard Guardrail 1b: Pure inspection / care / explicit read-only queries must never produce executable actions.
-    norm_text = _norm(text).rstrip('。.!?')
     pure_read_query = (
-        _is_care_query(text)
+        bounded_query
+        or _is_care_query(text)
         or _is_explicit_readonly_request(text)
         or (_is_inspection_request(text) and not _is_leave_home_request(text))
         or bool(re.fullmatch(r'(?:请|帮我)?(?:看看|查看|查询)[^，,；;]+(?:的状态)?', norm_text))
@@ -559,7 +581,7 @@ def evaluate_cloud_candidate(
             obs_ids.append(item['entity_id'])
         elif isinstance(item, str) and item in device_map:
             obs_ids.append(item)
-    if any(k in norm_text for k in _DOOR_KEYWORDS):
+    if not bounded_query and any(k in norm_text for k in _DOOR_KEYWORDS):
         door_contact = _front_door_contact_id(devices)
         if door_contact is not None:
             obs_ids.append(door_contact)

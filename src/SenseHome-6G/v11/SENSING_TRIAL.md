@@ -1,5 +1,44 @@
 # CSI、世界模型与 RSI 离线试验
 
+## 2026-12-26 更新 · 公开 ESP32 实采回放
+
+[数据来源](https://github.com/barnil/wifi-csi-activity-recognition/tree/a80a444cbec3736b232206b4d62b17b8288ee73e/dataset)为外部 ESP32 录制。项目只登记录制文件哈希和统计，未打包原始数据。以人走动为正类，空房、站立为负类。每类 01 至 04 号录制用于训练，05 号仅评分。每份录制独立分为不重叠的 2 秒窗，忽略末尾不足 2 秒部分。15 份文件共读入 12,721 帧，排除 16 行异常记录。598 窗中 470 窗训练、128 窗测试。每窗少于 4 帧视为缺失，仍进入分母。完整[运行结果](../../../docs/verification/esp32_public_replay.json)含逐文件哈希和混淆计数。
+
+|运动判别方法|正确窗|平衡准确率|误报 / 89|漏报 / 39|
+|---|---:|---:|---:|---:|
+|原幅度差阈值 5|71/128|47.81%|29|28|
+|训练集重新标定幅度差|69/128|63.97%|55|4|
+|训练集标定归一化谱形|108/128|85.16%|15|5|
+
+新分数先对每帧子载波幅度作 L2 归一化，按子载波取时间中位数作为中心，再对各帧离中心的距离取中位数。阈值只在训练集最大化灵敏度与特异度之和。测试集只有三段录制，邻窗可能相关。分数不用于声称本机已完成窗帘验证、跌倒识别或跨住宅泛化。
+
+单独的标注预算实验只使用 01 号初始化，02 至 04 号作为三轮候选，每轮按随机或带探索的边界采样各取 12 窗标注后重拟合。选样函数只接收未标注分数。种子 0 至 31 在同一组 05 号测试窗上复验，平均正确窗数为冻结 107、随机补采 105.65625、自适应补采 107.03125。自适应与随机相比 10 次较好、22 次相同。种子不是新增独立采集，尚无稳定超过冻结基线的证据。这项实验针对运动分类阈值，不能据此推断窗帘状态模型的 RSI 优势。
+
+在 v11 目录中复跑。首次下载使用新建的临时数据目录，后续复跑直接用已有路径。
+
+```powershell
+$dataset = Join-Path $env:TEMP "sensehome-public-esp32"
+git -c core.autocrlf=false clone https://github.com/barnil/wifi-csi-activity-recognition.git $dataset
+git -C $dataset checkout --detach a80a444cbec3736b232206b4d62b17b8288ee73e
+python -X utf8 -B csi_public.py "$dataset/dataset" --out "$dataset/replay.json"
+python -X utf8 -B -m unittest discover -s tests -p test_csi_calibration.py
+```
+
+## 本机窗帘的标定与独立核验
+
+本次 Windows 串口枚举及 pyserial 3.5 检查均未发现可用串口，工程内也没有配套实采清单。以下流程已通过本地测试夹具，未启动外部设备。公开数据的阈值不会自动装入家庭环境。
+
+1. 使用下文的 96 次冻结采集计划，采集命令同时带上 `--ha-url` 和 `--position-sensor`，以独立位置传感器读数作为终态。采集人员需单独核实初态、传感器与控制器回报是否独立。程序校验传感器编号、百分比、时间窗与重复读数，无法从配置验证实际布线。
+2. 运行以下命令生成本地候选配置。程序要求同一房间、无线信道和传感器，训练批与评测批隔离，只用训练批拟合。目标为独立终态相对登记初态是否发生变化。对暂时移动又回到原位的情况，此标签只表示最终位置。分别检查校准、盲测和换位批次中的缺失、误报及漏报。
+3. 可选择将配置交给 `stream_csi.py --profile` 做实时影子验证。结果的 `shape_status`、`shape_score`、`calibration_id` 与原来的 `status` 分开，保证先前训练的状态模型继续接收原始幅度类别。信道、房间或窗口不匹配时拒绝配置或返回缺失，不派发控制动作。
+
+```powershell
+python -X utf8 -B csi_calibration.py --schedule C:/captures/schedule.json --captures C:/captures --profile C:/captures/study-profile.json
+python -X utf8 -B stream_csi.py --area 书房 --port COM7 --profile C:/captures/study-profile.json --output C:/captures/live/study.json --once
+```
+
+在下文的 `compare-drift` 中，实采数据须含独立位置读数。程序拒绝重复读数、跨集合重复批次、重复试次与原始文件。每轮以预测不确定度及既往误差排优先级，优先覆盖不同初态、动作、CSI 类别和遮挡组合，再分配剩余预算。随机与自适应两组均保留初始训练及最近两轮补采。逐轮和最终集同时报告正确增减及各批次配对差，不自动发布候选模型。
+
 ## 从 ESP32 串口采集
 
 `capture_csi.py` 使用 pyserial 读取兼容 ESP-CSI 示例的 `CSI_DATA` 行。工具保存原始 CSV、逐帧时间戳 CSV 和试验清单 JSON。同一轮的试验放在同一个目录，每个试验使用唯一的 ID 和输出文件名。以下端口、板型和场景参数按实际设备填写。

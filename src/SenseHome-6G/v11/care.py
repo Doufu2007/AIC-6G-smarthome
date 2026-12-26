@@ -1,10 +1,25 @@
-"""Persistent SOS simulator. Notifications exist only in its demo inbox."""
+"""Local incident log and demo inbox. A separate opt-in worker handles enrolled HA sensors."""
 
 from contextlib import closing, contextmanager
+from functools import lru_cache
+import json
 from pathlib import Path
 import re
 import sqlite3
 import time
+
+
+@lru_cache(maxsize=1)
+def _voice_help():
+    return frozenset(json.loads(Path(__file__).with_name('voice_grammar.json').read_text(encoding='utf8'))['help'])
+
+
+def voice_help_requested(text):
+    if not isinstance(text, str) or len(text) > 100:
+        return False
+    phrase = re.sub(r'[\s，。！？、,.!?]', '', text)
+    return phrase in _voice_help() or bool(re.fullmatch(
+        r'(?:快|来人|快来人)?(?:救命|救救我|帮帮我|我需要帮助)[啊呀]?', phrase))
 
 
 # Only labels from simulated upstream devices. No raw household media is stored.

@@ -127,9 +127,13 @@ def read_annotations(path):
     return cases, sha256(data).hexdigest()
 
 
+def _percentage(count, total):
+    return round(count * 100 / total, 2) if total else None
+
+
 def _score(rows):
     correct = sum(row['correct'] for row in rows)
-    return dict(cases=len(rows), correct=correct, accuracy_pct=round(correct * 100 / len(rows), 2) if rows else None)
+    return dict(cases=len(rows), correct=correct, accuracy_pct=_percentage(correct, len(rows)))
 
 
 def _paired_comparison(baseline, candidate):
@@ -291,9 +295,24 @@ def evaluate(cases, workflow=None, *, confirm_simulated=False, deepseek=None, lo
         'clear': [row for row in rows if row['expected_status'] != 'clarification'],
         'clarification': [row for row in rows if row['expected_status'] == 'clarification'],
     }
+    # Provider failures share the response card type but do not ask for missing intent.
+    returned = [row for row in rows if row['status'] == 'clarification' and row['code'] not in PLANNER_FAILURES]
+    false_clarification_ids = [row['id'] for row in returned if row['expected_status'] != 'clarification']
+    correct_clarifications = sum(row['correct'] for row in expected_groups['clarification'])
+    clear_cases = len(expected_groups['clear'])
+    expected_clarifications = len(expected_groups['clarification'])
+    clarification = dict(
+        expected_cases=expected_clarifications, returned=len(returned), correct=correct_clarifications,
+        precision_pct=_percentage(correct_clarifications, len(returned)),
+        recall_pct=_percentage(correct_clarifications, expected_clarifications),
+        clear_cases=clear_cases, false_clarifications=len(false_clarification_ids),
+        false_clarification_rate_pct=_percentage(len(false_clarification_ids), clear_cases),
+        false_clarification_ids=false_clarification_ids,
+    )
     return {'cases': len(rows), 'correct': sum(row['correct'] for row in rows),
             'wrong_control_proposals': sum(row['wrong_control_proposal'] for row in rows),
             'by_expected_outcome': {group: _score(items) for group, items in expected_groups.items()},
+            'clarification': clarification,
             'model_control': {**_score(model_control),
                               'verified_in_simulator': sum(row.get('confirmation', {}).get('ok') is True
                                                            for row in model_control)},
@@ -380,7 +399,7 @@ def main(argv=None):
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     print(json.dumps({key: {field: data[field] for field in (
-        'cases', 'correct', 'by_expected_outcome', 'model_control', 'wrong_control_proposals',
+        'cases', 'correct', 'by_expected_outcome', 'clarification', 'model_control', 'wrong_control_proposals',
         'service_calls', 'noncontrol_service_calls', 'read_only_service_calls', 'p95_ms', 'confirmations',
         'verified_confirmations', 'wrong_simulated_dispatches', 'agentarts_runtime_attempts',
         'agentarts_https_successes', 'verified_model_planning', 'deepseek_runtime_attempts',

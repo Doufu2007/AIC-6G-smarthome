@@ -158,6 +158,12 @@ def _live_reports(source):
         report = {key: value[key] for key in ('source', 'status', 'area_id', 'observed_at')}
         report['quality'] = {'valid_frames': frames, 'discarded_frames': discarded, 'valid_ratio': ratio}
         report['motion_score'] = score if type(score) in (int, float) and math.isfinite(score) else None
+        if value.get('shape_status') in ('quiet', 'motion', 'missing'):
+            report['shape_status'] = value['shape_status']
+            shape = value.get('shape_score')
+            report['shape_score'] = shape if type(shape) in (float, int) and 0 <= shape <= 2 else None
+            if re.fullmatch('[a-f0-9]{64}', str(value.get('calibration_id', ''))):
+                report['calibration_id'] = value['calibration_id']
         context = value.get('action_context')
         if isinstance(context, dict):
             expected = ('initial_state', 'action', 'window_seconds', 'started_at')

@@ -278,6 +278,35 @@ def _score_model(model, samples):
     return {'total': len(samples), 'correct': correct, 'wrong': wrong, 'abstain': abstain}
 
 
+def _paired_batches(fixed, candidate, samples):
+    """Report matched gains and losses; do not count adjacent windows as independent."""
+    batches = {}
+    gains = losses = 0
+    for row, detail in samples:
+        args = row.state, row.action, row.csi_status
+        a = fixed.predict(*args)['predicted_state'] == row.next_state
+        b = candidate.predict(*args)['predicted_state'] == row.next_state
+        gains += b and not a
+        losses += a and not b
+        name = detail['batch']
+        batches[name] = batches.get(name, 0) + int(b) - int(a)
+    return {'gains': gains, 'losses': losses, 'change_correct': gains - losses,
+            'batch_deltas': list(batches.values()), 'positive_batches': sum(x > 0 for x in batches.values()),
+            'negative_batches': sum(x < 0 for x in batches.values())}
+
+
+def _diverse_order(order, priorities, budget):
+    # Spread the first labels across distinct contexts before spending more
+    # on one high-uncertainty situation. Break ties using the seeded shuffle.
+    groups = {}
+    for index in order:
+        groups.setdefault(priorities[index][1], []).append(index)
+    ranked = sorted(groups.values(), key=lambda g: priorities[g[0]][0], reverse=True)
+    return [index for _, index in sorted(
+        ((rank, index) for group in ranked for rank, index in enumerate(group)),
+        key=lambda pair: pair[0])[:budget]]
+
+
 def compare_drift_rounds(training, rounds, final, *, area, budget, seed):
     """Compare equal-label-budget drift strategies using unique real capture batches."""
     if (not isinstance(area, str) or not area.strip() or type(budget) is not int or budget < 1
@@ -292,7 +321,7 @@ def compare_drift_rounds(training, rounds, final, *, area, budget, seed):
             raise ValueError('Every drift round needs unique name, sufficient pool and independent holdout')
         names.add(name)
         splits.extend((pool, holdout))
-    trial_ids, capture_hashes, batches = set(), set(), set()
+    trial_ids, capture_hashes, batches, references = set(), set(), set(), set()
     for samples in splits:
         split_batches = set()
         for row, detail in samples:
@@ -304,6 +333,14 @@ def compare_drift_rounds(training, rounds, final, *, area, budget, seed):
                 raise ValueError('A capture batch cannot appear in different drift splits')
             if row.sample_id in trial_ids or capture in capture_hashes:
                 raise ValueError('Duplicate drift trial ID or raw capture content')
+            ref = detail.get('position_reference')
+            if detail.get('source') == 'esp_csi_serial' and not ref:
+                raise ValueError('Drift comparison requires an independent position sensor')
+            if ref:
+                reading = (ref['sensor'], ref['captured_at_utc'])
+                if reading in references:
+                    raise ValueError('Duplicate position reference')
+                references.add(reading)
             trial_ids.add(row.sample_id)
             capture_hashes.add(capture)
             split_batches.add(batch)
@@ -331,17 +368,20 @@ def compare_drift_rounds(training, rounds, final, *, area, budget, seed):
             risk = (adaptive_errors[group] + 1) / (adaptive_seen[group] + 2)
             uncertainty = 1 - (prediction['confidence'] or 0)
             priorities[index] = (risk + uncertainty, group, prediction['predicted_state'])
-        adaptive_indices = sorted(order, key=lambda index: priorities[index][0], reverse=True)[:budget]
+        adaptive_indices = _diverse_order(order, priorities, budget)
         for index in adaptive_indices:
             _, group, estimate = priorities[index]
             adaptive_seen[group] += 1
             adaptive_errors[group] += estimate != pool[index][0].next_state
-        fixed_rows.extend(pool[index][0] for index in fixed_indices)
-        adaptive_rows.extend(pool[index][0] for index in adaptive_indices)
+        # Identical recency policy for both arms. Keep initial support for
+        # unobserved contexts, retain only the latest two labeled rounds.
+        fixed_rows = seed_rows + fixed_rows[len(seed_rows):][-budget:] + [pool[i][0] for i in fixed_indices]
+        adaptive_rows = seed_rows + adaptive_rows[len(seed_rows):][-budget:] + [pool[i][0] for i in adaptive_indices]
         fixed = ActionStateModel(stage['name'] + '-fixed', fixed_rows)
         adaptive = ActionStateModel(stage['name'] + '-adaptive', adaptive_rows)
         report.append({
             'name': stage['name'],
+            'paired_adaptive_vs_fixed': _paired_batches(fixed, adaptive, holdout),
             'selected': {name: [pool[index][0].sample_id for index in indices] for name, indices in
                          (('fixed', fixed_indices), ('adaptive', adaptive_indices))},
             'scores': {name: _score_model(model, holdout) for name, model in
@@ -349,6 +389,10 @@ def compare_drift_rounds(training, rounds, final, *, area, budget, seed):
         })
     return {
         'mode': 'offline_drift_comparison', 'area_id': area, 'seed': seed,
+        'update_policy': 'initial_plus_two_latest_rounds', 'sampling': 'risk_uncertainty_context_coverage',
+        'independent_position_readings': len(references),
+        'paired_final_adaptive_vs_fixed': _paired_batches(fixed, adaptive, final),
+        'paired_final_adaptive_vs_frozen': _paired_batches(frozen, adaptive, final),
         'label_budget_per_round': budget, 'rounds': report,
         'final': {name: _score_model(model, final) for name, model in
                   (('frozen', frozen), ('fixed', fixed), ('adaptive', adaptive))},

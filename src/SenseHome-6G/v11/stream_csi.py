@@ -61,7 +61,7 @@ def cover_action_marker(entity, previous, current, received_at, received_monoton
     return ActionMarker(initial, action, changed.astimezone(timezone.utc), received_monotonic - lag, context_id)
 
 
-def collect_window(read, *, area, window_seconds, motion_threshold=5.0, action=None, marker=None,
+def collect_window(read, *, area, window_seconds, motion_threshold=5.0, action=None, marker=None, profile=None,
                    clock=time.monotonic, wall_clock=lambda: datetime.now(timezone.utc)):
     if (not isinstance(area, str) or not area.strip() or len(area) > 160
             or type(window_seconds) not in (int, float)
@@ -104,7 +104,21 @@ def collect_window(read, *, area, window_seconds, motion_threshold=5.0, action=N
                 if len(line) <= 65536:
                     yield line.decode('utf-8-sig', errors='replace').strip()
 
-    result = observe_csi(rows(), source='live', motion_threshold=motion_threshold)
+    result = observe_csi(rows(), source='live', motion_threshold=motion_threshold,
+                         shape_threshold=profile['threshold'] if profile else None)
+    if profile:
+        if (profile['area_id'] != area.strip() or profile['window_seconds'] != window_seconds
+                or result.get('channel') != profile['channel']):
+            result.update(status='missing', reason='profile_or_channel_mismatch')
+        result['calibration_id'] = profile['training_digest']
+        # Existing action-state registries were fitted on raw amplitude classes.
+        # Publish the calibrated decision in shadow until a compatible retrain.
+        result['shape_status'] = result['status']
+        if result['status'] != 'missing':
+            result['status'] = result['amplitude_status']
+        result['decision_feature'] = 'amplitude'
+        result['threshold'] = motion_threshold
+        result['shape_threshold'] = profile['threshold']
     result.update(area_id=area.strip(), observed_at=(start + timedelta(seconds=window_seconds)).isoformat())
     if action is not None or marker is not None:
         result['action_context'] = {
@@ -158,7 +172,7 @@ def capture_cover_windows(registry, entity, stream, read, args):
             stream.reset_input_buffer()
             try:
                 observation = collect_window(read, area=args.area, window_seconds=args.window_seconds,
-                                             motion_threshold=args.motion_threshold, marker=marker)
+                                             motion_threshold=args.motion_threshold, marker=marker, profile=args.profile)
             except MissedMotionWindow as exc:
                 print(exc, file=sys.stderr)
                 continue
@@ -181,12 +195,19 @@ def main():
     parser.add_argument('--baudrate', type=int, default=115200)
     parser.add_argument('--window-seconds', type=float, default=2.0)
     parser.add_argument('--motion-threshold', type=float, default=5.0)
+    parser.add_argument('--profile', type=Path, help='Local CSI shape calibration from csi_calibration.py')
     parser.add_argument('--once', action='store_true', help='Publish one window and exit')
     parser.add_argument('--initial-state', choices=('open', 'closed', 'partial'))
     parser.add_argument('--action', choices=('open', 'close', 'hold', 'stop'))
     parser.add_argument('--ha-url', help='Home Assistant URL for action-triggered capture')
     parser.add_argument('--cover-entity', help='HA cover entity whose movement starts each CSI window')
     args = parser.parse_args()
+    if args.profile:
+        from csi_calibration import read_profile
+        try:
+            args.profile = read_profile(args.profile, args.area, args.window_seconds)
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
     if (not 9600 <= args.baudrate <= 921600 or not 0 < args.window_seconds <= 30
             or not math.isfinite(args.motion_threshold) or args.motion_threshold <= 0
             or args.output.suffix.lower() != '.json'):
@@ -229,7 +250,7 @@ def main():
                 action = (args.initial_state, args.action)
             while True:
                 result = collect_window(read, area=args.area, window_seconds=args.window_seconds,
-                                        motion_threshold=args.motion_threshold, action=action)
+                                        motion_threshold=args.motion_threshold, action=action, profile=args.profile)
                 write_observation(args.output, result)
                 if args.once:
                     break

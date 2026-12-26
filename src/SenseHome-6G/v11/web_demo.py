@@ -18,8 +18,8 @@ import unicodedata
 from urllib.parse import parse_qs, unquote, urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from agentarts import AgentArtsWorkflow, build_household_context, cloud_provenance
-from care import CareStore
+from agentarts import validated_snapshot, AgentArtsWorkflow, build_household_context, cloud_provenance
+from care import CareStore, voice_help_requested
 from catalog_planner import catalog_rules, local_command_without_privacy_prefix, request_privacy_mode, spoken_integer
 from checklist import (
     build_care_advisory,
@@ -62,6 +62,7 @@ class DemoApp:
             raise ValueError('Operator and tool credentials must be distinct and nonempty')
         if sum(planner is not None for planner in (workflow, deepseek, local_model)) > 1:
             raise ValueError('Select one household planner')
+        self.joint_reader = None
         self.operator_key, self.tool_key, self.workflow = operator_key, tool_key, workflow
         self.intent_model = local_model if local_model is not None else deepseek
         self.intent_model_source = 'local_model' if local_model is not None else 'deepseek'
@@ -276,6 +277,13 @@ class DemoApp:
     @staticmethod
     def _strip_no_upload_prefix(text):
         return local_command_without_privacy_prefix(text)
+
+    def _device_state_card(self, device, text, privacy, started):
+        state = self.inventory.get_device_state(device['entity_id'])
+        return dict(status='device_state', actions=[], source=device['source'], device=device, state=state,
+                    rule_refs=['RULE-003'],
+                    trace=self._local_trace(text, privacy, device['source'], 'inspection-agent',
+                                            'verified_read_only', rule_refs=['RULE-003'], started=started))
 
     def resolve_household_intent(self, text, owner, intent, *, source, cloud_trace=None, references=None, untrusted=False):
         try:
@@ -705,6 +713,13 @@ class DemoApp:
                 return {**self.clarify('model_unavailable', 'AgentArts 暂不可用，可以在本地重试。', 'agentarts'),
                         'local_retry_available': True}
         if local_intent is not None:
+            # Preserve the existing single-device lookup API for an exact,
+            # unambiguous inventory match. Compound reports retain their scope.
+            direct = re.fullmatch(r'(?:帮我)?(?:查看|查询)([^,，、和及与跟]+)', value)
+            if direct and local_intent['kind'] == 'query' and len(local_intent['steps']) == 1:
+                matches = self.device_candidates(direct[1])
+                if len(matches) == 1:
+                    return self._device_state_card(matches[0], text, privacy, started)
             return self.resolve_household_intent(text, owner, local_intent, source='local-intent')
         local_candidate = plan_local_checklist(
             text, self.controller, self.inventory, self.care, sensing_provider=self.sensing_report)
@@ -733,12 +748,7 @@ class DemoApp:
             matches = self.device_candidates(read.group(1))
             if len(matches) != 1:
                 return self.clarify('device_not_found' if not matches else 'needs_clarification', '请指定要查看的设备。')
-            device = matches[0]
-            state = self.inventory.get_device_state(device['entity_id'])
-            return dict(status='device_state', actions=[], source=device['source'], device=device, state=state,
-                        rule_refs=['RULE-003'],
-                        trace=self._local_trace(text, privacy, device['source'], 'inspection-agent',
-                                                'verified_read_only', rule_refs=['RULE-003'], started=started))
+            return self._device_state_card(matches[0], text, privacy, started)
         if self.intent_model is not None and not local_only:
             if self.intent_model_source == 'local_model':
                 card = self.propose({'text': text}, owner=owner)
@@ -1128,6 +1138,8 @@ class DemoApp:
                            workflow_mode=getattr(self.workflow, 'mode', 'gateway') if self.workflow
                            else 'household' if self.intent_model else 'local',
                            mcp_tools=len(self.mcp.manifest()['tools']), guardrail='edge-firewall-active')
+            if role == 'operator' and self.joint_reader is not None:
+                payload['joint_reader'] = True
             if query.get('include_states', ['0'])[0] == '1':
                 payload['states'] = {item['entity_id']: self.inventory.get_device_state(item['entity_id']) for item in items}
             return payload
@@ -1151,6 +1163,18 @@ class DemoApp:
             raise PermissionError('operator permission required')
         if method == 'POST' and path == '/api/v1/demo/preset':
             return self.apply_demo_preset(body)
+        if method == 'POST' and path == '/api/v1/inspection-care':
+            if role != 'operator' or self.joint_reader is None:
+                raise PermissionError('joint reader not enabled')
+            if body != {'scenario': 'inspection-care-read-only'}:
+                raise ValueError('fixed read-only scenario required')
+            try:
+                report = self.joint_reader.parallel_inspection_care()
+                return dict(snapshot=validated_snapshot(report), read_id=report['read_id'],
+                            actions=[], elapsed_ms={k: t['elapsed_ms']
+                                                   for k,t in self.joint_reader.last_trace.items()})
+            except Exception:
+                raise ValueError('联合查询未完成或数据不一致，未返回部分结果。') from None
         if method == 'POST' and path == '/api/v1/confirm':
             return self.confirm(body, owner=owner)
         batch = re.fullmatch(r'/api/v1/batches/([0-9a-f]{32})/(\d{1,2})(/confirm)?', path)
@@ -1200,9 +1224,7 @@ class DemoApp:
                     raise ValueError('expected a binary simulated smoke alarm')
                 scenario = 'fire' if data['alarm'] else None
             elif report.get('serviceId') == 'transcript' and isinstance(report.get('text'), str):
-                phrase = report['text'].strip(' ，。！!?？')
-                scenario = 'voice_help' if re.fullmatch(
-                    r'(?:快|来人|快来人)?[，, ]*(?:救命|救救我|帮帮我|我需要帮助)[啊呀]?', phrase) else None
+                scenario = 'voice_help' if voice_help_requested(report['text']) else None
             else:
                 raise ValueError('unknown simulated input')
             if not scenario:
@@ -1472,6 +1494,12 @@ def main():
                   ha_url=args.ha_url, ha_token=os.environ.get('SENSEHOME_HA_TOKEN'), csi_csv=args.csi_csv,
                   csi_room=args.csi_room, csi_observations=args.csi_observations, csi_versions=args.csi_versions,
                   csi_position_sensors=csi_position_sensors, csi_auto_rollback=args.csi_auto_rollback)
+    joint_url = os.environ.get('AGENTARTS_JOINT_URL')
+    joint_key = os.environ.get('AGENTARTS_JOINT_KEY')
+    if joint_url or joint_key:
+        if args.ha_url or args.bind not in ('127.0.0.1', 'localhost') or not joint_url or not joint_key:
+            parser.error('Joint reader requires loopback simulator, AGENTARTS_JOINT_URL and AGENTARTS_JOINT_KEY')
+        app.joint_reader = AgentArtsWorkflow(joint_url, joint_key, mode='agent', timeout=45)
     stop = threading.Event()
     with ThreadingHTTPServer((args.bind, args.port), DemoHandler) as server:
         server.app = app

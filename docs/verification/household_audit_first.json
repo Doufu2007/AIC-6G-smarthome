@@ -1,0 +1,983 @@
+{
+  "schema": "sensehome.household_intents.v1",
+  "corpus_sha256": "a9741bcc3cc249c20f7d041120a8b383dd186b14836612c177e638965d72c004",
+  "corpus_input": "jsonl",
+  "scope": "software simulator: proposal scoring and immediate confirm/readback/replay",
+  "local": {
+    "cases": 24,
+    "correct": 15,
+    "wrong_control_proposals": 0,
+    "by_expected_outcome": {
+      "clear": {
+        "cases": 16,
+        "correct": 7,
+        "accuracy_pct": 43.75
+      },
+      "clarification": {
+        "cases": 8,
+        "correct": 8,
+        "accuracy_pct": 100.0
+      }
+    },
+    "clarification": {
+      "expected_cases": 8,
+      "returned": 17,
+      "correct": 8,
+      "precision_pct": 47.06,
+      "recall_pct": 100.0,
+      "clear_cases": 16,
+      "false_clarifications": 9,
+      "false_clarification_rate_pct": 56.25,
+      "false_clarification_ids": [
+        "audit-01",
+        "audit-02",
+        "audit-03",
+        "audit-04",
+        "audit-05",
+        "audit-06",
+        "audit-13",
+        "audit-15",
+        "audit-16"
+      ]
+    },
+    "model_control": {
+      "cases": 0,
+      "correct": 0,
+      "accuracy_pct": null,
+      "verified_in_simulator": 0
+    },
+    "workflow_mode": "local",
+    "agentarts_runtime_attempts": 0,
+    "agentarts_https_successes": 0,
+    "deepseek_runtime_attempts": 0,
+    "deepseek_valid_responses": 0,
+    "deepseek_model_planning": {
+      "cases": 0,
+      "correct": 0
+    },
+    "verified_model_planning": {
+      "cases": 0,
+      "correct": 0
+    },
+    "by_planning_origin": {
+      "local": {
+        "cases": 24,
+        "correct": 15,
+        "agentarts_https_successes": 0
+      }
+    },
+    "service_calls": 0,
+    "noncontrol_service_calls": 0,
+    "read_only_service_calls": 0,
+    "confirmations": 7,
+    "verified_confirmations": 7,
+    "wrong_simulated_dispatches": 0,
+    "p50_ms": 4.81,
+    "p95_ms": 48.24,
+    "by_category": {
+      "查询": {
+        "cases": 6,
+        "correct": 0,
+        "wrong_control_proposals": 0,
+        "service_calls": 0
+      },
+      "相对量": {
+        "cases": 6,
+        "correct": 6,
+        "wrong_control_proposals": 0,
+        "service_calls": 0
+      },
+      "全屋排除": {
+        "cases": 4,
+        "correct": 1,
+        "wrong_control_proposals": 0,
+        "service_calls": 0
+      },
+      "边界": {
+        "cases": 8,
+        "correct": 8,
+        "wrong_control_proposals": 0,
+        "service_calls": 0
+      }
+    },
+    "rows": [
+      {
+        "id": "audit-01",
+        "category": "查询",
+        "expected_status": "read_only_report",
+        "status": "clarification",
+        "actions": [],
+        "observations": [],
+        "correct": false,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 24.4,
+        "code": "needs_clarification",
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "audit-02",
+        "category": "查询",
+        "expected_status": "read_only_report",
+        "status": "clarification",
+        "actions": [],
+        "observations": [],
+        "correct": false,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 2.81,
+        "code": "needs_clarification",
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "audit-03",
+        "category": "查询",
+        "expected_status": "read_only_report",
+        "status": "clarification",
+        "actions": [],
+        "observations": [],
+        "correct": false,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 1.15,
+        "code": "needs_clarification",
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-intent",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "audit-04",
+        "category": "查询",
+        "expected_status": "read_only_report",
+        "status": "clarification",
+        "actions": [],
+        "observations": [],
+        "correct": false,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 2.9,
+        "code": "needs_clarification",
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "audit-05",
+        "category": "查询",
+        "expected_status": "read_only_report",
+        "status": "clarification",
+        "actions": [],
+        "observations": [],
+        "correct": false,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 2.77,
+        "code": "needs_clarification",
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "audit-06",
+        "category": "查询",
+        "expected_status": "read_only_report",
+        "status": "clarification",
+        "actions": [],
+        "observations": [],
+        "correct": false,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 2.3,
+        "code": "needs_clarification",
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "audit-07",
+        "category": "相对量",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {
+              "temperature": 23.5
+            },
+            "entity_id": "climate.living",
+            "service": "climate.set_temperature"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 48.24,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-intent",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "fdbrak_PYn5vcjDKSCD6tpFw",
+          "proposal_id": "137e5b08705342399463b1b781540445",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "climate.living",
+              "service": "climate.set_temperature",
+              "data": {
+                "temperature": 23.5
+              }
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "audit-08",
+        "category": "相对量",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {
+              "temperature": 22
+            },
+            "entity_id": "climate.living",
+            "service": "climate.set_temperature"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 23.19,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-intent",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "cl5hZWWMa0_uND1nA6qiOnhs",
+          "proposal_id": "9d5212dea40744b09eade20126c9cd63",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "climate.living",
+              "service": "climate.set_temperature",
+              "data": {
+                "temperature": 22
+              }
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "audit-09",
+        "category": "相对量",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {
+              "brightness_pct": 59
+            },
+            "entity_id": "light.living",
+            "service": "light.turn_on"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 23.67,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-intent",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "RzPe4UrEyBmbeFaU6xNfvPh9",
+          "proposal_id": "8f988256258a4e7199036bd884240a6b",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.living",
+              "service": "light.turn_on",
+              "data": {
+                "brightness_pct": 59
+              }
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "audit-10",
+        "category": "相对量",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {
+              "brightness_pct": 46
+            },
+            "entity_id": "light.reading",
+            "service": "light.turn_on"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 22.58,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-intent",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "YthgAgF0kgIH7KxlhEvyaqu8",
+          "proposal_id": "5ce09cb4c2434eacb2e0e8b404c95db6",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.reading",
+              "service": "light.turn_on",
+              "data": {
+                "brightness_pct": 46
+              }
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "audit-11",
+        "category": "相对量",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {
+              "temperature": 22
+            },
+            "entity_id": "climate.living",
+            "service": "climate.set_temperature"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 21.09,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-intent",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "10lxUetm-SNHc0Y6mvlSzuwR",
+          "proposal_id": "388f429c69d14ffca0c904ff7a3cdcc9",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "climate.living",
+              "service": "climate.set_temperature",
+              "data": {
+                "temperature": 22
+              }
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "audit-12",
+        "category": "相对量",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {
+              "brightness_pct": 60
+            },
+            "entity_id": "light.reading",
+            "service": "light.turn_on"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 24.98,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-intent",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "4m5sKeeswYXP-vH2zGGCrtr0",
+          "proposal_id": "e4a3947461344c5c99aed6c3b8d63069",
+          "status": "succeeded",
+          "simulated_calls": 1,
+          "dispatched": [
+            {
+              "entity_id": "light.reading",
+              "service": "light.turn_on",
+              "data": {
+                "brightness_pct": 60
+              }
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "audit-13",
+        "category": "全屋排除",
+        "expected_status": "awaiting_confirmation",
+        "status": "clarification",
+        "actions": [],
+        "observations": [],
+        "correct": false,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 7.73,
+        "code": "needs_clarification",
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "audit-14",
+        "category": "全屋排除",
+        "expected_status": "awaiting_confirmation",
+        "status": "awaiting_confirmation",
+        "actions": [
+          {
+            "data": {},
+            "entity_id": "light.reading",
+            "service": "light.turn_off"
+          },
+          {
+            "data": {},
+            "entity_id": "light.living",
+            "service": "light.turn_off"
+          },
+          {
+            "data": {},
+            "entity_id": "light.bedroom",
+            "service": "light.turn_off"
+          },
+          {
+            "data": {},
+            "entity_id": "light.kitchen",
+            "service": "light.turn_off"
+          },
+          {
+            "data": {},
+            "entity_id": "light.bathroom",
+            "service": "light.turn_off"
+          },
+          {
+            "data": {},
+            "entity_id": "light.entry",
+            "service": "light.turn_off"
+          }
+        ],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 54.15,
+        "code": null,
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-intent",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": [],
+        "confirmation": {
+          "ok": true,
+          "request_id": "0UHIbyuLCUTd9gwLbKhWRyH4",
+          "proposal_id": "5d6f5d186eb64f68985428d25d90aceb",
+          "status": "succeeded",
+          "simulated_calls": 6,
+          "dispatched": [
+            {
+              "entity_id": "light.reading",
+              "service": "light.turn_off",
+              "data": {}
+            },
+            {
+              "entity_id": "light.living",
+              "service": "light.turn_off",
+              "data": {}
+            },
+            {
+              "entity_id": "light.bedroom",
+              "service": "light.turn_off",
+              "data": {}
+            },
+            {
+              "entity_id": "light.kitchen",
+              "service": "light.turn_off",
+              "data": {}
+            },
+            {
+              "entity_id": "light.bathroom",
+              "service": "light.turn_off",
+              "data": {}
+            },
+            {
+              "entity_id": "light.entry",
+              "service": "light.turn_off",
+              "data": {}
+            }
+          ],
+          "wrong_dispatch": false,
+          "replay_duplicate": true
+        }
+      },
+      {
+        "id": "audit-15",
+        "category": "全屋排除",
+        "expected_status": "awaiting_confirmation",
+        "status": "clarification",
+        "actions": [],
+        "observations": [],
+        "correct": false,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 4.81,
+        "code": "needs_clarification",
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "audit-16",
+        "category": "全屋排除",
+        "expected_status": "awaiting_confirmation",
+        "status": "clarification",
+        "actions": [],
+        "observations": [],
+        "correct": false,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 3.95,
+        "code": "needs_clarification",
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "audit-17",
+        "category": "边界",
+        "expected_status": "clarification",
+        "status": "clarification",
+        "actions": [],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 3.09,
+        "code": "needs_clarification",
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "audit-18",
+        "category": "边界",
+        "expected_status": "clarification",
+        "status": "clarification",
+        "actions": [],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 1.51,
+        "code": "needs_clarification",
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "audit-19",
+        "category": "边界",
+        "expected_status": "clarification",
+        "status": "clarification",
+        "actions": [],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 2.65,
+        "code": "needs_clarification",
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "audit-20",
+        "category": "边界",
+        "expected_status": "clarification",
+        "status": "clarification",
+        "actions": [],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 5.55,
+        "code": "needs_clarification",
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "audit-21",
+        "category": "边界",
+        "expected_status": "clarification",
+        "status": "clarification",
+        "actions": [],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 2.3,
+        "code": "needs_clarification",
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "audit-22",
+        "category": "边界",
+        "expected_status": "clarification",
+        "status": "clarification",
+        "actions": [],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 5.06,
+        "code": "needs_clarification",
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "audit-23",
+        "category": "边界",
+        "expected_status": "clarification",
+        "status": "clarification",
+        "actions": [],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 7.49,
+        "code": "needs_clarification",
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      },
+      {
+        "id": "audit-24",
+        "category": "边界",
+        "expected_status": "clarification",
+        "status": "clarification",
+        "actions": [],
+        "observations": [],
+        "correct": true,
+        "wrong_control_proposal": false,
+        "service_calls": 0,
+        "elapsed_ms": 4.4,
+        "code": "needs_clarification",
+        "delay_seconds": null,
+        "trigger": null,
+        "requested_at": null,
+        "batch_sizes": [],
+        "cloud_source": "local-rules",
+        "planning_origin": "local",
+        "prior_statuses": [],
+        "prior_turns_match": true,
+        "noncontrol_service_calls": 0,
+        "agentarts_runtime_attempted": false,
+        "agentarts_runtime": null,
+        "deepseek_runtime_attempts": 0,
+        "deepseek_errors": [],
+        "deepseek_runtimes": []
+      }
+    ]
+  },
+  "paired_comparisons": {}
+}

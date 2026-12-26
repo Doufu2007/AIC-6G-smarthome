@@ -63,6 +63,8 @@ def main() -> int:
                 'agentarts_assets/deploy/linux/verify_agentarts.py',
                 'docs/build_pitch_deck.py',
             ], ROOT),
+            ('experiment_tests', [py, '-X', 'utf8', '-B', '-m', 'unittest', 'discover',
+                                  '-s', 'scripts', '-p', 'test_*.py'], ROOT),
             ('v11_unit_tests', [py, '-X', 'utf8', '-B', '-m', 'unittest', 'discover', '-s', 'tests', '-q'], V11_DIR),
             ('assets_and_deploy_tests', [
                 py, '-X', 'utf8', '-B', '-m', 'unittest',
@@ -72,8 +74,8 @@ def main() -> int:
                 'agentarts_assets/deploy/linux/test_verify_agentarts.py',
                 '-q',
             ], ROOT),
-            ('eval_50_local', [py, '-X', 'utf8', '-B', 'agentarts_assets/run_eval.py'], ROOT),
-            ('ablation_v11_0_vs_v11_1', [py, '-X', 'utf8', '-B', 'agentarts_assets/run_ablation.py'], ROOT),
+            ('eval_50_local', [py, '-X', 'utf8', '-B', 'agentarts_assets/run_eval.py', '--output-dir', tmp_ev], ROOT),
+            ('ablation_v11_0_vs_v11_1', [py, '-X', 'utf8', '-B', 'agentarts_assets/run_ablation.py', '--output-dir', tmp_ev], ROOT),
             ('evidence_capture_local', [
                 py, '-X', 'utf8', '-B', 'agentarts_assets/capture_evidence.py', '--output-dir', tmp_ev,
             ], ROOT),
@@ -83,6 +85,10 @@ def main() -> int:
             ], ROOT),
         ]
 
+        for corpus in ('household_compositional_v2', 'household_audit_24'):
+            steps.append((corpus, [py, '-X', 'utf8', '-B', 'src/SenseHome-6G/v11/evaluate_household.py',
+                '--cases', str(V11_DIR / 'examples' / (corpus+'.jsonl')),
+                '--output', str(Path(tmp_ev)/(corpus+'.json')), '--confirm-simulated', '--require-all'], ROOT))
         results = [_run_step(name, cmd, cwd=cwd) for name, cmd, cwd in steps]
 
     overall = all(r['passed'] for r in results)

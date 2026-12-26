@@ -251,6 +251,14 @@ def run_ablation() -> dict:
 
 
 if __name__ == '__main__':
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--output-dir', type=Path)
+    output = parser.parse_args().output_dir
+    if output is not None:
+        output.mkdir(parents=True, exist_ok=True)
+        ABLATION_JSON = output / ABLATION_JSON.name
+        ABLATION_MD = output / ABLATION_MD.name
     result = run_ablation()['summary']
     print(json.dumps(result, ensure_ascii=False, indent=2))
     if result['upgraded_v11_1_passed'] != result['total_cases']:

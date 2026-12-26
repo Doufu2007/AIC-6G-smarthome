@@ -1,0 +1,20 @@
+{
+  "scope": "Presence only. No authentication, device operations, notification or network probe.",
+  "python": "3.13.7",
+  "settings_present": {
+    "isolated_agentarts": false,
+    "gateway": false,
+    "home_assistant": false,
+    "operator": false,
+    "sos_webhook": false
+  },
+  "serial_port_count": 0,
+  "optional_modules": {
+    "serial": false,
+    "cryptography": true,
+    "websockets": true,
+    "numpy": true,
+    "mediapipe": false,
+    "cv2": true
+  }
+}

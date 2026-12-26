@@ -3,6 +3,7 @@
 import argparse
 from datetime import datetime, timezone
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -67,7 +68,25 @@ def brightness_matches(state, target):
     return state['state'] == 'on' and type(value) in (int, float) and abs(value - target * 255 / 100) <= 1
 
 
-def verify_light(gateway, read_state, dispatch_count, *, entity, text, target, preauthorized):
+def lux_sample(read_state, sensor, now=None, max_age=30):
+    """Reject stale, inferred, missing or non-lux results before actuation."""
+    row = read_state(sensor)
+    now = now or datetime.now(timezone.utc)
+    meta = row.get('attributes', {})
+    if (row.get('entity_id') != sensor or meta.get('unit_of_measurement') != 'lx'
+            or meta.get('device_class') != 'illuminance' or meta.get('assumed_state')
+            or type(row.get('state')) not in (int, float, str)):
+        raise ValueError('A reporting illuminance sensor in lx is required')
+    value = float(row['state'])
+    stamp = datetime.fromisoformat(str(row.get('last_updated')).replace('Z', '+00:00'))
+    if (stamp.tzinfo is None or not 0 <= (now - stamp).total_seconds() <= max_age
+            or not math.isfinite(value) or value < 0):
+        raise ValueError('Stale or invalid illuminance sample')
+    return dict(lux=value, updated=stamp.isoformat())
+
+
+def verify_light(gateway, read_state, dispatch_count, *, entity, text, target, preauthorized,
+                 lux_sensor=None, min_delta=10., sensor_timeout=15.):
     """Exercise the same proposal and confirmation endpoints as the operator page."""
     catalog = gateway('devices')
     if catalog.get('mode') != 'home-assistant':
@@ -88,6 +107,17 @@ def verify_light(gateway, read_state, dispatch_count, *, entity, text, target, p
     if pending != before or dispatch_count() != baseline:
         raise ValueError('The lamp changed or Home Assistant saw a dispatch before authorization')
 
+    if lux_sensor is not None:
+        if (not re.fullmatch(r'sensor\.[a-z0-9_]+', lux_sensor)
+                or not math.isfinite(min_delta) or min_delta <= 0 or not 0 < sensor_timeout <= 60):
+            raise ValueError('Invalid lux verification parameters')
+        previous = 0 if before['state']=='off' else before.get('brightness')
+        if type(previous) not in (int,float) or not 0 <= previous <= 255:
+            raise ValueError('Unknown initial brightness')
+        direction = 1 if target*255/100 > previous else -1
+        baseline_lux = lux_sample(read_state, lux_sensor)
+        if light_state(read_state(entity)) != before or dispatch_count() != baseline:
+            raise ValueError('State drift during illuminance check')
     nonce = secrets.token_hex(16)
     if preauthorized:
         endpoint = 'proposals'
@@ -96,6 +126,7 @@ def verify_light(gateway, read_state, dispatch_count, *, entity, text, target, p
         endpoint = 'confirm'
         request = dict(proposal_id=card['proposal_id'], digest=card['digest'],
                        request_id=nonce, confirmed=True)
+    started = datetime.now(timezone.utc)
     receipt = gateway(endpoint, request)
     steps = receipt.get('steps', [])
     if (receipt.get('status') != 'succeeded' or len(steps) != 1 or steps[0].get('status') != 'verified'
@@ -112,7 +143,22 @@ def verify_light(gateway, read_state, dispatch_count, *, entity, text, target, p
     if (replay.get('duplicate') is not True or replay.get('request_id') != receipt['request_id']
             or dispatch_count() != count_after or replay_state != after):
         raise ValueError('Repeating the same request did not preserve the prior receipt and lamp state')
+    observation = 'unrecorded'
+    if lux_sensor is not None:
+        stop = time.monotonic() + sensor_timeout
+        observation = dict(sensor=lux_sensor, baseline=baseline_lux, minimum_lux_change=min_delta,
+                           status='inconclusive', commanded_at=started.isoformat())
+        while time.monotonic() < stop:
+            sample = lux_sample(read_state, lux_sensor, max_age=90)
+            observation['last'] = sample
+            if (datetime.fromisoformat(sample['updated']) > started
+                    and (sample['lux']-baseline_lux['lux'])*direction >= min_delta):
+                if dispatch_count() == count_after and light_state(read_state(entity)) == after:
+                    observation['status'] = 'correlated_lux_change'
+                break
+            time.sleep(.25)
     return {
+        'physical_observation': observation,
         'schema': 'sensehome.ha_light_acceptance.v1', 'observed_at': datetime.now(timezone.utc).isoformat(),
         'entity_id': entity, 'room': device.get('room'), 'text': text, 'target_pct': target,
         'before': before, 'before_authorization': pending, 'independent_ha_readback': after,
@@ -131,6 +177,8 @@ def main(argv=None):
     parser.add_argument('--target', default=40, type=int, choices=range(1, 101), metavar='1..100')
     parser.add_argument('--preauthorized', action='store_true')
     parser.add_argument('--virtual', action='store_true', help='Mark the HA entity as a virtual test fixture')
+    parser.add_argument('--lux-sensor', help='Separate measured illuminance entity, e.g. sensor.study_lux')
+    parser.add_argument('--min-lux-delta', type=float, default=10.)
     parser.add_argument('--output', required=True, type=Path)
     args = parser.parse_args(argv)
     ha_token = os.environ.get('SENSEHOME_HA_TOKEN')
@@ -167,8 +215,9 @@ def main(argv=None):
         with connect(websocket_url(args.ha_url), proxy=None, open_timeout=5, close_timeout=1) as connection:
             events = LightEvents(connection, ha_token, args.entity)
             result = verify_light(gateway, client.get_state, events.dispatch_count, entity=args.entity,
-                                  text=args.text, target=args.target, preauthorized=args.preauthorized)
-            result.update(ha_version=events.version, virtual_fixture=args.virtual, physical_observation='unrecorded')
+                                  text=args.text, target=args.target, preauthorized=args.preauthorized,
+                                  lux_sensor=args.lux_sensor, min_delta=args.min_lux_delta)
+            result.update(ha_version=events.version, virtual_fixture=args.virtual)
         # Exclusive creation preserves the results of a previous onsite run.
         args.output.parent.mkdir(parents=True, exist_ok=True)
         with args.output.open('x', encoding='utf-8') as output:
@@ -179,6 +228,8 @@ def main(argv=None):
     except (HAError, OSError, WebSocketException) as exc:
         parser.exit(1, f'验收失败。{type(exc).__name__}\n')
     print(json.dumps(result, ensure_ascii=False))
+    if args.lux_sensor and result['physical_observation']['status'] != 'correlated_lux_change':
+        return 2
     return 0
 
 

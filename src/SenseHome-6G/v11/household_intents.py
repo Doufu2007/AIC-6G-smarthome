@@ -7,7 +7,7 @@ import unicodedata
 
 from catalog_planner import (catalog_rules, command_variants, extension_dependencies,
                              guard_model_proposal, named_setting, relative_setpoint,
-                             request_dependencies, spoken_integer)
+                             request_dependencies, spoken_degrees, spoken_integer)
 from inventory import DEVICE_NAMES, room_names
 
 NUMBER = r'[0-9零一二两三四五六七八九十百]+'
@@ -137,8 +137,11 @@ def _intent_from_stated_relative_value(text):
 
 
 def _negated_selector(text):
-    suffix = re.search(r'(?:不要动|别动|不要碰|别碰|不要断电|别断电|不要关|别关|不要开|别开|留着)$', text)
-    if suffix:
+    suffix = re.search(r'(?:不要动|不用动|别动|不要碰|别碰|不要断电|别断电|不要关|别关|不要开|别开|留着|保持原样)$', text)
+    keep = re.fullmatch(r'保持(.+?)原样', text)
+    if keep:
+        target = keep[1]
+    elif suffix:
         target = text[:suffix.start()]
     else:
         prefix = re.match(r'(?:先)?(?:不要动|别动|不要碰|别碰|不要关|别关|不要开|别开)(.+)', text)
@@ -151,6 +154,164 @@ def _negated_selector(text):
     if re.search(r'(?:灯|灯光|照明|窗帘|帘子|插座|开关|空调|风扇|设备|门磁|传感器|电视)$', target):
         return {'name': target}
     return {'area': target}
+
+
+_REQUEST = r'(?:请你|请|麻烦你|麻烦|帮我|帮忙|给我|劳驾){0,3}(?:把|将)?'
+_DELTA_TARGET = r'(?P<target>[^,，、和与及;；]{1,64}?)'
+_DELTA_MODIFIER = r'(?:再|继续|请|帮我|给我|能不能|能){0,3}'
+_UP = frozenset(('提高', '调高', '升高', '往上调', '调亮', '上调', '增加', '加', '升', '升温', '高', '亮'))
+_DIRECTIONS = r'提高|调高|升高|往上调|上调|增加|加|降低|调低|往下调|下调|减少|减'
+_RELATIVE_LIGHT = re.compile(
+    _REQUEST + _DELTA_TARGET + r'(?:的?亮度)?' + _DELTA_MODIFIER
+    + rf'(?:(?P<verb>{_DIRECTIONS}|调亮|调暗)(?P<count>{NUMBER})个百分点'
+    + r'|(?P<small>调亮|调暗|亮|暗)(?:一点|一些|点儿|点|些))(?:吧|吗|呗)?'
+)
+_RELATIVE_CLIMATE = re.compile(
+    _REQUEST + _DELTA_TARGET + r'(?:的?温度)?' + _DELTA_MODIFIER
+    + rf'(?P<verb>{_DIRECTIONS}|升温|降温|升|降|高|低)'
+    + r'(?P<count>半|[0-9]{1,3}(?:\.[0-9]{1,3})?|[零一二两三四五六七八九十百]{1,8}'
+    + r'(?:点[零一二三四五六七八九]{1,3})?)(?:摄氏)?度(?P<half>半)?(?:吧|吗|呗)?'
+)
+
+
+def _spoken_adjustment(value):
+    """Keep relative units distinct. Resolve an absolute target only from a fresh device state."""
+    match = _RELATIVE_LIGHT.fullmatch(value) or _RELATIVE_CLIMATE.fullmatch(value)
+    if match is None:
+        return None
+    target = match['target']
+    if not target.endswith(('灯', '灯光', '照明', '空调')) or (value.endswith('吗') and '能' not in value):
+        return None  # Retain existing catalog and model paths for other names.
+    if match.re == _RELATIVE_LIGHT:
+        kind, unit = 'light', 'percent'
+        verb = match['verb'] or match['small']
+        magnitude = number(match['count']) if match['count'] else 10
+    else:
+        kind, unit, verb = 'climate', 'celsius', match['verb']
+        count = match['count']
+        if match['half'] and (count == '半' or re.search(r'[点.]', count)):
+            raise IntentError('请明确温度调整幅度。')
+        try:
+            magnitude = 0.5 if count == '半' else spoken_degrees(count)
+        except ValueError:
+            raise IntentError('请明确温度调整幅度。') from None
+        if match['half']:
+            magnitude += 0.5
+    if not 0 < magnitude <= 100:
+        raise IntentError('请给出有效的变化幅度。')
+    delta = magnitude if verb in _UP else -magnitude
+    return dict(kind='control', steps=[_step(
+        _selection(name=target, capability=kind), 'adjust', dict(unit=unit, magnitude=delta))])
+
+
+def _sensor_list(value):
+    """Parse an explicitly read-only list; keep every sensor independently scoped."""
+    value = re.sub(r'^(?:跳过写操作|别碰设备|不控制设备|不用操作)[,，]', '', value)
+    value = re.sub(r'[,，](?:不控制设备|别碰设备|不要执行操作|不用操作)$', '', value)
+    match = re.fullmatch(
+        r'(?:请|麻烦|帮我)?(?:查一下|查下|报一下|只查|查查|看看|查询|查看)([^,，;；]+?)'
+        r'(?:(?:现在|目前)?(?:分别|各自)(?:是什么|是多少|的状态))?', value)
+    if not match:
+        return None
+    steps = []
+    for name in re.split(r'和|及|与|、', match[1]):
+        sensor = re.fullmatch(r'(.+?)?的?(门磁|温度|室温|湿度)', name)
+        if not sensor or len(steps) >= 8:
+            return None
+        area, label = sensor.groups()
+        if label == '门磁':
+            if area and area.endswith(('门', '的入户')):
+                selector = _selection(name=name, capability='binary_sensor.door')
+            else:
+                selector = _selection(area=area, capability='binary_sensor.door')
+        else:
+            selector = _selection(area=area, capability='sensor.humidity' if label == '湿度' else 'sensor.temperature')
+        steps.append(_step(selector, 'read'))
+    return dict(kind='query', steps=steps)
+
+
+def spoken_query(value):
+    """Only match complete questions. Never turn a query into a control."""
+    sensors = _sensor_list(value)
+    if sensors:
+        return sensors
+    question = re.sub(r'^(?:请问|帮我|帮忙|麻烦|请|能不能|能查到|告诉我|看看|看一下|查查|查一下|查一查){1,4}', '', value)
+    match = re.fullmatch(
+        r'(?:现在的?|目前的?)?([^,，]{1,48}?)(?:现在|目前)?的?(?:室温|温度)(?:现在|目前)?'
+        r'(?:有|是)?(?:多少|几)(?:摄氏)?度?', question)
+    if not match and question != value:
+        match = re.fullmatch(r'([^,，]{1,48}?)(?:现在|目前)?(?:的?(?:室温|温度)|(?:有|是)?(?:多少|几)(?:摄氏)?度)', question)
+    if match and not re.search(r'空调|设定|设置|设在|和|与|及|、', match[1]):
+        area = match[1].removesuffix('里').removesuffix('内').removesuffix('中')
+        return dict(kind='query', steps=[_step(_selection(area=area, capability='sensor.temperature'), 'read')])
+    match = re.fullmatch(
+        r'([^,，]{1,100}?)(?:现在|目前)?(?:的)?'
+        r'(?:(?:还)?(?:亮不亮|开没开|关没关|开着没有|亮着没有|通电没有|有电没有|有电没)'
+        r'|(?:有没有|是不是|是否|是)(?:还|已经)?(?:通电|关好|打开|开着|关着|关闭|关了|开了|亮着)的?'
+        r'|还(?:开着|亮着|关着|通电)(?=[吗么呀呢])'
+        r'|(?:亮度|开度)(?:是|有)多少|设了多少(?:摄氏)?度|各自的状态)(?:吗|么|呀|呢)?', question)
+    if not match and question != value:
+        match = re.fullmatch(r'([^,，]{1,100}?)(?:现在|目前)的?状态(?:呢|呀)?', question)
+    if match:
+        targets = re.split(r'[、]|和|及|与|跟', match[1])
+        if not all(targets) or len(targets) > 8:
+            raise IntentError('请分组指定需要查询的设备。')
+        capability = ('light' if '亮度' in question else 'cover' if '开度' in question else
+                      'climate' if '设了多少' in question else None)
+        def selector(name):
+            if name.endswith('的门磁'):
+                return _selection(area=name[:-3], capability='binary_sensor.door')
+            if name.endswith('门'):
+                return _selection(name=name, capability='binary_sensor.door')
+            return _selection(name=name, capability=capability)
+        return dict(kind='query', steps=[_step(selector(name), 'read') for name in targets])
+    return None
+
+
+_ALL_LIGHTS = (r'(?:(?:全屋|全家)(?:的)?(?:其他|其余|所有|全部)?|别处|'
+               r'(?:所有|全部|其他|其余|剩下)(?:房间|区域|地方)?)(?:的)?灯(?:光)?')
+_OFF = r'(?:关掉|关闭|关上|关了|关|熄灭|熄掉)'
+_LIGHT_SHUTDOWN = re.compile(
+    _REQUEST + rf'(?:{_ALL_LIGHTS}(?:一起|都|全部|全都|全)?{_OFF}|{_OFF}{_ALL_LIGHTS}|全屋关灯)(?:吧)?')
+
+
+def light_exclusion_intent(value):
+    """Require a complete whole-home light scope and a nonempty, fully resolvable exception list."""
+    clauses = re.split(r'[，,;；]', value)
+    if len(clauses) == 1:
+        boundary = re.fullmatch(r'(除了?.+?(?:以外|之外|外))(.+)', value)
+        if boundary:
+            clauses = list(boundary.groups())
+    if len(clauses) != 2:
+        return None
+    for instruction, exception in (clauses, clauses[::-1]):
+        if not _LIGHT_SHUTDOWN.fullmatch(instruction):
+            continue
+        match = (re.fullmatch(r'(.+?)(?:除外|别动|别碰|保持原样|照旧|维持原状|不要动|留着|别关|不要关)', exception)
+                 or re.fullmatch(r'(?:除了?|保留|别关|不要关)(.+?)(?:之外|以外|外)?', exception))
+        if not match:
+            continue
+        names = re.split(r'和|及|与|跟|、', match[1])
+        if not all(names) or len(names) > 25:
+            raise IntentError('请明确需要保留的灯或房间。')
+        selectors = []
+        for name in names:
+            if name.endswith(('灯', '灯光', '照明')):
+                selectors.append(dict(name=name, capability='light'))
+            else:
+                selectors.append(dict(area=name, capability='light'))
+        return dict(kind='control', steps=[_step(_selection(capability='light', quantity='all'), 'off')],
+                    exclude=selectors)
+    return None
+
+
+def protected_light_ids(value, devices):
+    """Bind every exception to live catalog entries, including shared room suffixes."""
+    plan = light_exclusion_intent(value)
+    if not plan:
+        return None
+    return {item['entity_id'] for selector in plan['exclude']
+            for item in _select({**selector, 'quantity': 'all'}, devices, {})}
 
 
 def _explicit_exclusion_intent(text):
@@ -171,7 +332,25 @@ def _explicit_exclusion_intent(text):
                 raise IntentError('请明确哪些灯需要保留。')
             step = _step(_selection(capability='light', quantity='all'), 'off')
         else:
-            if re.search(r'(?:和|及|与|、|已经|还|正|亮着|开着|都)', positive):
+            if re.search(r'(?:已经|还|正|亮着|开着)', positive):
+                continue
+            if re.search(r'和|及|与|、', positive):
+                power = re.fullmatch(_REQUEST + rf'({TURN_ON}|{TURN_OFF})(.+)', positive)
+                reverse = re.fullmatch(_REQUEST + rf'(.+?)(?:都|一起)?({TURN_ON}|{TURN_OFF})(?:一下)?', positive)
+                if not (power or reverse):
+                    continue
+                verb, group = power.groups() if power else (reverse[2], reverse[1])
+                if verb not in ('开', '打开', '开启', '关', '关了', '关闭', '关掉', '关上'):
+                    continue
+                names = re.split(r'和|及|与|、', group)
+                if not all(names) or len(names) > 8 or not names[-1].endswith(('灯', '照明', '灯光')):
+                    continue
+                selectors = [(_selection(name=name, capability='light') if name.endswith(('灯', '灯光', '照明'))
+                              else _selection(area=name, capability='light')) for name in names]
+                operation = 'on' if re.fullmatch(TURN_ON, verb) else 'off'
+                return dict(kind='control', steps=[_step(s, operation) for s in selectors],
+                            exclude=[excluded] if excluded else [])
+            if '都' in positive:
                 continue
             try:
                 step = _action_text(positive)
@@ -240,6 +419,9 @@ def parse_local_intent(text):
     if match:
         return dict(kind='automation', steps=[_action_text(match[3])],
                     trigger=dict(type='state_event', name=match[1], opening=match[2] in ('打开', '开启')))
+    compound = spoken_query(value) or _spoken_adjustment(value) or light_exclusion_intent(value)
+    if compound is not None:
+        return compound
     match = re.fullmatch(r'(?:现在|目前)?(?:家里|家中|全屋)(?:现在|还有)?(?:哪些|哪几盏)灯(?:还|仍)?(?:亮着|开着)', value)
     if match:
         return dict(kind='query', steps=[_step(_selection(capability='light', quantity='all'), 'read')],
@@ -328,7 +510,11 @@ def _select(selector, devices, references):
             continue
         if name:
             names = {normalize(v) for v in (device['name'], *device.get('aliases', ()))}
+            if domain == 'binary_sensor' and metric == 'door':
+                names.update({n.removesuffix('磁') for n in names if n.endswith('门磁')})
             kinds = {label for label, kind in DEVICE_NAMES.items() if device['kind'] == kind}
+            if device['kind'] == 'light':
+                kinds.update(('那盏灯', '这盏灯'))
             qualified = {r + sep + n for r in rooms for sep in ('', '的', '里的') for n in names | kinds}
             if name not in names | kinds | qualified:
                 continue
@@ -453,6 +639,8 @@ def resolve_intent(intent, inventory, controller, *, references=None, scoped=Fal
         targets = [{'name': d['name'], 'room': d['room']} for d in devices if d['entity_id'] in target_ids]
         raise IntentError('目标超过 8 台。请按下列范围分批，每批重新确认。',
                           batches=[targets[index:index + 8] for index in range(0, len(targets), 8)])
+    if kind == 'control' and not actions and preserved and not skipped:
+        raise IntentError('所有目标都在保留范围内，请明确要操作的设备。')
     message = ('已生成待确认操作。' if actions else
                '已读取匹配设备的状态。' if observations else
                '没有满足条件的可执行动作。')

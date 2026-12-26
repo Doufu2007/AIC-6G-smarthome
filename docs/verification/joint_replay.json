@@ -1,0 +1,159 @@
+{
+  "rows": [
+    {
+      "joint": {
+        "ok": true,
+        "read_id": "7b0d2262e7",
+        "calls": [
+          {
+            "ms": 27.12,
+            "http": 200
+          }
+        ],
+        "total_ms": 28.232
+      },
+      "serial": {
+        "ok": true,
+        "read_id": "8c0ea93f88",
+        "calls": [
+          {
+            "ms": 2.95,
+            "http": 200
+          },
+          {
+            "ms": 2.01,
+            "http": 200
+          }
+        ],
+        "total_ms": 6.649
+      },
+      "parallel": {
+        "ok": true,
+        "read_id": "8c0ea93f88",
+        "calls": [
+          {
+            "ms": 2.83,
+            "http": 200
+          },
+          {
+            "ms": 1.63,
+            "http": 200
+          }
+        ],
+        "total_ms": 8.639
+      }
+    },
+    {
+      "serial": {
+        "ok": true,
+        "read_id": "8c0ea93f88",
+        "calls": [
+          {
+            "ms": 2.93,
+            "http": 200
+          },
+          {
+            "ms": 1.76,
+            "http": 200
+          }
+        ],
+        "total_ms": 5.549
+      },
+      "parallel": {
+        "ok": true,
+        "read_id": "8c0ea93f88",
+        "calls": [
+          {
+            "ms": 3.05,
+            "http": 200
+          },
+          {
+            "ms": 1.71,
+            "http": 200
+          }
+        ],
+        "total_ms": 7.324
+      },
+      "joint": {
+        "ok": true,
+        "read_id": "7b0d2262e7",
+        "calls": [
+          {
+            "ms": 27.59,
+            "http": 200
+          }
+        ],
+        "total_ms": 28.181
+      }
+    },
+    {
+      "parallel": {
+        "ok": true,
+        "read_id": "8c0ea93f88",
+        "calls": [
+          {
+            "ms": 3.67,
+            "http": 200
+          },
+          {
+            "ms": 1.56,
+            "http": 200
+          }
+        ],
+        "total_ms": 8.086
+      },
+      "joint": {
+        "ok": true,
+        "read_id": "7b0d2262e7",
+        "calls": [
+          {
+            "ms": 43.28,
+            "http": 200
+          }
+        ],
+        "total_ms": 43.795
+      },
+      "serial": {
+        "ok": true,
+        "read_id": "8c0ea93f88",
+        "calls": [
+          {
+            "ms": 3.35,
+            "http": 200
+          },
+          {
+            "ms": 1.87,
+            "http": 200
+          }
+        ],
+        "total_ms": 6.18
+      }
+    }
+  ],
+  "summary": {
+    "joint": {
+      "passed": 3,
+      "total": 3,
+      "median_ms": 28.232,
+      "p95_ms": 43.795
+    },
+    "serial": {
+      "passed": 3,
+      "total": 3,
+      "median_ms": 6.18,
+      "p95_ms": 6.649
+    },
+    "parallel": {
+      "passed": 3,
+      "total": 3,
+      "median_ms": 8.086,
+      "p95_ms": 8.639
+    }
+  },
+  "paired_rounds": 3,
+  "median_serial_minus_parallel_ms": -1.9060000000000006,
+  "mode": "archived SSE parsing only, no latency inference",
+  "verified_traces": 6,
+  "archived_tokens": 11093,
+  "archived_spans": 55
+}

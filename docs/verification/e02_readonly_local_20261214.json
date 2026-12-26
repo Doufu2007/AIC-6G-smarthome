@@ -1,0 +1,31 @@
+{
+  "captured_at": "2026-12-14T04:52:27.953818+00:00",
+  "gateway_mode": "software-demo",
+  "workflow_mode": "local",
+  "query": "只查入户门磁和客厅温度",
+  "agentarts_session_id": null,
+  "agentarts_transport": {},
+  "structured_cloud_return": null,
+  "edge_result": {
+    "status": "read_only_report",
+    "actions": [],
+    "action_count": 0,
+    "observations": [
+      {
+        "entity_id": "binary_sensor.front_door",
+        "state": "off"
+      },
+      {
+        "entity_id": "sensor.living_temperature",
+        "state": "24"
+      }
+    ]
+  },
+  "edge_agentarts_session_id": null,
+  "edge_device_dispatches": 0,
+  "edge_mcp_state_reads": [],
+  "edge_mcp_matches_readback": false,
+  "edge_passed": true,
+  "cloud_contract_passed": false,
+  "console_trace_verified": false
+}

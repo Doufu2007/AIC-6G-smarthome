@@ -1,6 +1,7 @@
 """Single-person fall candidate demo. No raw images leave the computer."""
 import argparse
 import json
+import math
 import os
 from pathlib import Path
 import time
@@ -10,32 +11,53 @@ from http.client import HTTPConnection
 
 class FallCandidate:
     def __init__(self):
+        self.cooldown = -1.
         self.upright = self.horizontal = None
         self.last = None
         self.history = []
 
-    def observe(self, seconds, dx, dy, hip_height):
-        if self.last is not None and (seconds < self.last or seconds - self.last > .6):
+    def observe(self, seconds, dx, dy, hip_height, ankle_y=None):
+        if not all(map(math.isfinite, (seconds, dx, dy, hip_height))):
             self.upright = self.horizontal = None
             self.history.clear()
+            return False
+        if self.last is not None:
+            if seconds < self.last:
+                self.cooldown = -1.
+            if seconds < self.last or seconds - self.last > .6:
+                self.upright = self.horizontal = None
+                self.history.clear()
         self.last = seconds
+        if seconds < self.cooldown:
+            return False
         shoulder_y = hip_height - dy
         if abs(dy) > 1.4 * abs(dx) and dy > .08:
             self.history = [r for r in self.history if seconds - r[0] <= 1.2]
-            self.history.append((seconds, shoulder_y))
-            self.upright = (seconds, min(r[1] for r in self.history))
+            self.history.append((seconds, shoulder_y, hip_height, dy))
+            self.upright = min(self.history, key=lambda r: r[1])
             self.horizontal = None
-        elif (self.upright and seconds - self.upright[0] <= 3
-              and abs(dx) > 1.35 * abs(dy) and abs(dx) > .06
-              and shoulder_y - self.upright[1] > .15):
-            if self.horizontal is None:
-                self.horizontal = seconds
-            if seconds - self.horizontal >= .65:
-                self.upright = self.horizontal = None
-                self.history.clear()
-                return True
-        else:
+            return False
+        if not self.upright or seconds - self.upright[0] > 3:
             self.horizontal = None
+            return False
+        # Scale displacement to the recent torso size. A bend at the waist
+        # alone is insufficient. A fall towards the lens can have tiny dx.
+        _, shoulder, hips, torso = self.upright
+        dropped = shoulder_y - shoulder > max(.10, .72 * torso)
+        descended = hip_height - hips > .20 * torso
+        sideways = abs(dx) > max(1.2 * abs(dy), .35 * torso)
+        foreshortened = dy < .30 * torso and hip_height - hips > .55 * torso
+        legs_extended = ankle_y is not None and ankle_y - hip_height > .60 * torso
+        if legs_extended or not (dropped and descended and (sideways or foreshortened)):
+            self.horizontal = None
+            return False
+        if self.horizontal is None:
+            self.horizontal = seconds
+        if seconds - self.horizontal >= .65:
+            self.upright = self.horizontal = None
+            self.history.clear()
+            self.cooldown = seconds + 3
+            return True
         return False
 
 
@@ -56,26 +78,18 @@ def replay():
         conn.close()
 
 
-def main():
+def detect(model, *, video=None, camera=None, seconds=60, on_candidate=None):
     import cv2
     import mediapipe as mp
-    p = argparse.ArgumentParser()
-    p.add_argument('--model', required=True, type=Path)
-    source = p.add_mutually_exclusive_group(required=True)
-    source.add_argument('--video', type=Path)
-    source.add_argument('--camera', type=int)
-    p.add_argument('--seconds', type=int, default=60)
-    p.add_argument('--replay', action='store_true')
-    args = p.parse_args()
-    if args.video and not args.video.is_file():
-        p.error('local video file required')
-    if not 1 <= args.seconds <= 300:
-        p.error('duration must be between 1 and 300 seconds')
+    if (video is None) == (camera is None) or (video is not None and not video.is_file()):
+        raise ValueError('one local video file or an explicit camera index required')
+    if not 1 <= seconds <= 300:
+        raise ValueError('duration must be between 1 and 300 seconds')
     vision = mp.tasks.vision
     opts = vision.PoseLandmarkerOptions(
-        base_options=mp.tasks.BaseOptions(model_asset_buffer=args.model.read_bytes()),
+        base_options=mp.tasks.BaseOptions(model_asset_buffer=model.read_bytes()),
         running_mode=vision.RunningMode.VIDEO, num_poses=1)
-    cap = cv2.VideoCapture(str(args.video) if args.video else args.camera)
+    cap = cv2.VideoCapture(str(video) if video else camera)
     state = FallCandidate()
     frames = visible = 0
     events = []
@@ -88,8 +102,8 @@ def main():
                 ok, frame = cap.read()
                 if not ok:
                     break
-                sec = frames / fps if args.video else time.monotonic() - start
-                if sec >= args.seconds:
+                sec = frames / fps if video else time.monotonic() - start
+                if sec >= seconds:
                     break
                 frames += 1
                 stamp = max(previous + 1, round(sec * 1000))
@@ -103,15 +117,31 @@ def main():
                 visible += 1
                 a, b, c, d = (poses[0][i] for i in (11, 12, 23, 24))
                 dx = (c.x+d.x-a.x-b.x) * frame.shape[1] / (2 * frame.shape[0])
-                if state.observe(sec, dx, (c.y+d.y-a.y-b.y)/2, (c.y+d.y)/2):
+                ankles = poses[0][27:29]
+                ankle_y = (sum(p.y for p in ankles) / 2
+                           if all(p.visibility >= .65 and 0 <= p.y <= 1 for p in ankles) else None)
+                if state.observe(sec, dx, (c.y+d.y-a.y-b.y)/2, (c.y+d.y)/2, ankle_y):
                     events.append(round(sec, 2))
-                    if args.replay:
-                        replay()
+                    if on_candidate is not None:
+                        on_candidate()
         if not frames:
             raise RuntimeError('No decodable frames')
-        print(json.dumps(dict(frames=frames, visible=visible, candidates=events)))
+        return dict(frames=frames, visible=visible, candidates=events)
     finally:
         cap.release()
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument('--model', required=True, type=Path)
+    source = p.add_mutually_exclusive_group(required=True)
+    source.add_argument('--video', type=Path)
+    source.add_argument('--camera', type=int)
+    p.add_argument('--seconds', type=int, default=60)
+    p.add_argument('--replay', action='store_true')
+    args = p.parse_args()
+    print(json.dumps(detect(args.model, video=args.video, camera=args.camera,
+                            seconds=args.seconds, on_candidate=replay if args.replay else None)))
 
 
 if __name__ == '__main__':

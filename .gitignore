@@ -28,3 +28,7 @@ demo/
 # Local validation logs can contain machine-specific paths
 *.log
 src/SenseHome-6G/DELIVERY_FACTS_*.json
+
+# Keep original HA evidence and private field records local.
+/docs/verification/e02_ha_local_20261214.json
+/private-field/

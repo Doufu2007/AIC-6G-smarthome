@@ -8,6 +8,8 @@ fallback probing when the default ``proposal`` path is wrapped by the platform.
 from __future__ import annotations
 
 import copy
+import math
+from concurrent.futures import wait, FIRST_EXCEPTION
 import json
 import re
 import threading
@@ -18,7 +20,37 @@ from urllib.parse import urlsplit
 from urllib.request import Request
 from uuid import uuid4
 
-from deadline import request_response
+from deadline import request_response, BoundedCallPool, DeadlineExceeded
+
+_READS = BoundedCallPool(8, name='inspection-care')
+_READ_SETS = threading.BoundedSemaphore(4)
+READ_QUERIES = (
+    '只检查入户门磁和客厅温度，报告状态，不执行操作。',
+    '仅解释SOS超时无人确认的照护预案，不通知，不操作设备。',
+)
+
+
+def validated_snapshot(combined):
+    """Return minimal, typed telemetry for the fixed read-only scenario."""
+    report = _readonly_answer(json.dumps(combined))
+    if report.get('agent_role') != 'inspection-care':
+        raise ValueError('unexpected report role')
+    care = report['care']
+    refs = care.get('rule_refs')
+    rows = report.get('checklist', {}).get('observations')
+    rid = report.get('read_id')
+    if (not isinstance(rows, list) or len(rows) != 2 or not all(isinstance(r, dict) for r in rows)
+            or not isinstance(rid, str) or not re.fullmatch('[0-9a-f]{10}', rid)
+            or not isinstance(refs, list) or 'SOP-002' not in refs
+            or care.get('read_id') or care.get('tools_used') or care.get('checklist', {}).get('observations')):
+        raise ValueError('incomplete inspection or care report')
+    states = {r.get('entity_id'): r.get('state') for r in rows}
+    door = states.get('binary_sensor.front_door')
+    temp = states.get('sensor.living_temperature')
+    if door not in ('on', 'off') or type(temp) not in (str, int, float) or not math.isfinite(float(temp)):
+        raise ValueError('unavailable or invalid observation')
+    return dict(door=door, temperature=float(temp), rule='SOP-002')
+
 
 
 _CODE_FENCE = re.compile(r'```(?:json)?\s*([\s\S]*?)\s*```', re.IGNORECASE)
@@ -305,37 +337,60 @@ class AgentArtsWorkflow:
     def last_trace(self):
         return copy.deepcopy(getattr(self._local, 'trace', {}))
 
-    def parallel_inspection_care(self):
-        """Opt-in: two independent billable read-only queries, no retry or write path."""
-        from concurrent.futures import ThreadPoolExecutor
+    def parallel_inspection_care(self, *, budget=None):
+        return self.inspection_care(parallel=True, budget=budget)
 
+    def inspection_care(self, *, parallel, budget=None):
+        """Use one deadline for two read-only calls. Never retry or return partial results."""
+        self._local.trace = {}
         if self.mode != 'agent':
             raise ValueError('agent mode required')
-        self._local.trace = {}
+        budget = self.timeout if budget is None else budget
+        if type(parallel) is not bool:
+            raise ValueError('explicit scheduling mode required')
+        if type(budget) not in (int, float) or not 0 < budget <= 300:
+            raise ValueError('invalid joint budget')
+        end = time.monotonic() + budget
 
         def query(prompt):
-            return self(prompt, ''), self.last_trace
+            remaining = end - time.monotonic()
+            if remaining <= 0:
+                raise DeadlineExceeded('joint deadline')
+            answer = self(prompt, '', _timeout=min(remaining, self.timeout))
+            return answer, self.last_trace
 
-        with ThreadPoolExecutor(max_workers=2) as pool:
-            (inspection, first), (care, second) = pool.map(query, (
-                '只检查入户门磁和客厅温度，报告状态，不执行操作。',
-                '仅解释SOS超时无人确认的照护预案，不通知，不操作设备。',
-            ))
+        if not _READ_SETS.acquire(blocking=False):
+            raise DeadlineExceeded('joint query capacity exhausted')
+        futures = []
+        try:
+            if parallel:
+                for prompt in READ_QUERIES:
+                    futures.append(_READS.submit(query, prompt))
+                done, pending = wait(futures, timeout=max(0, end-time.monotonic()),
+                                     return_when=FIRST_EXCEPTION)
+                for f in done:
+                    f.result()
+                if pending:
+                    raise DeadlineExceeded('joint deadline')
+                (inspection, first), (care, second) = [f.result() for f in futures]
+            else:
+                (inspection, first), (care, second) = [query(p) for p in READ_QUERIES]
+        finally:
+            for f in futures:
+                f.cancel()
+            _READ_SETS.release()
+            self._local.trace = {}
+        if time.monotonic() >= end:
+            raise DeadlineExceeded('joint deadline')
         combined = _readonly_answer(json.dumps({
             'agent_role': 'inspection-care', 'actions': [], 'inspection': inspection,
             'care': care, 'read_id': inspection.get('read_id'),
         }))
-        rows = combined['checklist'].get('observations')
-        if (not isinstance(rows, list) or len(rows) != 2
-                or {r.get('entity_id') for r in rows if isinstance(r, dict) and r.get('state') is not None}
-                != {'binary_sensor.front_door', 'sensor.living_temperature'}
-                or not re.fullmatch('[0-9a-f]{10}', combined['read_id'])
-                or 'SOP-002' not in care.get('rule_refs', [])):
-            raise ValueError('incomplete inspection or care report')
+        validated_snapshot(combined)
         self._local.trace = {'inspection': first, 'care': second}
         return combined
 
-    def __call__(self, text, context, *, home_context=None):
+    def __call__(self, text, context, *, home_context=None, _timeout=None):
         session_id = uuid4().hex
         started = time.perf_counter()
         trace = {
@@ -362,7 +417,7 @@ class AgentArtsWorkflow:
                 'Authorization': 'Bearer ' + self.key,
                 'x-hw-agentarts-session-id': session_id,
             }, data=json.dumps(body, ensure_ascii=False).encode('utf-8'))
-            status, headers, reason, raw_bytes = request_response(request, self.timeout)
+            status, headers, reason, raw_bytes = request_response(request, self.timeout if _timeout is None else _timeout)
             trace.update(transport='https_response', http_status=status)
             received_headers = {name.lower(): value for name, value in headers.items()}
             for name in _PROVIDER_TRACE_HEADERS:
